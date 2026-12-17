@@ -143,6 +143,37 @@ test('processSubmissions aggregates all analytics without mutating the input arr
     assert.deepEqual(res.langDifficulty, { 'GNU C++17': 1200, 'PyPy 3': 1200 });
 });
 
+test('processSubmissions does not treat pending submissions as wrong', () => {
+    const testingOnly = submission({ creationTimeSeconds: baseSec, contestId: 500, index: 'A', verdict: 'TESTING' });
+    const queuedOnly = submission({ creationTimeSeconds: baseSec + 1, contestId: 501, index: 'A', verdict: 'IN_QUEUE' });
+    const noVerdict = submission({ creationTimeSeconds: baseSec + 2, contestId: 502, index: 'A' });
+    delete noVerdict.verdict;
+    const pendingThenOK = submission({ creationTimeSeconds: baseSec + 3, contestId: 600, index: 'B', verdict: 'TESTING' });
+    const okAfterPending = submission({ creationTimeSeconds: baseSec + 4, contestId: 600, index: 'B' });
+    const wrongThenPending = submission({ creationTimeSeconds: baseSec + 5, contestId: 700, index: 'C', verdict: 'WRONG_ANSWER' });
+    const pendingAfterWrong = submission({ creationTimeSeconds: baseSec + 6, contestId: 700, index: 'C', verdict: 'TESTING' });
+    const okAfterWrong = submission({ creationTimeSeconds: baseSec + 7, contestId: 700, index: 'C' });
+
+    const res = processSubmissions([
+        testingOnly,
+        queuedOnly,
+        noVerdict,
+        pendingThenOK,
+        okAfterPending,
+        wrongThenPending,
+        pendingAfterWrong,
+        okAfterWrong,
+    ]);
+
+    assert.equal(res.stats.totalSubmissions, 8);
+    assert.equal(res.stats.solvedProblems, 2);
+    assert.ok(Math.abs(res.stats.acRate - 25) < 1e-9);
+    assert.deepEqual(res.unsolved, {});
+    assert.deepEqual(res.attempts, { try1: 1, try2: 1 });
+    assert.deepEqual(res.verdicts, { TESTING: 3, IN_QUEUE: 1, AC: 2, WA: 1 });
+    assert.deepEqual(res.rating, { 800: 2 });
+    assert.deepEqual(res.tags, { greedy: 2 });
+});
 test('processSubmissions ignores submissions without a valid problem', () => {
     const res = processSubmissions([
         { creationTimeSeconds: baseSec, verdict: 'OK', problem: {} },

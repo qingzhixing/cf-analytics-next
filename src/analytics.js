@@ -137,8 +137,10 @@
 
             if (!problemState.has(problemId)) problemState.set(problemId, { ac: false, tries: 0 });
             const pState = problemState.get(problemId);
+            // Submissions still being judged are neither failed attempts nor wrong problems.
+            const pending = !sub.verdict || sub.verdict === 'TESTING' || sub.verdict === 'IN_QUEUE';
 
-            if (!pState.ac) {
+            if (!pState.ac && !pending) {
                 pState.tries++;
                 if (sub.verdict === 'OK') {
                     pState.ac = true;
