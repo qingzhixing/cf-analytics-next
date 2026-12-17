@@ -240,6 +240,7 @@
                     <button id="cf-settings-save" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ${tokens.modalSaveBg}; background: ${tokens.modalSaveBg}; color: ${tokens.modalSaveText}; font-weight: bold;">${t('settingsSave')}</button>
                 </div>
             `;
+            modal.appendChild(content);
             document.body.appendChild(modal);
 
             const list = document.getElementById('cf-settings-list');

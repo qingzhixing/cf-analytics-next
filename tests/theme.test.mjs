@@ -58,6 +58,7 @@ test('content.js persists and follows the theme setting', () => {
   assert.match(content, /themeLight/);
   assert.match(content, /themeDark/);
   assert.match(content, /userSettings\.theme\s*=\s*themeSelect\.value/);
+  assert.match(content, /modal\.appendChild\(content\)/);
   assert.match(content, /addEventListener\('change',\s*handleSystemThemeChange\)/);
   assert.match(content, /addListener\(handleSystemThemeChange\)/);
   assert.match(content, /backgroundColor:\s*getTheme\(\)\.background/);
