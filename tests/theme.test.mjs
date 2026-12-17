@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const theme = require('../src/theme.js');
@@ -32,4 +33,19 @@ test('light and dark themes expose the same keys and surfaces', () => {
   assert.equal(theme.get('auto', false), theme.THEMES.light);
   assert.equal(theme.get('light', true), theme.THEMES.light);
   assert.equal(theme.get('dark', false), theme.THEMES.dark);
+});
+
+
+test('content.js renders flat charts from shared theme tokens', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /CFTheme/);
+  assert.match(content, /FLAT_COLORS/);
+  assert.match(content, /prefers-color-scheme: dark/);
+  assert.match(content, /matchMedia\(/);
+  assert.doesNotMatch(content, /LinearGradient/);
+  assert.doesNotMatch(content, /shadowBlur/);
+  assert.doesNotMatch(content, /premiumColors/);
+  assert.doesNotMatch(content, /backdrop-filter/);
+  assert.match(content, /orient: 'vertical'/);
+  assert.match(content, /name \+ ' : ' \+ item\.value/);
 });
