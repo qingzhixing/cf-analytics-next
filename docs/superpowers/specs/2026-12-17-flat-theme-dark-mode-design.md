@@ -1,7 +1,7 @@
 # Flat Colorful Style + Dark Mode Design
 
 - Date: 2026-12-17
-- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe); verification recorded below
+- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71); pie-legend follow-up verified and committed in 6ed28a7
 - Related: [Firefox adaptation](../specs/2026-12-17-firefox-adaptation-design.md), [README](../../README.md)
 
 ## Background
@@ -38,7 +38,7 @@ The dashboard currently hardcodes white surfaces, saturated ECharts gradients, s
 - Problem-rating bars keep `getRatingColor()` colors; language-difficulty bars use the flat palette by index.
 - Remove every `new echarts.graphic.LinearGradient`, `shadowBlur`, `backdrop-filter`, and summary-card box-shadow / hover transform. Keep `animation: false`.
 - Chart title for every chart: `left: 10`, `top: 0`, `fontSize: 14`, `fontWeight: 'bold'`, color `tokens.title`.
-- Pie charts: hide slice labels and the center total; legend uses the flat palette, `icon: 'rect'`, `itemWidth: 12`, `itemHeight: 12`, `formatter: name + ' : ' + value`, and `orient: 'vertical'` on the right (`right: 8`, `top: 48`, `bottom: 12`, `width: '48%'`). Donut center `['28%', '55%']`, radius `['38%', '58%']`. When the chart container is narrower than 480px, use a bottom horizontal legend (`bottom: 0`, `left: 'center'`, `width: '92%'`), center `['50%', '45%']`, radius `['34%', '52%']`.
+- Pie charts: hide slice labels and the center total. Each pie card is a flex row: the ECharts donut occupies the left side (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and an HTML scrollable legend occupies the right 32% (`className: 'cf-pie-legend'`, `overflow-y: auto`, `padding: 36px 2px 10px 2px`, `scrollbar-color: tokens.muted transparent`). Each legend row has a 12px square in the flat palette and a `name : value` label (`font-size: 13px`, wraps long names; `textContent` avoids HTML injection). The ECharts legend is hidden (`legend: { show: false }`). The legend stays on the right at every width; there is no bottom horizontal fallback. (The earlier ECharts legend layout was replaced after UI review; see Follow-up Adjustment below.)
 - Export no longer needs a special pie-legend mode, so `setPieLegendExportMode` is deleted. Export resizes all charts after forcing wrapper width to 1200px and again after restoring the wrapper.
 - `liteMode` becomes meaningless once gradients, shadows, and blur are gone. Remove the checkbox, its i18n key, and all branches. Settings then contains 16 chart checkboxes plus the theme selector.
 - Chart containers, summary cards, and the unsolved card get an inline theme background/border so Codeforces `.roundbox` styling cannot force white cards in dark mode.
@@ -143,3 +143,28 @@ Verified on 2026-12-17 against commits `9e6959d`, `a047e0a`, `eb9472d`, `7e1d7fe
 
 - Real `https://codeforces.com/profile/*` is behind a Cloudflare challenge in headless browsers; the smoke used a local profile page plus the real Codeforces API response fixture. Manual check on a real Codeforces profile is still recommended.
 - Edge browser smoke, `about:addons` host-permission grant/revoke UI, and AMO submission were not executed here.
+
+## Follow-up Adjustment (2026-12-17): Pie legends as right-side scrollable HTML
+
+- User requested the pie chart legend to match the reference extension: a scrollable right-side list of 12px color swatches with `name : value` rows.
+- Replaced the ECharts legend with an HTML `.cf-pie-legend` column inside each pie card: the ECharts donut remains on the left (`radius: ['42%', '70%']`, `center: ['50%', '56%']`), and the right side is a 32% column with `overflow-y: auto`, 12px swatches in `FLAT_COLORS` order, and `textContent` rows `name : value` (`font-size: 13px`, wrapping long names). The legend is hidden in ECharts (`legend: { show: false }`). Removed `isCompact`, `formatLegend`, and the narrow-screen bottom-legend fallback; the legend stays on the right at all widths.
+- The static assertions in `tests/theme.test.mjs` were updated to guard this layout (`cf-pie-legend`, `name + ' : ' + item.value`, `overflow-y: auto`, `legend: { show: false }`, absence of `isCompact`, `orient: 'horizontal'` and `orient: 'vertical'`).
+
+### Follow-up verification
+
+- `node --test tests/*.test.mjs` — **20/20 pass**; `node --check content.js popup.js src/*.js` — exit 0; `git diff --check` — clean.
+- `npx --yes web-ext lint --source-dir . --output json > <temp>` — **0 errors / 0 notices / 17 warnings**: 1 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`, 15 `UNSAFE_VAR_ASSIGNMENT` (content.js 189, 226, 252, 339, 744, 815; html2canvas 20; echarts 45 ×7), 1 `DANGEROUS_EVAL` (echarts 45). No new warnings from the HTML legend.
+- Chrome 158.0.8127.108 (headless, HTTPS mock profile + real `user.status` fixture):
+  - 1440 viewport: Tags Solved card 567×400 with ECharts plot 355×366 and legend 171×366; 39 legend rows, `scrollHeight` 1068 > `clientHeight` 366, `overflow-y: auto`, scrollbar width 15; first row `greedy : 962`, swatch `rgb(255, 134, 124)`. Language chart: 26 rows, `scrollHeight` 815. All other pie charts show the same right-side list.
+  - 900 viewport: card 403, plot 243, legend 118, `scrollHeight` 1518; legend remains on the right (no bottom fallback).
+  - 420 viewport: card 343, plot 202, legend 99, `scrollHeight` 1986; page scroll width 405 equals client width 405 (no horizontal overflow).
+  - Light theme wrapper/card `rgb(255,255,255)`; dark theme wrapper `rgb(30,30,30)`, card `rgb(37,37,37)`, legend text `rgb(201,201,201)`. Screenshots inspected: `cf-chrome-pie-tags-light-1440.png`, `cf-chrome-pie-tags-dark-1440.png`, `cf-chrome-pie-tags-light-900.png`, `cf-chrome-pie-tags-light-420.png`.
+  - Export: light 2,512,060 B / dark 2,664,452 B, both 2400×9904 PNG; cropped exports inspected and both include the right-side HTML legends and theme-correct background. Post-export title, header, wrapper width, button state, and 15 canvases restored.
+  - Settings modal: 16 chart checkboxes plus `#cf-theme-select` (auto/light/dark, default auto); no `liteMode`.
+- Firefox 162.0.1 (headless Marionette, local HTTP proxy profile + real Codeforces API):
+  - Light and dark runs: 15 canvases, 17 cards, 1 wrapper, settings count 16, theme select `auto`, no `liteMode`.
+  - 1440 viewport: Tags Solved card 567×400, plot 355×366, legend 171×366, 39 rows, `scrollHeight` 1068, `overflow-y: auto`; Language chart 26 rows, `scrollHeight` 743. Headless Firefox reports scrollbar width 0 (hidden/overlay scrollbars in headless mode) while the list remains scrollable; a visible-window Firefox scrollbar check is listed as the remaining item.
+  - Light wrapper/card `rgb(255,255,255)`, legend text `rgb(68,68,68)`; dark wrapper `rgb(30,30,30)`, card `rgb(37,37,37)`, legend text `rgb(201,201,201)`.
+  - Export: light 1,960,719 B / dark 2,084,461 B, both 2400×9922 PNG; cropped exports inspected and include the right-side HTML legends with correct themes. Post-export title, header, wrapper width, button state, and 15 canvases restored.
+  - Settings modal: 16 chart checkboxes + `#cf-theme-select` (auto/light/dark); no `liteMode`.
+- Not automated / manual items: real `https://codeforces.com/profile/*` behind Cloudflare, visible-window Firefox scrollbar appearance, Edge smoke, `about:addons` permissions UI, AMO submission.

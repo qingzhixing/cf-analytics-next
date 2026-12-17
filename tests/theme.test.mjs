@@ -46,8 +46,13 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /shadowBlur/);
   assert.doesNotMatch(content, /premiumColors/);
   assert.doesNotMatch(content, /backdrop-filter/);
-  assert.match(content, /orient: 'vertical'/);
+  assert.match(content, /cf-pie-legend/);
   assert.match(content, /name \+ ' : ' \+ item\.value/);
+  assert.match(content, /overflow-y: auto/);
+  assert.match(content, /legend: \{ show: false \}/);
+  assert.doesNotMatch(content, /isCompact/);
+  assert.doesNotMatch(content, /orient: 'horizontal'/);
+  assert.doesNotMatch(content, /orient: 'vertical'/);
 });
 
 test('content.js persists and follows the theme setting', () => {

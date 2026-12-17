@@ -485,43 +485,51 @@
         if (Object.keys(dataObj).length === 0) return;
         const tokens = getTheme();
         const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
+        chartDom.style.display = 'flex';
+        chartDom.style.alignItems = 'stretch';
+        chartDom.style.gap = '8px';
+
+        const plotDom = document.createElement('div');
+        plotDom.style.cssText = 'flex: 1 1 0; min-width: 0; height: 100%;';
+        const legendDom = document.createElement('div');
+        legendDom.className = 'cf-pie-legend';
+        legendDom.style.cssText = 'flex: 0 0 32%; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding: 36px 2px 10px 2px; scrollbar-color: ' + tokens.muted + ' transparent;';
+        chartDom.appendChild(plotDom);
+        chartDom.appendChild(legendDom);
+
+        const myChart = echarts.init(plotDom);
         chartInstances.push(myChart);
 
         const dataArr = Object.entries(dataObj)
             .map(([name, value]) => ({ name, value }))
             .sort((a, b) => b.value - a.value);
 
-        const isCompact = chartDom.clientWidth < 480;
-        const formatLegend = (name) => {
-            const item = dataArr.find(d => d.name === name);
-            return item ? name + ' : ' + item.value : name;
-        };
-
-        const legend = {
-            type: 'scroll',
-            icon: 'rect',
-            itemWidth: 12,
-            itemHeight: 12,
-            textStyle: { fontSize: 11, color: tokens.text },
-            formatter: formatLegend
-        };
-        if (isCompact) {
-            Object.assign(legend, { orient: 'horizontal', bottom: 0, left: 'center', width: '92%' });
-        } else {
-            Object.assign(legend, { orient: 'vertical', right: 8, top: 48, bottom: 12, width: '48%' });
-        }
+        const legendList = document.createElement('div');
+        legendList.style.cssText = 'display: flex; flex-direction: column; gap: 7px;';
+        dataArr.forEach((item, index) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: ' + tokens.text + ';';
+            const swatch = document.createElement('span');
+            swatch.style.cssText = 'flex: 0 0 auto; width: 12px; height: 12px; margin-top: 3px; background: ' + FLAT_COLORS[index % FLAT_COLORS.length] + '; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box;';
+            const label = document.createElement('span');
+            label.style.cssText = 'min-width: 0; overflow-wrap: anywhere;';
+            label.textContent = item.name + ' : ' + item.value;
+            row.appendChild(swatch);
+            row.appendChild(label);
+            legendList.appendChild(row);
+        });
+        legendDom.appendChild(legendList);
 
         myChart.setOption({
             animation: false,
             color: FLAT_COLORS,
             title: getTitleStyle(titleText, tokens),
             tooltip: { ...getTooltipStyle(tokens), trigger: 'item', formatter: '{b} : {c} ({d}%)' },
-            legend,
+            legend: { show: false },
             series: [{
                 type: 'pie',
-                radius: isCompact ? ['34%', '52%'] : ['38%', '58%'],
-                center: isCompact ? ['50%', '45%'] : ['28%', '55%'],
+                radius: ['42%', '70%'],
+                center: ['50%', '56%'],
                 avoidLabelOverlap: true,
                 itemStyle: { borderWidth: 0 },
                 label: { show: false },

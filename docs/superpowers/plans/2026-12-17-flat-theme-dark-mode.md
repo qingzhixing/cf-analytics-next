@@ -24,7 +24,7 @@
 - System preference changes while Auto is active must re-render once and not leave duplicate wrappers or a stale settings modal. Covered by the theme listener test and the browser smoke test in Task 4.
 - Missing/unknown saved theme values must behave as Auto instead of throwing or forcing dark. Covered by `theme.test.mjs` in Task 1.
 - Dark exports must use a dark background with no white legend/chart-card patch. Covered by the export static test in Task 3 and the dark PNG smoke check in Task 4.
-- Pie legends must show `name : value` for every slice and still scroll with many tags; narrow containers must fall back to a bottom legend. Covered by the static legend test in Task 2 plus visual smoke in Task 4.
+- Pie legends must show `name : value` for every slice in a right-side HTML list that scrolls with many tags; the ECharts donut stays on the left and the legend stays on the right at every width (no bottom-legend fallback). Covered by the static legend test in Task 2 plus visual smoke in Task 4.
 - No gradients, shadows, blur, or dead lite-mode branch may remain. Covered by the flat-rendering static tests in Task 2 and `liteMode` assertion in Task 3.
 
 ---
@@ -154,8 +154,11 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /shadowBlur/);
   assert.doesNotMatch(content, /premiumColors/);
   assert.doesNotMatch(content, /backdrop-filter/);
-  assert.match(content, /orient: 'vertical'/);
+  assert.match(content, /cf-pie-legend/);
   assert.match(content, /name \+ ' : ' \+ item\.value/);
+  assert.match(content, /overflow-y: auto/);
+  assert.match(content, /legend: \{ show: false \}/);
+  assert.doesNotMatch(content, /isCompact/);
 });
 ```
 
@@ -179,7 +182,7 @@ Expected: FAIL on missing `CFTheme` / `prefers-color-scheme` and existing `Linea
 - Replace `premiumColors` with `FLAT_COLORS`, `getPremiumTooltip` with flat `getTooltipStyle(tokens)` (theme background/border/text, `padding: [10, 15]`, `extraCssText: 'border-radius: 6px;'`), and `premiumGrid` with `chartGrid`.
 - Add helpers `getTitleStyle(titleText, tokens)`, `categoryAxis(tokens)`, `valueAxis(tokens)`, `sliderDataZoom(tokens)` implementing the title, axis, split-line, and dataZoom styling from the design doc section 2/3.
 - Restyle every function (`drawBarChart`, `drawPieChart`, `drawTimelineChart`, `drawScatterChart`, `drawSpeedChart`, `drawMACurveChart`, `drawTimeOfDayChart`, `drawTagWeaknessChart`) to call `const tokens = getTheme();`, use `getTitleStyle`, flat palettes/colors, themed axes, themed tooltip, `animation: false`, and no gradients/shadows/blur. Bar charts use `borderRadius: 0`; rating bars keep `getRatingColor`, all other bars use `FLAT_COLORS[index % FLAT_COLORS.length]`. Scatter uses flat colors at opacity 0.85; timeline/MA use flat area colors; dataZoom sliders use `sliderDataZoom(tokens)`.
-- Rewrite `drawPieChart` per design: flat `color: FLAT_COLORS`, hidden labels, no center total, right vertical scroll legend with `formatter` returning `item ? name + ' : ' + item.value : name`, compact (<480px) horizontal bottom legend, donut center/radius as specified, `itemStyle: { borderWidth: 0 }`.
+- Rewrite `drawPieChart` per design/follow-up adjustment: flat `color: FLAT_COLORS`, hidden ECharts labels and legend, no center total, `itemStyle: { borderWidth: 0 }`; flex chart card with the ECharts donut on the left (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and a right-side HTML scrollable legend (`.cf-pie-legend`, 32% column, `overflow-y: auto`, 12px flat swatches, `textContent` = `name : value`). No compact bottom-legend fallback.
 - Theme DOM surfaces with inline tokens: wrapper background/border/color in `initDashboardContainer`; header h2 color and header border; chart container background/border in `createChartContainer`; summary cards (flat border-left accent, no shadows/hover transforms, tokens for text/values); unsolved card/link/hover tokens; `showLoading` mask/card/title/text/track/accent, removing gradients and backdrop blur (keep the button/progress transitions).
 - Remove all `userSettings.liteMode` branches from chart/loading/tooltip code (the settings modal toggle itself is removed in Task 3).
 
@@ -326,3 +329,9 @@ State what remains manual: real Codeforces profile behind Cloudflare, about:debu
 - Deviation found by browser smoke: the Task 3 modal rewrite lost `modal.appendChild(content)` before `document.body.appendChild(modal)`, so the settings modal had no controls. Fixed in `7e1d7fe`; `tests/theme.test.mjs` now asserts `/modal\.appendChild\(content\)/`.
 - Task 4 smoke used temp scripts `C:/Users/qingzhixing/AppData/Local/Temp/cf-fx-theme-smoke.cjs` (Firefox 162.0.1 via Marionette + local proxy mock with real API fixture) and `cf-chrome-theme-smoke.cjs` (Chrome 158.0.8127.108 + HTTPS mock + CDP `Emulation.setEmulatedMedia`). Both light and dark runs verify: 15 canvases, 16 chart checkboxes + theme select, tags off/on, manual Light/Dark reload persistence, Auto system-preference redraw with 1 wrapper, PNG export backgrounds (light `#ffffff`, dark `#1e1e1e`) and 2400px width, export state restoration. Logs and screenshots are under `cf-{fx,chrome}-theme-*` in the temp directory.
 - Not automated: real `https://codeforces.com/profile/*` (Cloudflare challenge in headless), Edge smoke, `about:addons` host-permission UI, popup (unchanged by this work; covered by earlier Firefox smoke), and AMO submission.
+
+## Follow-up UI Adjustment (2026-12-17)
+
+- User asked for the pie chart legend to match the reference extension: a scrollable right-side list of 12px color swatches with `name : value` rows.
+- Replaced the ECharts legend with an HTML `.cf-pie-legend` column inside a flex chart card (ECharts donut left, HTML list right); removed `isCompact`, `formatLegend`, and the bottom-legend fallback. Tests updated accordingly.
+- Committed in `6ed28a7` (code, tests, README, and docs together); see the design doc Follow-up Adjustment section for verification evidence.
