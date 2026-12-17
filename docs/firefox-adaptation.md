@@ -188,16 +188,16 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（41 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9。
 
 ### 11.1 自动化
 
-- `node --test tests/*.test.mjs`：41/41 通过（tests/analytics.test.mjs 5、tests/cache.test.mjs 7、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 10、tests/theme.test.mjs 7）。
+- `node --test tests/*.test.mjs`：43/43 通过（tests/analytics.test.mjs 6、tests/cache.test.mjs 7、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 10、tests/theme.test.mjs 8）。
 - `node --check content.js && node --check popup.js` 及 `node --check src/*.js scripts/*.mjs`：通过。
 - `manifest.json` JSON 解析通过。
-- `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（当前缓存/增量改动后基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
+- `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（当前基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
   - 1 条 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`（manifest.json）：`data_collection_permissions` 需要 Firefox for Android 142，而 `strict_min_version` 为 140；仅影响 Android，桌面 Firefox 不受影响。
-  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 221:9、247:9、275:13、301:17、527:9、1004:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
+  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 235:9、261:9、289:13、315:17、541:9、1090:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
   - 1 条 `DANGEROUS_EVAL`：lib/echarts.min.js 45:441553，"The Function constructor is eval."。运行时未触发（Firefox 与 Chrome 图表均正常渲染）。
 - `git diff --check`：通过（最终收尾时执行）。
 
@@ -273,6 +273,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Chrome 158（headless，HTTPS mock 443 + 真实 fixture，复用 11.6/11.7 的完整流程脚本，mock 页面仅 `#pageContent`，max-width 1200）：亮色 1440 视口 15 canvas / 17 节点、0 占位；整行卡片 1158px、半宽 567px，`lang`/`langDiff` 同行；`tags` 卡片 400px、图例列 334px 高、39 行不折行；`tags` 卡片截图人工查看，图例底部距卡片底边与标题到顶部留白协调，不再贴底裁切；900 视口整行 823px、420 视口 343px 且无横向溢出；暗色主题、设置 16 项、亮/暗导出（2400×10736 PNG，2,393,065 / 2,534,026 B）与导出后状态恢复均通过；首载请求 `handle=tourist`，后续 reload 均只请求 `from=1&count=100`（缓存与增量行为保持）。
 - Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API，旧 mock DOM 仅 `#pageContent`）：恢复后重跑 light 回归，15 canvas / 17 节点、整行卡片 1158px / 半宽 567px、`lang`/`langDiff` 同行（lang left 141、langDiff left 732、top 1455）、设置 16 项与主题选择、导出 `Codeforces_Analytics_Next_tourist.png` 1,860,106 B、2400×10754 PNG、导出后标题/按钮/15 canvas 恢复；`tags` 图例 39 行 0 折行、`lang` 26 行 3 折行；页面 `scrollWidth=1440` 无横向溢出；深色主题与缓存/增量/错误卡见 11.6 与 11.7。
 - 结论：正式 `1.1.0` 恢复 `#pageContent` 页面宽度布局并修正卡片底部留白；`v1.1.0-rc.1` 保持历史 prerelease，稳定 `v1.1.0` 尚未发布，待确认后按 `docs/amo-release.md` 推送稳定 tag（或先发新的 `v1.1.0-rc.2`）。
+
+### 11.9 评测中提交与薄弱点分析回归（2026-12-17）
+
+- 评测中提交：`src/analytics.js` 在累计尝试次数与未解题目之前跳过 verdict 为空、`TESTING` 或 `IN_QUEUE` 的提交，因此评测中的题目不再被计为错题或错误尝试；判定分布仍保留 `TESTING` / `IN_QUEUE` 计数。`tests/analytics.test.mjs` 新增 `processSubmissions does not treat pending submissions as wrong`（8 条提交：3 条 pending-only、pending→OK、WA→TESTING→OK），断言 total 8 / solved 2 / acRate 25 / unsolved {} / attempts try1:1 try2:1 / verdicts TESTING 3、IN_QUEUE 1、AC 2、WA 1。
+- 薄弱点分析：改为“最弱标签 Top N”水平条形（1.0 基线、动态 minSolved、桌面 Top 15 / 窄屏 Top 10、右侧 solved 样本量、tooltip 显示平均尝试/已解决/总尝试/额外尝试、整体平均参考线、卡片高 480px、去掉 dataZoom）；`src/analytics.js` 输出 `tagStats`（`{ solved, tries, avg }`），`src/chart-catalog.js` 的 weakness 改用 `tagStats`；旧缓存缺少 `tagStats` 时在 `loadInitial` 中重算并写回，`tagAttemptsAvg` 保留兼容。
+- 自动化：`node --test tests/*.test.mjs` 43/43 通过（tests/analytics.test.mjs 6、tests/cache.test.mjs 7、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 10、tests/theme.test.mjs 8；更新 analytics 的 `tagStats` 断言、chart-catalog 的 weakness `dataKey` 断言与 theme 的 weakness 图表结构/缓存迁移断言）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 17 warnings（行号见 11.1）；`git diff --check` 通过。
+- Chrome 158 无头（HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库）：15 canvas / 17 cards；weakness 卡片 1158×480；在隔离世界读取 ECharts option 确认 title subtext 为 `Top 15 of 37 tags · ≥3 solved · 1.0 = first-try AC · Overall avg 1.29×`、xAxis min 1 / max 1.8、yAxis inverse true、Top 15 标签顺序（`string suffix structures` 1.778× · 27 solved 起，`bitmasks` 1.40× · 226 solved 止）、`dataZoom` 为空；亮/暗卡片截图人工复核：条形差异清晰、样本量与整体平均可读、无竖向文字遮挡与裁切。
+- 结论：`v1.1.0` 尚未发版，`v1.1.0-rc.1` 仍为历史 prerelease，待确认后按 `docs/amo-release.md` 推送稳定 tag 或新 RC；`v1.0.0` tag 与 AMO 版本 6876686 未动。
 
 ## 12. 后续手动验收步骤（建议）
 

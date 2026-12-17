@@ -61,7 +61,7 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 
 2026-12-17 基线（1.1.0）：
 
-- `node --test tests/*.test.mjs`：41/41 通过（analytics 5、cache 7、chart-catalog 5、download 3、firefox-port 4、release 10、theme 7）；
+- `node --test tests/*.test.mjs`：43/43 通过（analytics 6、cache 7、chart-catalog 5、download 3、firefox-port 4、release 10、theme 8）；
 - `node --check`：全部通过；
 - `web-ext lint`：0 errors / 0 notices / 17 warnings（1 条 Firefox for Android 最低版本提示、15 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`；明细见 `docs/firefox-adaptation.md` 11.1）；
 - `node scripts/amo-sync-policy.mjs --dry-run`：打印 PATCH 目标与字符数，不发送请求。

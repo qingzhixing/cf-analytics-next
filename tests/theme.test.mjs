@@ -108,6 +108,24 @@ test('dashboard mounts inside pageContent and chart cards use symmetric vertical
 });
 
 
+test('weakness chart ranks weakest tags on a 1-based scale with sample counts', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width) {'));
+  assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : countAtLeast(2) >= 5 ? 2 : 1;'));
+  assert.ok(content.includes('eligible.sort((a, b) => (b.avg - a.avg) || (b.solved - a.solved)'));
+  assert.ok(content.includes("createChartContainer(id, width, '480px')"));
+  assert.ok(content.includes('min: 1,'));
+  assert.ok(content.includes('inverse: true,'));
+  assert.ok(content.includes('weaknessSubtitle'));
+  assert.ok(content.includes('weaknessExtra'));
+  assert.ok(content.includes('markLine: overallAvg > 0'));
+  assert.ok(content.includes("subtext: t('weaknessSubtitle', { shown: shown.length, total: eligible.length, min: minSolved }) + (overallAvg > 0 ? ' · ' + t('weaknessRef'"));
+  assert.ok(content.includes('label: { show: false },'));
+  assert.ok(!content.includes('dataZoom: [{ ...sliderDataZoom(tokens), yAxisIndex: 0'));
+  assert.ok(content.includes("spec.kind === 'weakness' ? '480px' : '400px'"));
+  assert.ok(content.includes('if (!cachedAnalytics.tagStats)'));
+});
+
 test('content.js persists and follows the theme setting', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /cf-theme-select/);

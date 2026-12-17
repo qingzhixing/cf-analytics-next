@@ -105,7 +105,7 @@
 ## 5. 提交前检查清单
 
 - [ ] `manifest.json` 版本为 `1.1.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
-- [ ] `node --test tests/*.test.mjs` 全部通过（当前 41/41，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
+- [ ] `node --test tests/*.test.mjs` 全部通过（当前 43/43，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 17 warnings，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。

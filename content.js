@@ -69,6 +69,13 @@
             genErrorAlert: 'Sorry, failed to generate the image. Please check the console for errors.',
             maRating: 'Moving Average Rating (Recent 20 ACs)',
             weakness: 'Weakness Analysis (Average Tries per Tag)',
+            weaknessSubtitle: 'Top {shown} of {total} tags · ≥{min} solved · 1.0 = first-try AC',
+            weaknessSolvedShort: 'solved',
+            weaknessAvg: 'Average tries',
+            weaknessSolved: 'Solved problems',
+            weaknessTries: 'Total attempts',
+            weaknessExtra: 'Extra attempts',
+            weaknessRef: 'Overall avg {value}×',
             timeOfDay: 'Time of Day (Active Hours)',
             errorDiag: 'Error Diagnosis (Failed at Test N)',
             langDiff: 'Language vs Difficulty',
@@ -131,6 +138,13 @@
             genErrorAlert: '抱歉，生成图片失败，请检查控制台报错。',
             maRating: '真实能力曲线 (最近20题均分)',
             weakness: '弱点分析 (各标签平均尝试次数)',
+            weaknessSubtitle: '前 {shown} / 共 {total} 个标签 · 至少 {min} 题 · 1.0 = 首次通过',
+            weaknessSolvedShort: '题',
+            weaknessAvg: '平均尝试次数',
+            weaknessSolved: '已解决题目',
+            weaknessTries: '总尝试次数',
+            weaknessExtra: '额外尝试',
+            weaknessRef: '整体平均 {value}×',
             timeOfDay: '刷题作息 (24小时分布)',
             errorDiag: '错误诊断 (挂在第几个测试点)',
             langDiff: '编程语言与解决难度',
@@ -473,7 +487,7 @@
         const tokens = getTheme();
         const title = t(spec.labelKey, spec.kind === 'unsolved' ? { n: '…' } : {});
         const finalWidth = window.innerWidth < 800 ? '100%' : (spec.width || '100%');
-        const height = spec.kind === 'summary' || spec.kind === 'unsolved' ? '200px' : '400px';
+        const height = spec.kind === 'summary' || spec.kind === 'unsolved' ? '200px' : spec.kind === 'weakness' ? '480px' : '400px';
         const card = document.createElement('div');
         card.id = spec.id;
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
@@ -512,7 +526,7 @@
         return drawCharts(currentAnalytics).catch(err => console.error('Failed to redraw charts', err));
     };
 
-    const createChartContainer = (id, widthStr = '48%') => {
+    const createChartContainer = (id, widthStr = '48%', heightStr = '400px') => {
         const tokens = getTheme();
         const isMobile = window.innerWidth < 800;
         const finalWidth = isMobile ? '100%' : widthStr;
@@ -520,10 +534,10 @@
         if (placeholder && placeholder.getAttribute('data-cf-placeholder') === 'true') {
             placeholder.removeAttribute('data-cf-placeholder');
             placeholder.innerHTML = '';
-            placeholder.style.cssText = 'width: ' + finalWidth + '; height:400px; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
+            placeholder.style.cssText = 'width: ' + finalWidth + '; height:' + heightStr + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
             return placeholder;
         }
-        const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:400px; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
+        const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:' + heightStr + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
         document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
         return document.getElementById(id);
     };
@@ -947,32 +961,104 @@
     }
 
     function drawTagWeaknessChart(id, titleText, tagData, width) {
-        if (Object.keys(tagData).length === 0) return;
+        if (!tagData) return;
+        const entries = Object.entries(tagData).map(([tag, raw]) => {
+            if (raw && typeof raw === 'object') {
+                const solved = Number(raw.solved) || 0;
+                const tries = Number(raw.tries) || 0;
+                const avg = typeof raw.avg === 'number' ? raw.avg : (solved > 0 ? tries / solved : 0);
+                return { tag, solved, tries, avg };
+            }
+            const avg = Number(raw) || 0;
+            return { tag, solved: 0, tries: 0, avg };
+        }).filter(entry => entry.avg > 0);
+        if (entries.length === 0) return;
+
+        const countAtLeast = (min) => entries.filter(entry => entry.solved >= min).length;
+        const minSolved = countAtLeast(3) >= 5 ? 3 : countAtLeast(2) >= 5 ? 2 : 1;
+        const eligible = entries.filter(entry => entry.solved >= minSolved);
+        eligible.sort((a, b) => (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+        const compact = window.innerWidth < 800;
+        const shown = eligible.slice(0, compact ? 10 : 15);
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
+        const chartDom = createChartContainer(id, width, '480px');
         const myChart = echarts.init(chartDom);
         chartInstances.push(myChart);
 
-        const dataArr = Object.entries(tagData)
-            .sort((a, b) => a[1] - b[1]);
-
-        const yData = dataArr.map(d => d[0]);
-        const xData = dataArr.map(d => d[1].toFixed(1));
+        const totalTries = entries.reduce((sum, entry) => sum + entry.tries, 0);
+        const totalSolved = entries.reduce((sum, entry) => sum + entry.solved, 0);
+        const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
+        const maxAvg = Math.max(...shown.map(entry => entry.avg), overallAvg, 1);
+        const axisMax = Math.max(1.2, Math.ceil(maxAvg * 10) / 10);
+        const yData = shown.map(entry => entry.tag);
+        const barData = shown.map(entry => ({ value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }));
+        const xAxisBase = valueAxis(tokens);
+        const tooltipFormatter = (params) => {
+            const first = Array.isArray(params) ? params[0] : params;
+            if (!first) return '';
+            const entry = shown[first.dataIndex];
+            if (!entry) return '';
+            return [
+                '<div style="font-weight:bold;margin-bottom:4px;">' + entry.tag + '</div>',
+                t('weaknessAvg') + ': <b>' + entry.avg.toFixed(2) + '×</b>',
+                t('weaknessSolved') + ': ' + entry.solved,
+                t('weaknessTries') + ': ' + entry.tries,
+                t('weaknessExtra') + ': ' + Math.max(0, entry.tries - entry.solved)
+            ].join('<br/>');
+        };
 
         myChart.setOption({
             animation: false,
-            title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
-            grid: { left: '3%', right: '8%', bottom: '3%', containLabel: true },
-            xAxis: { ...valueAxis(tokens), name: 'Avg Tries' },
-            yAxis: { ...categoryAxis(tokens), data: yData, axisLabel: { color: tokens.axis, width: 100, overflow: 'truncate' } },
-            dataZoom: [{ ...sliderDataZoom(tokens), yAxisIndex: 0, start: Math.max(0, 100 - (15 / yData.length * 100)), end: 100 }],
+            title: {
+                ...getTitleStyle(titleText, tokens),
+                subtext: t('weaknessSubtitle', { shown: shown.length, total: eligible.length, min: minSolved }) + (overallAvg > 0 ? ' · ' + t('weaknessRef', { value: overallAvg.toFixed(2) }) : ''),
+                subtextStyle: { color: tokens.muted, fontSize: 11 },
+                itemGap: 4
+            },
+            tooltip: {
+                ...getTooltipStyle(tokens),
+                trigger: 'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
+                formatter: tooltipFormatter
+            },
+            grid: { left: '3%', right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: true },
+            xAxis: {
+                ...xAxisBase,
+                min: 1,
+                max: axisMax,
+                axisLabel: { ...xAxisBase.axisLabel, formatter: value => Number(value).toFixed(1) + '×' }
+            },
+            yAxis: {
+                ...categoryAxis(tokens),
+                inverse: true,
+                data: yData,
+                axisLabel: { color: tokens.axis, width: compact ? 96 : 200, overflow: 'truncate' }
+            },
             series: [{
-                name: 'Avg Tries',
+                name: t('weaknessAvg'),
                 type: 'bar',
-                data: xData,
+                data: barData,
+                barMaxWidth: 18,
                 itemStyle: { borderRadius: 0, color: '#ff867c' },
-                label: { show: true, position: 'right', fontWeight: 'bold', color: tokens.text }
+                label: {
+                    show: true,
+                    position: 'right',
+                    fontWeight: 'bold',
+                    color: tokens.text,
+                    formatter: (params) => {
+                        const entry = shown[params.dataIndex];
+                        if (!entry) return '';
+                        const avgText = entry.avg.toFixed(2) + '×';
+                        return compact ? avgText : avgText + ' · ' + entry.solved + ' ' + t('weaknessSolvedShort');
+                    }
+                },
+                markLine: overallAvg > 0 ? {
+                    silent: true,
+                    symbol: 'none',
+                    lineStyle: { type: 'dashed', color: tokens.muted },
+                    label: { show: false },
+                    data: [{ xAxis: overallAvg }]
+                } : undefined
             }]
         });
     }
@@ -1228,9 +1314,16 @@
         });
         if (generation !== loadGeneration) return;
         if (cached && cached.analytics && Array.isArray(cached.submissions)) {
+            let cachedAnalytics = cached.analytics;
+            if (!cachedAnalytics.tagStats) {
+                cachedAnalytics = processSubmissions(cached.submissions);
+                cached.analytics = cachedAnalytics;
+                await saveCache(handle, cached.submissions, cachedAnalytics);
+                if (generation !== loadGeneration) return;
+            }
             currentSubmissions = cached.submissions;
-            currentAnalytics = cached.analytics;
-            await drawCharts(cached.analytics);
+            currentAnalytics = cachedAnalytics;
+            await drawCharts(cachedAnalytics);
             if (generation !== loadGeneration) return;
             await checkForUpdates(cached, generation);
         } else {

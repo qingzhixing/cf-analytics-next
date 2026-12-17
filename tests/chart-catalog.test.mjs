@@ -38,6 +38,7 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.id === 'langDiffChart').kind, 'langDiff');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'timelineChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'weaknessChart').dataKey, 'tagStats');
 });
 
 test('half-width charts pair up without leaving an orphan row', () => {

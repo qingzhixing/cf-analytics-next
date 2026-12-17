@@ -57,6 +57,7 @@
             speedAnalysis: {},
             movingAverage: [],
             tagAttemptsAvg: {},
+            tagStats: {},
             timeOfDay: new Array(24).fill(0),
             errorDiagnosis: {},
             langDifficulty: {},
@@ -220,7 +221,10 @@
         }
 
         for (const [tag, agg] of Object.entries(tagTriesAgg)) {
-            if (agg.ac > 0) res.tagAttemptsAvg[tag] = agg.tries / agg.ac;
+            if (agg.ac > 0) {
+                res.tagAttemptsAvg[tag] = agg.tries / agg.ac;
+                res.tagStats[tag] = { solved: agg.ac, tries: agg.tries, avg: agg.tries / agg.ac };
+            }
         }
 
         for (const [lang, agg] of Object.entries(langRatingAgg)) {

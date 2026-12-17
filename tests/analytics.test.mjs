@@ -140,6 +140,11 @@ test('processSubmissions aggregates all analytics without mutating the input arr
     ]);
     assert.deepEqual(res.movingAverage.map(item => item[1]), [800, 1000, 1200]);
     assert.deepEqual(res.tagAttemptsAvg, { greedy: 1, dp: 2, graphs: 1 });
+    assert.deepEqual(res.tagStats, {
+        greedy: { solved: 1, tries: 1, avg: 1 },
+        dp: { solved: 2, tries: 4, avg: 2 },
+        graphs: { solved: 1, tries: 1, avg: 1 },
+    });
     assert.deepEqual(res.langDifficulty, { 'GNU C++17': 1200, 'PyPy 3': 1200 });
 });
 

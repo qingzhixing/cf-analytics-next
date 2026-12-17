@@ -22,7 +22,7 @@
         { id: 'memoryChart', labelKey: 'memoryPerf', kind: 'scatter', dataKey: 'memoryPerformance', width: '49%', metric: 'memory' },
         { id: 'maChart', labelKey: 'maRating', kind: 'ma', dataKey: 'movingAverage', width: '100%' },
         { id: 'timeOfDayChart', labelKey: 'timeOfDay', kind: 'timeOfDay', dataKey: 'timeOfDay', width: '100%' },
-        { id: 'weaknessChart', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagAttemptsAvg', width: '100%' },
+        { id: 'weaknessChart', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagStats', width: '100%' },
         { id: 'statsSummary', labelKey: 'statsSummary', kind: 'summary', always: true },
         { id: 'unsolvedChart', labelKey: 'unsolved', kind: 'unsolved', dataKey: 'unsolved', width: '100%', settingsParams: { n: '?' } },
     ];
