@@ -111,7 +111,7 @@
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
 - [ ] `README.md`、`amo/metadata.json`、发布说明均写明独立 fork 与原作者署名；扩展内品牌均为 Codeforces Analytics Next，无旧 `Pro Max` 名称、旧扩展 ID 或旧导出文件名。
 - [ ] 商店素材尺寸正确：截图 1280×800、小宣传图 440×280、Edge 徽标 300×300、大宣传图 1400×560。
-- [ ] Chrome 与 Edge 实机加载通过：整页全宽布局（不被侧边栏挤压）、15 张图表、摘要、未解决题、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
+- [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、15 张图表、摘要、未解决题、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
 - [ ] 首次上架后：记录 Chrome item ID、Edge product ID、商店 URL、审核日期与版本；更新 README 与 GitHub 仓库主页，并在后续发布时同步三个商店。
 
 ## 6. 上架后的自动更新（可选）

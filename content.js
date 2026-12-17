@@ -208,31 +208,15 @@
     };
 
     // --- DOM 渲染与容器管理 ---
-    const mountDashboardContainer = (container) => {
-        const footer = document.getElementById('footer') || document.querySelector('footer');
-        if (footer && footer.parentElement === document.body) {
-            document.body.insertBefore(container, footer);
-            return;
-        }
-        const pageBody = document.getElementById('body');
-        if (pageBody && pageBody.parentElement === document.body) {
-            document.body.insertBefore(container, pageBody.nextSibling);
-            return;
-        }
-        document.body.appendChild(container);
-    };
-
     const initDashboardContainer = () => {
         const tokens = getTheme();
         let container = document.getElementById('cf-analytics-wrapper');
         if (!container) {
             container = document.createElement('div');
             container.id = 'cf-analytics-wrapper';
-            mountDashboardContainer(container);
-        } else if (container.parentElement !== document.body) {
-            mountDashboardContainer(container);
+            document.getElementById('pageContent').appendChild(container);
         }
-        container.style.cssText = 'width: 100%; max-width: none; margin: 2em 0 0 0; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
+        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
 
         container.innerHTML = `
             <div id="cf-header-bar" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid ${tokens.border}; padding-bottom: 10px; margin-bottom: 15px;">
@@ -494,7 +478,7 @@
         card.id = spec.id;
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         card.setAttribute('data-cf-placeholder', 'true');
-        card.style.cssText = 'width: ' + finalWidth + '; height: ' + height + '; padding: 2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
+        card.style.cssText = 'width: ' + finalWidth + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
         const heading = document.createElement('div');
         heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;';
         heading.textContent = title;
@@ -536,10 +520,10 @@
         if (placeholder && placeholder.getAttribute('data-cf-placeholder') === 'true') {
             placeholder.removeAttribute('data-cf-placeholder');
             placeholder.innerHTML = '';
-            placeholder.style.cssText = 'width: ' + finalWidth + '; height:400px; padding:2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
+            placeholder.style.cssText = 'width: ' + finalWidth + '; height:400px; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
             return placeholder;
         }
-        const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:400px; padding:2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
+        const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:400px; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
         document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
         return document.getElementById(id);
     };

@@ -97,14 +97,14 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /orient: 'vertical'/);
 });
 
-test('dashboard mounts at body level to span the full page width', () => {
+test('dashboard mounts inside pageContent and chart cards use symmetric vertical padding', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(content, /pageContent/);
-  assert.match(content, /const mountDashboardContainer = \(container\) => \{/);
-  assert.match(content, /document\.body\.insertBefore\(container, footer\);/);
-  assert.match(content, /document\.body\.insertBefore\(container, pageBody\.nextSibling\);/);
-  assert.match(content, /document\.body\.appendChild\(container\);/);
-  assert.match(content, /width: 100%; max-width: none;/);
+  assert.match(content, /document\.getElementById\('pageContent'\)\.appendChild\(container\);/);
+  assert.match(content, /container\.style\.cssText = 'margin-top: 2em; padding: 20px;/);
+  assert.doesNotMatch(content, /mountDashboardContainer/);
+  assert.doesNotMatch(content, /width: 100%; max-width: none;/);
+  assert.doesNotMatch(content, /padding:\s*2em 1em 0 1em/);
+  assert.equal((content.match(/padding:\s*2em 1em;/g) || []).length, 3);
 });
 
 

@@ -166,7 +166,7 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 - [ ] Actions 中 `build` 与 `publish` 成功，`submit-amo` 为 skipped；日志中没有 `web-ext sign` 或 AMO 的隐私政策 PATCH。
 - [ ] GitHub Release 带 **Pre-release** 标记，资产名与 tag 一致（如 `cf-analytics-next-1.1.0-rc.1.zip`、`cf-analytics-next-1.1.0-rc.1-source.zip`、`SHA256SUMS.txt`）；下载后 `sha256sum -c SHA256SUMS.txt` 通过。
 - [ ] AMO Developer Hub 没有新增版本、隐私政策未被改动；Chrome Web Store / Edge 也没有收到任何上传。
-- [ ] 用 release 资产在 Chrome/Firefox 手动验证缓存、增量刷新、占位/进度条与整页全宽布局；记录问题，必要时发布 `v1.1.0-rc.2`。
+- [ ] 用 release 资产在 Chrome/Firefox 手动验证缓存、增量刷新、占位/进度条、页面内容列布局与卡片上下留白；记录问题，必要时发布 `v1.1.0-rc.2`。
 - [ ] 仅在 RC 验证通过后才创建/推送稳定 tag `v1.1.0`。
 
 ### 正式版（如 `v1.1.0`）
@@ -179,7 +179,7 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
   tmp=$(mktemp -d) && (cd "$tmp" && gh release download v1.1.0 --repo qingzhixing/cf-analytics-next && sha256sum -c SHA256SUMS.txt)
   ```
 
-- [ ] 在干净的 Firefox 配置中从 AMO 安装签名版（不是 about:debugging 临时加载）：`about:addons` 显示版本 `1.1.0`、权限仅 `codeforces.com`、数据收集无；打开真实 Codeforces 个人主页，确认 15 个 ECharts 图表 + 统计摘要 + 未解决题、整页全宽布局、本地缓存/增量刷新、占位与进度条、暗色/亮色/自动主题、设置持久化、中英文、导出 PNG 与 popup。
+- [ ] 在干净的 Firefox 配置中从 AMO 安装签名版（不是 about:debugging 临时加载）：`about:addons` 显示版本 `1.1.0`、权限仅 `codeforces.com`、数据收集无；打开真实 Codeforces 个人主页，确认 15 个 ECharts 图表 + 统计摘要 + 未解决题、页面内容列布局（1.1.0 已按 rc.1 反馈恢复）与卡片上下留白、本地缓存/增量刷新、占位与进度条、暗色/亮色/自动主题、设置持久化、中英文、导出 PNG 与 popup。
 - [ ] 在 `about:addons` 权限面板核对并测试撤销/恢复权限后的行为。
 - [ ] 记录发布日期、版本、AMO 版本页 URL、GitHub Release URL 与 `SHA256SUMS.txt`；后续用更高版本验证自动更新链路。
 - [ ] Chrome Web Store 与 Edge Add-ons 首次上架需按 [Chrome/Edge 发布指南](chrome-edge-release.md) 手动完成；只使用稳定版 zip，RC 资产不得上传；Edge 提交前必须实机测试。

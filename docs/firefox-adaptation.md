@@ -30,7 +30,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 | `lib/html2canvas.min.js` | 1.4.1；在 `toIFrame()` 中单处修补 `o.open()` 为 `(o.wrappedJSObject||o).open()` | 已修补，见 3.8；Chrome 回退原行为 |
 | `lib/echarts.min.js` | 5.4.2（官方 npm 包，内置 zrender 5.4.3）；压缩包存在 1 处 Function 构造器关键字（lint：`DANGEROUS_EVAL`） | 实机渲染与导出均正常，未观察到 CSP/eval 报错 |
 | `_locales/` | `en` + `zh_CN`，`default_locale: en` | 不改；popup 文案已在 Firefox / Chrome 实机核对 |
-| `content.js`（`mountDashboardContainer` / `initDashboardContainer`） | 容器挂载到 `document.body` 顶层：优先插到页面级 `#footer` 之前，否则放在 `#body` 之后，最后回退为追加到 `body`；不再依赖 `#pageContent` | 1.1.0 起占满整页宽度，不受 CF 侧边栏挤压；已在带侧边栏结构的 mock 页面验证 |
+| `content.js`（`initDashboardContainer`） | 容器挂载到 `#pageContent` 内（与上游 / 1.0.0 一致）；`v1.1.0-rc.1` 曾改为 `document.body` 顶层全宽，正式 `1.1.0` 按反馈恢复 | 恢复页面内容列宽度；1.1.0 起图表/占位卡片上下内边距统一为 `2em` |
 
 ## 3. Firefox MV3 关键规则（与本扩展相关）
 
@@ -188,7 +188,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（41 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，整页全宽布局与 1.1.0/RC 发布回归见 11.7。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（41 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8。
 
 ### 11.1 自动化
 
@@ -197,7 +197,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - `manifest.json` JSON 解析通过。
 - `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（当前缓存/增量改动后基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
   - 1 条 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`（manifest.json）：`data_collection_permissions` 需要 Firefox for Android 142，而 `strict_min_version` 为 140；仅影响 Android，桌面 Firefox 不受影响。
-  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 237:9、263:9、291:13、317:17、543:9、1020:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
+  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 221:9、247:9、275:13、301:17、527:9、1004:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
   - 1 条 `DANGEROUS_EVAL`：lib/echarts.min.js 45:441553，"The Function constructor is eval."。运行时未触发（Firefox 与 Chrome 图表均正常渲染）。
 - `git diff --check`：通过（最终收尾时执行）。
 
@@ -220,12 +220,12 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 ### 11.4 验证局限与未完成项
 
-- 真实 `codeforces.com/profile/*` 页面（Cloudflare 挑战）未能在本机自动化中直接验证；1.1.0 的全宽验证由 Chrome 158 在带 `#body / #pageContent / #sidebar / #footer` 的本地 mock 页面完成，确认仪表盘挂载在 `document.body` 顶层并位于 `#footer` 之前、宽度等于视口；Firefox 162 回归所用旧 mock 页面没有 sidebar/footer，只验证了回退挂载与全宽样式（见 11.7）。真实 CF 页面的 DOM 结构、段落顺序、滚动表现需在正式发布前后人工复核。
+- 真实 `codeforces.com/profile/*` 页面（Cloudflare 挑战）未能在本机自动化中直接验证；恢复 `#pageContent` 布局后由 Chrome 158 在仅有 `#pageContent` 的本地 mock 页面（见 11.8）与 Firefox 162 在旧 mock 页面（见 11.8）验证，真实 CF 页面的 DOM 结构、段落顺序、滚动表现与侧边栏/页脚关系需在正式发布前/后人工复核。`v1.1.0-rc.1` 曾用带 `#body / #pageContent / #sidebar / #footer` 的 mock 验证 `document.body` 顶层全宽挂载（见 11.7）；正式 `1.1.0` 已恢复 `#pageContent` 布局。
 - 真实网络中断/限流未单独人工验证；错误展示由 Chrome mock 500（刷新失败保留缓存 + 红色提示行）与 Firefox 真实 API FAILED（首次加载非阻塞错误卡 + Retry）覆盖；增量合并与缓存命中由 Chrome mock（新增提交）和 Firefox 真实 API（二次加载仅请求 `from=1&count=100`）覆盖。
 - Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
-- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 已升至 `1.1.0`；`v1.1.0-rc.1` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.1.0` 待 RC 验证后提交 AMO。
+- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 已升至 `1.1.0`；`v1.1.0-rc.1` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.1.0` 待 RC 验证后提交 AMO。`v1.1.0-rc.1` 仍指向原提交，标签不移动；若需再次发布候选，使用 `v1.1.0-rc.2` 等新 tag。
 
 ### 11.5 品牌改名与发布准备回归（2026-12-17）
 
@@ -255,7 +255,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 未知 handle `nouser_cf_smoke_xyz`：非阻塞错误卡 `Failed to load data, possibly rate-limited by CF. Please try again later.` 与 `Retry` 按钮，无 alert。
 - 隐私说明：`privacy-policy.md` 第 3 节已补充本地 IndexedDB 缓存 `cf-analytics-next-cache`（`profiles` store，最多保留 5 个 handle；仅本机、不上传/不同步；可通过清除站点/扩展数据或旧记录淘汰删除）。
 
-### 11.7 整页全宽布局与 1.1.0/RC 发布回归（2026-12-17）
+### 11.7 整页全宽布局与 1.1.0/RC 发布回归（2026-12-17，`v1.1.0-rc.1` 历史记录）
 
 - 自动化：`node --test tests/*.test.mjs` 41/41 通过（tests/analytics.test.mjs 5、tests/cache.test.mjs 7、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 10、tests/theme.test.mjs 7）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext@10.10.0 lint` 0 errors / 0 notices / 17 warnings（行号见 11.1）；`npx --yes js-yaml .github/workflows/release.yml` 通过；`git diff --check` 通过。
 - Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录；mock 页面 `document.body` 下有 `#body`（`#pageContent` + 300px `#sidebar`）与 `#footer`）：
@@ -265,6 +265,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 范围说明：本次全宽冒烟聚焦挂载位置、全宽布局、占位/进度行、摘要圆角与语言图配对；缓存命中、增量更新、刷新失败、主题、语言、设置与导出回归见 11.6（在缓存功能合入后、全宽挂载改动前验证）。
 - Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API；沿用无 sidebar/footer 的旧 mock DOM，新增 `src/cache.js` 后重跑）：wrapper 1 个并挂载到 body；15 canvas / 17 cards；h2 为 `Codeforces Analytics Next`；1438 内容宽下整行卡片 1398px、半宽卡片 685px，`lang`/`langDiff` 同行（lang left 21、langDiff left 734、top 1455）；`tags` 图例 39 行 0 折行，`lang` 26 行 1 折行；设置 16 个图表 checkbox + 主题选择；导出 `Codeforces_Analytics_Next_tourist.png` 1,977,697 B、2400×10754 PNG，导出后 header/按钮/wrapper 样式与 15 canvas 恢复；页面无横向溢出（`scrollWidth=1440`）；真实 API 请求走 `https://codeforces.com/api/user.status?handle=tourist`。带 sidebar/footer 的 `document.body` 顶层挂载仅在 Chrome mock 验证，Firefox 此次验证的是无 sidebar/footer 时回退追加到 body 的全宽样式。
 - 发布流程：`v1.1.0-rc.1` 为 RC tag，按 workflow 只运行 build 与 publish（submit-amo 跳过，不读取 AMO secrets、不同步隐私政策、不上传任何商店），GitHub Release 标记 prerelease；稳定 `v1.1.0` 才提交 AMO 并创建正式 Release。RC 实际运行以 GitHub Actions 记录为准；`v1.0.0` tag 与 AMO 版本 6876686 不变。
+
+### 11.8 恢复页面布局与卡片上下留白回归（2026-12-17）
+
+- 背景：`v1.1.0-rc.1` 发布后按反馈撤回整页全宽挂载，恢复为 `initDashboardContainer` 把容器追加到 `#pageContent`；图表与占位卡片 padding 由 `2em 1em 0 1em` 统一为 `2em 1em`，上下均留出 2em。`v1.1.0-rc.1` tag、Actions run 与 GitHub prerelease 保留为历史，不移动、不覆盖。
+- 自动化：`node --test tests/*.test.mjs` 41/41 通过（明细同 11.1）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 17 warnings（行号见 11.1）；`git diff --check` 通过。tests/theme.test.mjs 断言挂载为 `pageContent.appendChild(container)`、容器样式恢复且 3 处卡片/占位 padding 均为 `2em 1em`；tests/release.test.mjs 与 README、`amo/metadata.json` 同步恢复布局与留白说明。
+- Chrome 158（headless，HTTPS mock 443 + 真实 fixture，复用 11.6/11.7 的完整流程脚本，mock 页面仅 `#pageContent`，max-width 1200）：亮色 1440 视口 15 canvas / 17 节点、0 占位；整行卡片 1158px、半宽 567px，`lang`/`langDiff` 同行；`tags` 卡片 400px、图例列 334px 高、39 行不折行；`tags` 卡片截图人工查看，图例底部距卡片底边与标题到顶部留白协调，不再贴底裁切；900 视口整行 823px、420 视口 343px 且无横向溢出；暗色主题、设置 16 项、亮/暗导出（2400×10736 PNG，2,393,065 / 2,534,026 B）与导出后状态恢复均通过；首载请求 `handle=tourist`，后续 reload 均只请求 `from=1&count=100`（缓存与增量行为保持）。
+- Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API，旧 mock DOM 仅 `#pageContent`）：恢复后重跑 light 回归，15 canvas / 17 节点、整行卡片 1158px / 半宽 567px、`lang`/`langDiff` 同行（lang left 141、langDiff left 732、top 1455）、设置 16 项与主题选择、导出 `Codeforces_Analytics_Next_tourist.png` 1,860,106 B、2400×10754 PNG、导出后标题/按钮/15 canvas 恢复；`tags` 图例 39 行 0 折行、`lang` 26 行 3 折行；页面 `scrollWidth=1440` 无横向溢出；深色主题与缓存/增量/错误卡见 11.6 与 11.7。
+- 结论：正式 `1.1.0` 恢复 `#pageContent` 页面宽度布局并修正卡片底部留白；`v1.1.0-rc.1` 保持历史 prerelease，稳定 `v1.1.0` 尚未发布，待确认后按 `docs/amo-release.md` 推送稳定 tag（或先发新的 `v1.1.0-rc.2`）。
 
 ## 12. 后续手动验收步骤（建议）
 

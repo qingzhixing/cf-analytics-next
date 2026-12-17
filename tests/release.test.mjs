@@ -15,7 +15,7 @@ test('manifest version is valid SemVer and has release notes', () => {
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
   assert.match(notes, /IndexedDB|local cache/i);
-  assert.match(notes, /full-width|全宽|整页|页面宽/i);
+  assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
   assert.match(notes, /v1\.1\.0-rc\.1/);
   assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
 });
