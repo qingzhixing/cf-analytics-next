@@ -30,6 +30,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.ok(metadata.version.release_notes['en-US']);
   assert.ok(metadata.version.release_notes['zh-CN']);
   const notes = metadata.version.approval_notes;
+  assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
   assert.match(notes, /echarts@5\.4\.2/);
   assert.match(notes, /3d16c3a22fffe270406aaeec21fc72453dda9f0eed56e6b35080321e49356393/);
   assert.match(notes, /html2canvas\/releases\/download\/v1\.4\.1\/html2canvas\.min\.js/);
