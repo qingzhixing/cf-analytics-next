@@ -1,7 +1,7 @@
 # Flat Colorful Style + Dark Mode Design
 
 - Date: 2026-12-17
-- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd, 710a75f); pie-legend and full-width follow-ups verified and recorded below
+- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd, 710a75f, c3239ff); pie-legend, full-width, and pie-color follow-ups verified and recorded below
 - Related: [Firefox adaptation](../specs/2026-12-17-firefox-adaptation-design.md), [README](../../README.md)
 
 ## Background
@@ -35,17 +35,18 @@ The dashboard currently hardcodes white surfaces, saturated ECharts gradients, s
 ### 2. Flat colorful style
 
 - Category palette = the reference's 16 Material 400 light colors, in order: `#ff867c`, `#ff77a9`, `#df78ef`, `#b085f5`, `#8e99f3`, `#80d6ff`, `#73e8ff`, `#6ff9ff`, `#64d8cb`, `#98ee99`, `#cfff95`, `#ffff89`, `#ffff8b`, `#fffd61`, `#ffd95b`, `#ffa270`.
+- Pie slices and legend swatches use `pieColors(count)` from `src/theme.js`: the same 16 colors in a fixed cyclic order (`[0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7]` positions of `FLAT_COLORS`) so adjacent slices never take neighboring palette positions. Small pie charts get well-separated colors (2 → `#ff867c`, `#64d8cb`; 4 → `#ff867c`, `#64d8cb`, `#b085f5`, `#fffd61`); counts above 16 repeat the cycle with the same non-neighboring boundary.
 - Problem-rating bars keep `getRatingColor()` colors; language-difficulty bars use the flat palette by index.
 - Remove every `new echarts.graphic.LinearGradient`, `shadowBlur`, `backdrop-filter`, and summary-card box-shadow / hover transform. Keep `animation: false`.
 - Chart title for every chart: `left: 10`, `top: 0`, `fontSize: 14`, `fontWeight: 'bold'`, color `tokens.title`.
-- Pie charts: hide slice labels and the center total. Each pie card is a flex row: the ECharts donut occupies the left side (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and an HTML scrollable legend occupies the right 32% (`className: 'cf-pie-legend'`, `overflow-y: auto`, `padding: 36px 2px 10px 2px`, `scrollbar-color: tokens.muted transparent`). Each legend row has a 12px square in the flat palette and a `name : value` label (`font-size: 13px`, wraps long names; `textContent` avoids HTML injection). The ECharts legend is hidden (`legend: { show: false }`). The legend stays on the right at every width; there is no bottom horizontal fallback. (The earlier ECharts legend layout was replaced after UI review; see Follow-up Adjustments below.)
+- Pie charts: hide slice labels and the center total. Each pie card is a flex row: the ECharts donut occupies the left side (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and an HTML scrollable legend occupies the right 32% (`className: 'cf-pie-legend'`, `overflow-y: auto`, `padding: 36px 2px 10px 2px`, `scrollbar-color: tokens.muted transparent`). Each legend row has a 12px square in its slice's color (from `pieColors`) and a `name : value` label (`font-size: 13px`, wraps long names; `textContent` avoids HTML injection). The ECharts legend is hidden (`legend: { show: false }`). The legend stays on the right at every width; there is no bottom horizontal fallback. (The earlier ECharts legend layout was replaced after UI review; see Follow-up Adjustments below.)
 - Export no longer needs a special pie-legend mode, so `setPieLegendExportMode` is deleted. Export resizes all charts after forcing wrapper width to 1200px and again after restoring the wrapper.
 - `liteMode` becomes meaningless once gradients, shadows, and blur are gone. Remove the checkbox, its i18n key, and all branches. Settings then contains 16 chart checkboxes plus the theme selector.
 - Chart containers, summary cards, and the unsolved card get an inline theme background/border so Codeforces `.roundbox` styling cannot force white cards in dark mode.
 
 ### 3. Theme tokens
 
-`src/theme.js` exports `FLAT_COLORS`, `THEMES`, `normalizeSetting`, `resolveName`, and `get`.
+`src/theme.js` exports `FLAT_COLORS`, `THEMES`, `pieColors`, `normalizeSetting`, `resolveName`, and `get`.
 
 | Token | Light | Dark |
 | --- | --- | --- |
@@ -180,3 +181,18 @@ Verified on 2026-12-17 against commits `9e6959d`, `a047e0a`, `eb9472d`, `7e1d7fe
 - Firefox 162.0.1 (headless Marionette, real `tourist` API, light and dark): tags and langDiff cards 1158×400; half-width pairs share rows (lang/verdict 1455, attempts/participant 1871, performance/memory 2287, speed/errorDiag 2703); tags legend 39 rows, max label height 18px, 0 wrapped; dark wrapper `rgb(30,30,30)` / card `rgb(37,37,37)`; light export 2,043,501 B, dark 2,187,620 B, both 2400×10754 PNG; post-export state restored.
 - Manual items unchanged: real Codeforces profile behind Cloudflare, visible-window Firefox scrollbar, Edge smoke, `about:addons` permissions UI, AMO submission.
 - Committed in `710a75f`; this design/plan/README update is committed separately.
+
+## Follow-up Adjustment (2026-12-17): Spread pie colors across the palette
+
+- User feedback: pie charts should keep the flat Material 400 palette, but adjacent slices should not take neighboring colors; when there are only a few categories the colors should be spread apart.
+- Added `PIE_COLOR_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7]` and `pieColors(count)` to `src/theme.js` (exported on `CFTheme`). `FLAT_COLORS` itself is unchanged; `pieColors(count)` maps each index through the fixed order and repeats the cycle for counts above 16. Adjacent positions in the cycle are at least three palette positions apart, including the wrap from 7 back to 0, and small counts get well-separated colors (2 → `#ff867c`, `#64d8cb`; 4 → `#ff867c`, `#64d8cb`, `#b085f5`, `#fffd61`).
+- `content.js` `drawPieChart` now computes `const sliceColors = pieColors(dataArr.length)` after sorting the data and passes it to both ECharts (`color: sliceColors`) and the HTML legend swatch backgrounds (`sliceColors[index]`). This applies to every pie chart (Tags Solved, Programming Language, Verdict Distribution, Average Attempts to AC, Participant Type, Error Diagnosis). Bar and other non-pie colors are unchanged.
+- Tests: `tests/theme.test.mjs` adds `pie colors spread the palette so adjacent slices stay distinct` (exact 16-color order, 4-color result, cyclic distance ≥ 3 for counts 2/3/4/5/8/16/39, empty results for 0/negative/non-numeric counts) and static assertions for `const sliceColors = pieColors(dataArr.length)`, `sliceColors[index]`, `color: sliceColors` and the removal of `FLAT_COLORS[index % FLAT_COLORS.length]` from `content.js`.
+
+### Follow-up verification
+
+- Automated: `node --test tests/*.test.mjs` — **22/22 pass**; `node --check content.js popup.js src/*.js` — exit 0; `git diff --check` — clean. `web-ext lint` — exit 0, **0 errors / 0 notices / 17 warnings** (same categories as before: 1 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`, 15 `UNSAFE_VAR_ASSIGNMENT`, 1 `DANGEROUS_EVAL`; no new warnings).
+- Chrome 158.0.8127.108 (headless, HTTPS mock, two-language fixture generated from the real `tourist` response): 15 canvases, 17 cards, card layout unchanged at 1440/900/420. Tags Solved legend 39 rows; its first swatches now run coral → teal → blue-violet → pale yellow → lilac → light green → pale blue → orange → pink → green instead of neighboring palette steps (inspected `cf-chrome-fix-tags-light-1440.png`). The two-language pie uses coral and teal (`rgb(255,134,124)` + `#64d8cb`; inspected `cf-chrome-fix-lang-light-1440.png`) rather than adjacent colors. Dark theme keeps the same slice colors with card `rgb(37,37,37)` and text `rgb(201,201,201)` (inspected `cf-chrome-fix-tags-dark-1440.png`). Exports: light 2,523,756 B, dark 2,667,313 B, both 2400×10736 PNG; post-export state restored (15 canvases, 1 wrapper, title/header/button restored).
+- Firefox 162.0.1 (headless Marionette, real `tourist` API, light and dark): 15 canvases, 17 cards, tags/langDiff cards 1158×400, tags legend 39 rows with max label height 18px and 0 wrapped rows; exports light 2,068,288 B / dark 2,199,330 B at 2400×10754 PNG; post-export state restored. The Firefox smoke log prints only the first swatch (`rgb(255,134,124)`); the same `pieColors` array drives every slice and legend row in both browsers, and the inspected Chrome screenshots show the spread order.
+- Not automated / manual items unchanged: real `https://codeforces.com/profile/*` behind Cloudflare, visible-window Firefox scrollbar, Edge smoke, `about:addons` permissions UI, AMO submission.
+- Committed in `c3239ff`; this design/plan/README update is committed separately.

@@ -30,7 +30,7 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
   - Rating / timeline / moving-average / time-of-day / tag-weakness dashboards
   - Language vs Difficulty (average rating per language) and full-width Tags Solved cards with readable labels
 - **High-Resolution Export**: Export complete, beautifully rendered analytics cards into a long image with one click (powered by `html2canvas`, with a small Firefox content-script compatibility patch).
-- **Flat Colorful Style**: Material Design 400 flat colors with left-aligned bold titles and right-side scrollable legends showing values (`name : value`) — no gradient-heavy styling, glows, or blurred glass.
+- **Flat Colorful Style**: Material Design 400 flat colors with left-aligned bold titles and right-side scrollable legends showing values (`name : value`); pie slices and legend swatches use a spaced palette order so adjacent slices never get adjacent palette colors — no gradient-heavy styling, glows, or blurred glass.
 - **Dark Mode**: Optionally follows the browser/OS `prefers-color-scheme` setting automatically, with a persistent Auto / Light / Dark override in the chart settings; exported PNGs match the active theme.
 - **Interactive Charts**: Responsive and modern chart interactions powered by `Apache ECharts`.
 - **Bilingual Localization**: Native support for both English (`en`) and Simplified Chinese (`zh_CN`).

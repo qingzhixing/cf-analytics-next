@@ -342,3 +342,12 @@ State what remains manual: real Codeforces profile behind Cloudflare, about:debu
 - Implemented: `tagsChart` and `langDiffChart` are full-width (`100%`); `langDiffChart` uses `kind: 'langDiff'` with a dedicated `drawLangDifficultyChart` (average-rating sort, flat palette by index, Rating y-axis, explicit x-axis label interval/rotation/truncation); `errorDiagChart` moved after `speedChart` so half-width charts pair equally. Tests updated in `tests/chart-catalog.test.mjs` and `tests/theme.test.mjs`.
 - Verification: `node --test tests/*.test.mjs` 21/21; `node --check` exit 0; `web-ext lint` 0 errors / 0 notices / 17 warnings; `git diff --check` clean. Chrome 158.0.8127.108 two-language fixture and Firefox 162.0.1 real `tourist` API (light and dark) both show tags/langDiff at 1158×400 with paired half-width rows, tags legend labels unwrapped (max 18px, 39 rows, scrollable), and full-width exports (Chrome light 2,511,282 B / dark 2,661,331 B at 2400×10736; Firefox light 2,043,501 B / dark 2,187,620 B at 2400×10754).
 - Code committed in `710a75f`; documentation updates committed separately. Full evidence is in the design doc Follow-up Adjustment section.
+
+## Follow-up Adjustment (2026-12-17): Pie color spread
+
+- User feedback: keep the flat palette, but do not use neighboring palette colors for neighboring pie slices; categories should be spread when there are few.
+- `src/theme.js`: added `PIE_COLOR_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7]` and `pieColors(count)`, exported as `pieColors`; `FLAT_COLORS` unchanged.
+- `content.js`: `drawPieChart` computes `const sliceColors = pieColors(dataArr.length)` and uses it for ECharts `color` and the HTML legend swatches; non-pie charts unchanged.
+- `tests/theme.test.mjs`: added palette-spread test and static assertions; suite now **22/22**.
+- Verification: `node --test tests/*.test.mjs` 22/22; `node --check` exit 0; `git diff --check` clean; `web-ext lint` 0 errors / 0 notices / 17 warnings (unchanged); Chrome 158.0.8127.108 and Firefox 162.0.1 headless smokes pass with unchanged layout, spread colors visible in Chrome screenshots, and exports at 2400×10736 (Chrome) / 2400×10754 (Firefox).
+- Committed in `c3239ff`; documentation committed separately. Full evidence is in the design doc Follow-up Adjustment section.
