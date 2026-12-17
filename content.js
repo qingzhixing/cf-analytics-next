@@ -4,7 +4,7 @@
     const { processSubmissions } = globalThis.CFAnalytics;
     const chartCatalog = globalThis.CFChartCatalog;
     const { downloadBlob } = globalThis.CFDownload;
-    const { FLAT_COLORS } = globalThis.CFTheme;
+    const { FLAT_COLORS, pieColors } = globalThis.CFTheme;
     const darkModeQuery = typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
@@ -549,6 +549,7 @@
         const dataArr = Object.entries(dataObj)
             .map(([name, value]) => ({ name, value }))
             .sort((a, b) => b.value - a.value);
+        const sliceColors = pieColors(dataArr.length);
 
         const legendList = document.createElement('div');
         legendList.style.cssText = 'display: flex; flex-direction: column; gap: 7px;';
@@ -556,7 +557,7 @@
             const row = document.createElement('div');
             row.style.cssText = 'display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: ' + tokens.text + ';';
             const swatch = document.createElement('span');
-            swatch.style.cssText = 'flex: 0 0 auto; width: 12px; height: 12px; margin-top: 3px; background: ' + FLAT_COLORS[index % FLAT_COLORS.length] + '; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box;';
+            swatch.style.cssText = 'flex: 0 0 auto; width: 12px; height: 12px; margin-top: 3px; background: ' + sliceColors[index] + '; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box;';
             const label = document.createElement('span');
             label.style.cssText = 'min-width: 0; overflow-wrap: anywhere;';
             label.textContent = item.name + ' : ' + item.value;
@@ -568,7 +569,7 @@
 
         myChart.setOption({
             animation: false,
-            color: FLAT_COLORS,
+            color: sliceColors,
             title: getTitleStyle(titleText, tokens),
             tooltip: { ...getTooltipStyle(tokens), trigger: 'item', formatter: '{b} : {c} ({d}%)' },
             legend: { show: false },

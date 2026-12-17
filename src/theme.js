@@ -14,6 +14,17 @@
         '#ffff8b', '#fffd61', '#ffd95b', '#ffa270'
     ];
 
+    // Spread consecutive slices across the palette so neighboring slices never
+    // use adjacent colors; small pie charts start with well-separated colors.
+    const PIE_COLOR_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7];
+
+    function pieColors(count) {
+        const size = Math.max(0, Math.floor(Number(count) || 0));
+        return Array.from({ length: size }, (_, index) => {
+            return FLAT_COLORS[PIE_COLOR_ORDER[index % PIE_COLOR_ORDER.length]];
+        });
+    }
+
     const THEMES = {
         light: {
             background: '#ffffff',
@@ -123,5 +134,5 @@
         return THEMES[resolveName(setting, prefersDark)];
     }
 
-    return { FLAT_COLORS, THEMES, normalizeSetting, resolveName, get };
+    return { FLAT_COLORS, THEMES, pieColors, normalizeSetting, resolveName, get };
 });
