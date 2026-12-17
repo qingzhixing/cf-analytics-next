@@ -49,3 +49,18 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /orient: 'vertical'/);
   assert.match(content, /name \+ ' : ' \+ item\.value/);
 });
+
+test('content.js persists and follows the theme setting', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /cf-theme-select/);
+  assert.match(content, /themeLabel/);
+  assert.match(content, /themeAuto/);
+  assert.match(content, /themeLight/);
+  assert.match(content, /themeDark/);
+  assert.match(content, /userSettings\.theme\s*=\s*themeSelect\.value/);
+  assert.match(content, /addEventListener\('change',\s*handleSystemThemeChange\)/);
+  assert.match(content, /addListener\(handleSystemThemeChange\)/);
+  assert.match(content, /backgroundColor:\s*getTheme\(\)\.background/);
+  assert.doesNotMatch(content, /liteMode/);
+  assert.doesNotMatch(content, /setPieLegendExportMode/);
+});

@@ -61,7 +61,10 @@
             settingsTitle: 'Chart Display Settings',
             settingsSave: 'Save',
             settingsCancel: 'Cancel',
-            liteMode: 'Lite Mode (Disable heavy graphics/filters)',
+            themeLabel: 'Theme',
+            themeAuto: 'Auto (Follow System)',
+            themeLight: 'Light',
+            themeDark: 'Dark',
             statsSummary: 'Statistics Summary'
         },
         zh: {
@@ -113,7 +116,10 @@
             settingsTitle: '图表显示设置',
             settingsSave: '保存',
             settingsCancel: '取消',
-            liteMode: '低配模式 (禁用重度图效/滤镜)',
+            themeLabel: '主题',
+            themeAuto: '自动（跟随系统）',
+            themeLight: '浅色',
+            themeDark: '深色',
             statsSummary: '统计摘要'
         }
     };
@@ -141,6 +147,16 @@
     };
     const getThemeSetting = () => globalThis.CFTheme.normalizeSetting(userSettings.theme);
     const getTheme = () => globalThis.CFTheme.get(getThemeSetting(), !!(darkModeQuery && darkModeQuery.matches));
+    let lastRenderedData = null;
+
+    const handleSystemThemeChange = () => {
+        if (getThemeSetting() !== 'auto' || !lastRenderedData) return;
+        const modal = document.getElementById('cf-settings-modal');
+        if (modal) modal.remove();
+        chartInstances.forEach(chart => chart && chart.dispose());
+        chartInstances.length = 0;
+        drawCharts(lastRenderedData).catch(err => console.error('Failed to redraw for theme change', err));
+    };
 
     window.addEventListener('resize', () => {
         chartInstances.forEach(chart => chart && chart.resize());
@@ -196,79 +212,68 @@
         });
 
         document.getElementById('cf-settings-btn').addEventListener('click', () => {
-            let modal = document.getElementById('cf-settings-modal');
-            const populateList = (list) => {
-                list.innerHTML = '';
-                chartCatalog.filter(item => !item.always).forEach(item => {
-                    const label = document.createElement('label');
-                    label.style.cssText = 'display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;';
-                    const checked = userSettings[item.id] !== false ? 'checked' : '';
-                    const labelText = t(item.labelKey, item.settingsParams || {});
-                    label.innerHTML = `<input type="checkbox" data-id="${item.id}" ${checked}> <span>${labelText}</span>`;
-                    list.appendChild(label);
+            const existingModal = document.getElementById('cf-settings-modal');
+            if (existingModal) existingModal.remove();
+
+            const tokens = getTheme();
+            const modal = document.createElement('div');
+            modal.id = 'cf-settings-modal';
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: ' + tokens.modalOverlay + '; z-index: 9999; display: flex; justify-content: center; align-items: center;';
+
+            const content = document.createElement('div');
+            content.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; padding: 20px; border-radius: 8px; width: 400px; max-width: 90vw; max-height: 80vh; overflow-y: auto; color: ' + tokens.modalText + ';';
+
+            content.innerHTML = `
+                <h3 style="margin-top:0; border-bottom: 1px solid ${tokens.modalBorder}; padding-bottom: 10px; color: ${tokens.modalText};">${t('settingsTitle')}</h3>
+                <div id="cf-settings-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; color: ${tokens.modalText};">
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px;">
+                    <label for="cf-theme-select" style="font-size: 14px; font-weight: bold; color: ${tokens.modalText};">${t('themeLabel')}</label>
+                    <select id="cf-theme-select" style="flex: 1; max-width: 220px; padding: 5px 8px; border-radius: 4px; border: 1px solid ${tokens.modalBorder}; background: ${tokens.modalBg}; color: ${tokens.modalText}; font-size: 14px;">
+                        <option value="auto">${t('themeAuto')}</option>
+                        <option value="light">${t('themeLight')}</option>
+                        <option value="dark">${t('themeDark')}</option>
+                    </select>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button id="cf-settings-cancel" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ${tokens.modalCancelBorder}; background: ${tokens.modalCancelBg}; color: ${tokens.modalCancelText}; font-weight: bold;">${t('settingsCancel')}</button>
+                    <button id="cf-settings-save" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ${tokens.modalSaveBg}; background: ${tokens.modalSaveBg}; color: ${tokens.modalSaveText}; font-weight: bold;">${t('settingsSave')}</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const list = document.getElementById('cf-settings-list');
+            chartCatalog.filter(item => !item.always).forEach(item => {
+                const label = document.createElement('label');
+                label.style.cssText = 'display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; color: ' + tokens.modalText + ';';
+                const checked = userSettings[item.id] !== false ? 'checked' : '';
+                const labelText = t(item.labelKey, item.settingsParams || {});
+                label.innerHTML = `<input type="checkbox" data-id="${item.id}" ${checked}> <span>${labelText}</span>`;
+                list.appendChild(label);
+            });
+
+            const themeSelect = document.getElementById('cf-theme-select');
+            themeSelect.value = getThemeSetting();
+
+            document.getElementById('cf-settings-cancel').addEventListener('click', () => {
+                modal.remove();
+            });
+
+            document.getElementById('cf-settings-save').addEventListener('click', () => {
+                const checkboxes = list.querySelectorAll('input[type="checkbox"]');
+                checkboxes.forEach(cb => {
+                    userSettings[cb.dataset.id] = cb.checked;
                 });
-
-                // Add divider and Lite Mode performance setting toggle
-                const hr = document.createElement('hr');
-                hr.style.cssText = 'border: 0; border-top: 1px solid #eee; margin: 10px 0;';
-                list.appendChild(hr);
-
-                const liteLabel = document.createElement('label');
-                liteLabel.style.cssText = 'display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: bold; color: #d9534f;';
-                const liteChecked = userSettings.liteMode === true ? 'checked' : '';
-                liteLabel.innerHTML = `<input type="checkbox" data-id="liteMode" ${liteChecked}> <span>⚡ ${t('liteMode')}</span>`;
-                list.appendChild(liteLabel);
-            };
-
-            if (!modal) {
-                modal = document.createElement('div');
-                modal.id = 'cf-settings-modal';
-                modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; justify-content: center; align-items: center;';
-                
-                const content = document.createElement('div');
-                content.style.cssText = 'background: white; padding: 20px; border-radius: 8px; width: 400px; max-width: 90vw; max-height: 80vh; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.2);';
-                
-                content.innerHTML = `
-                    <h3 style="margin-top:0; border-bottom: 1px solid #ccc; padding-bottom: 10px; color: #333;">${t('settingsTitle')}</h3>
-                    <div id="cf-settings-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; color: #333;">
-                    </div>
-                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <button id="cf-settings-cancel" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #ccc; background: #fff; color: #333; font-weight: bold;">${t('settingsCancel')}</button>
-                        <button id="cf-settings-save" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #007bff; background: #007bff; color: white; font-weight: bold;">${t('settingsSave')}</button>
-                    </div>
-                `;
-                modal.appendChild(content);
-                document.body.appendChild(modal);
-
-                const list = document.getElementById('cf-settings-list');
-                populateList(list);
-
-                document.getElementById('cf-settings-cancel').addEventListener('click', () => {
-                    modal.style.display = 'none';
-                });
-
-                document.getElementById('cf-settings-save').addEventListener('click', () => {
-                    const checkboxes = list.querySelectorAll('input[type="checkbox"]');
-                    checkboxes.forEach(cb => {
-                        userSettings[cb.dataset.id] = cb.checked;
-                    });
-                    localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings));
-                    modal.style.display = 'none';
-                    // Re-draw charts
-                    chartInstances.forEach(chart => chart && chart.dispose());
-                    chartInstances.length = 0;
-                    drawCharts(res);
-                });
-            } else {
-                modal.style.display = 'flex';
-                modal.querySelector('h3').innerText = t('settingsTitle');
-                modal.querySelector('#cf-settings-cancel').innerText = t('settingsCancel');
-                modal.querySelector('#cf-settings-save').innerText = t('settingsSave');
-                populateList(document.getElementById('cf-settings-list'));
-            }
+                userSettings.theme = themeSelect.value;
+                localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings));
+                modal.remove();
+                chartInstances.forEach(chart => chart && chart.dispose());
+                chartInstances.length = 0;
+                drawCharts(res);
+            });
         });
 
-        // 分享截图逻辑 (带用户名注入与图例数据展示)
+        // 分享截图逻辑 (带用户名注入，导出背景跟随当前主题)
         document.getElementById('cf-share-btn').addEventListener('click', async () => {
             const btn = document.getElementById('cf-share-btn');
             const originalText = btn.innerText;
@@ -283,42 +288,6 @@
             const originalTitle = titleEl ? titleEl.innerText : '';
             const originalWidth = wrapper ? wrapper.style.width : '';
             const originalMaxWidth = wrapper ? wrapper.style.maxWidth : '';
-            let legendModified = false;
-
-            const setPieLegendExportMode = (enabled) => {
-                chartInstances.forEach(chart => {
-                    if (!chart) return;
-                    const option = chart.getOption();
-                    if (option.series && option.series[0] && option.series[0].type === 'pie') {
-                        if (enabled) {
-                            const data = option.series[0].data;
-                            chart.setOption({
-                                legend: {
-                                    // 自定义图例文字，格式：名字: 数量
-                                    formatter: function (name) {
-                                        const item = data.find(d => d.name === name);
-                                        return item ? name + ': ' + item.value : name;
-                                    },
-                                    textStyle: {
-                                        width: 150, // 稍微拉宽防止数字被省略号截断
-                                        overflow: 'truncate'
-                                    }
-                                },
-                                series: [{ label: { show: false } }] // 确保外面的蜘蛛网线关闭
-                            });
-                            legendModified = true;
-                        } else {
-                            chart.setOption({
-                                legend: {
-                                    formatter: '{name}', // 恢复默认图例只显示名字
-                                    textStyle: { width: 100, overflow: 'truncate' }
-                                }
-                            });
-                        }
-                    }
-                    chart.resize();
-                });
-            };
 
             try {
                 if (!wrapper || !titleEl) throw new Error('Dashboard container not found');
@@ -327,19 +296,16 @@
 
                 titleEl.innerText = originalTitle + ' @' + handle;
 
-                // 强制宽度
                 wrapper.style.width = '1200px';
                 wrapper.style.maxWidth = '1200px';
-
-                // 为截图修改图表样式：将数值放入图例
-                setPieLegendExportMode(true);
+                chartInstances.forEach(chart => chart && chart.resize());
 
                 await new Promise(r => setTimeout(r, 800));
 
                 const canvas = await html2canvas(wrapper, {
                     scale: 2,
                     useCORS: true,
-                    backgroundColor: '#ffffff',
+                    backgroundColor: getTheme().background,
                     width: 1200
                 });
 
@@ -356,7 +322,7 @@
                 }
                 if (titleEl) titleEl.innerText = originalTitle;
                 if (headerBtns) headerBtns.style.display = 'flex';
-                if (legendModified) setPieLegendExportMode(false);
+                chartInstances.forEach(chart => chart && chart.resize());
                 btn.innerText = originalText;
                 btn.disabled = false;
                 btn.style.opacity = '1';
@@ -375,6 +341,7 @@
 
     // --- 图表渲染主逻辑 ---
     async function drawCharts(res) {
+        lastRenderedData = res;
         initDashboardContainer(res);
 
         const yieldToMain = () => new Promise(r => setTimeout(r, 0));
@@ -900,6 +867,14 @@
             alert(t('fetchError'));
         } finally {
             hideLoading();
+        }
+    }
+
+    if (darkModeQuery) {
+        if (typeof darkModeQuery.addEventListener === 'function') {
+            darkModeQuery.addEventListener('change', handleSystemThemeChange);
+        } else if (typeof darkModeQuery.addListener === 'function') {
+            darkModeQuery.addListener(handleSystemThemeChange);
         }
     }
 
