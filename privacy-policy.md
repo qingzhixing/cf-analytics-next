@@ -1,16 +1,23 @@
-Privacy Policy for CF Analytics Pro Max
+# Privacy Policy for CF Analytics Pro Max
 
-1. Information Collection and Use
-CF Analytics Pro Max does not collect, store, or transmit any personal information to any third-party servers. All data processing is performed locally within the user's browser.
+Last updated: 2026-12-17
 
-2. Data Source
-The extension retrieves public submission data from the official Codeforces API (codeforces.com/api) based on the username displayed on the current profile page.
+## 1. Information Collection and Use
 
-3. Permissions
-The extension requires host permissions for Codeforces to provide data visualization features. It does not access any other sensitive browser data.
+CF Analytics Pro Max does not collect, store, or transmit any personal information to the developer or to any third-party servers. All data processing is performed locally in the user's browser.
 
-4. Changes to This Policy
-This policy may be updated from time to time. Users are encouraged to check this page for any changes.
+## 2. Data Source
 
-5. Contact
-If you have any questions, please contact the developer via GitHub or email.
+The extension runs only on Codeforces profile pages (`https://codeforces.com/profile/*`). It retrieves public submission data from the official Codeforces API (`https://codeforces.com/api/user.status`) using the username shown in the current profile URL. The request is sent directly from the user's browser to Codeforces and is subject to Codeforces' own privacy policy.
+
+## 3. Permissions and Local Storage
+
+The extension declares no browser `permissions` or `host_permissions`; its content script is limited to `*://codeforces.com/profile/*`. To keep the dashboard working, it stores UI preferences (enabled charts, language, and theme) in the page's `localStorage` under the key `cf_analytics_settings`. This data never leaves the user's browser and is not sent to the developer or any third party.
+
+## 4. Changes to This Policy
+
+This policy may be updated from time to time. The current version is maintained in the project repository, and material changes are reflected in the extension's release notes.
+
+## 5. Contact
+
+Questions or issues: open an issue at https://github.com/qingzhixing/cf-analytics-next/issues or email qzsqqmail@qq.com.

@@ -1,0 +1,31 @@
+{
+  "name": {
+    "en-US": "Codeforces Analytics (Pro Max)",
+    "zh-CN": "CF解题数据可视化 (Pro Max)"
+  },
+  "summary": {
+    "en-US": "Flat, colorful Codeforces profile analytics with dark mode, right-side legends, and high-resolution image export.",
+    "zh-CN": "平面彩色风格 Codeforces 个人主页数据分析，支持暗色模式、右侧图例与高清长图导出。"
+  },
+  "description": {
+    "en-US": "Codeforces Analytics (Pro Max) turns a Codeforces profile into a clean, flat, colorful analytics dashboard with 15 interactive ECharts charts plus summary and unsolved-problems cards.\n\n- Activity timeline (monthly), ratings, tags, verdicts, languages, attempts, participant types, performance, memory, speed, error diagnosis, moving average, time of day, tag weakness, and language difficulty\n- Flat Material 400 palette, right-side scrollable legends with values, full-width language charts, and readable labels\n- Dark mode follows the browser/OS preference automatically, with an Auto / Light / Dark override in settings\n- One-click high-resolution PNG export that matches the active theme\n- English and Simplified Chinese interface\n- No build step, no background service, no analytics or tracking; all processing stays in the browser\n\nThe extension only runs on Codeforces profile pages and reads public submission data from the official Codeforces API using the handle in the page URL.\n\nSource code: https://github.com/qingzhixing/cf-analytics-next\nPrivacy policy: https://github.com/qingzhixing/cf-analytics-next/blob/main/privacy-policy.md",
+    "zh-CN": "Codeforces Analytics (Pro Max) 将 Codeforces 个人主页变成清晰、平面彩色的数据分析面板，包含 15 张交互式 ECharts 图表，以及统计摘要和未解决题卡片。\n\n- 覆盖月度活跃时间线、评分、标签、判定结果、语言、尝试次数、参赛类型、性能、内存、运行速度、错误诊断、移动平均、时段、标签弱点与语言难度\n- Material 400 平面色板，右侧可滚动图例显示数值，整行语言图表与清晰标签\n- 自动跟随浏览器或系统暗色模式，也可在设置中固定为自动 / 浅色 / 深色\n- 一键导出与当前主题一致的高清 PNG 长图\n- 中英文界面\n- 无需构建、无后台服务、无统计与追踪；所有处理均在浏览器本地完成\n\n扩展仅在 Codeforces 个人主页运行，并使用页面 URL 中的 handle 从官方 Codeforces API 读取公开提交数据。\n\n源码：https://github.com/qingzhixing/cf-analytics-next\n隐私政策：https://github.com/qingzhixing/cf-analytics-next/blob/main/privacy-policy.md"
+  },
+  "categories": {
+    "firefox": [
+      "other"
+    ]
+  },
+  "default_locale": "en-US",
+  "support_email": {
+    "en-US": "qzsqqmail@qq.com"
+  },
+  "version": {
+    "license": "MIT",
+    "release_notes": {
+      "en-US": "First public release (v1.0.0). Firefox 140+ support, flat colorful dashboard, automatic/override dark mode, right-side scrollable legends, full-width language charts, adaptive gradient pie colors, and themed high-resolution PNG export.",
+      "zh-CN": "v1.0.0 首个公开版本：支持 Firefox 140+，采用平面彩色仪表盘，支持自动/手动暗色模式、右侧可滚动图例、整行语言图表、自适应渐进取色，以及跟随主题的高清 PNG 长图导出。"
+    },
+    "approval_notes": "Source code submission: the source archive uploaded with this version is a clean export of the v1.0.0 tag (cf-analytics-next-1.0.0-source.zip). This extension has no build, bundler, or transpiler step; the JavaScript shipped in the extension package is identical to the source archive. Node.js is used only for tests and release scripts.\n\nOnly two minified third-party libraries are vendored. Links are pinned to their official releases:\n\n1. lib/echarts.min.js - Apache ECharts 5.4.2 (Apache-2.0), unmodified. SHA-256: 3d16c3a22fffe270406aaeec21fc72453dda9f0eed56e6b35080321e49356393. This is byte-for-byte identical to dist/echarts.min.js from the official npm package https://registry.npmjs.org/echarts/-/echarts-5.4.2.tgz (verified with npm pack echarts@5.4.2). Readable source: https://github.com/apache/echarts/tree/5.4.2 . ECharts 5.4.2 bundles zrender 5.4.3, so the official file contains internal zrender version strings \"5.4.3\"; its public echarts.version is 5.4.2 and its checksum matches the official npm 5.4.2 package.\n\n2. lib/html2canvas.min.js - html2canvas 1.4.1 (MIT), with one Firefox content-script compatibility patch. Official minified file: https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.min.js (SHA-256 e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb). The single change replaces 'return o.open(),o.write(' with 'return (o.wrappedJSObject||o).open(),o.write(' inside toIFrame(), so a Firefox content script can open the cloned iframe document. Readable upstream source: https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.js (line 5268, documentClone.open()). Patched SHA-256: 208c29c421532e453541e5ff22ccdd28fe14ce6fa89289203a2e8de60f4f49d0. Reproduce and verify: obtain the official html2canvas@1.4.1 tarball, then run 'node scripts/verify-html2canvas-patch.mjs --upstream <path-to-official-dist/html2canvas.min.js>'. The script checks the upstream checksum, applies exactly one replacement, verifies the patched checksum, and compares the result with lib/html2canvas.min.js. The source archive also contains docs/vendor/html2canvas-1.4.1-firefox.patch and scripts/verify-html2canvas-patch.mjs.\n\nNo remote code is loaded or executed. The extension has no background script or network permissions beyond the Codeforces profile content script. It requests public data from https://codeforces.com/api/user.status, and stores only UI preferences in localStorage under cf_analytics_settings. No user data is collected or transmitted to third parties. manifest browser_specific_settings.gecko.data_collection_permissions.required is ['none'].\n\nThe privacy policy text in privacy-policy.md is published on AMO for this listing; the release workflow syncs it to the AMO add-on via the API. Contact: qzsqqmail@qq.com, https://github.com/qingzhixing/cf-analytics-next/issues .\n\nVerification: node --test tests/*.test.mjs passes; web-ext lint reports 0 errors. Remaining warnings are the Firefox-for-Android minimum-version notice, 15 UNSAFE_VAR_ASSIGNMENT warnings from local HTML templates/vendor code, and 1 DANGEROUS_EVAL warning in ECharts that is not executed at runtime."
+  }
+}

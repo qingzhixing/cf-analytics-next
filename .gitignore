@@ -21,3 +21,7 @@ yarn-debug.log*
 
 # Node
 node_modules/
+
+# Release staging
+dist/
+web-ext-artifacts/
