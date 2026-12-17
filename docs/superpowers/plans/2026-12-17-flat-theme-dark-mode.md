@@ -351,3 +351,11 @@ State what remains manual: real Codeforces profile behind Cloudflare, about:debu
 - `tests/theme.test.mjs`: added palette-spread test and static assertions; suite now **22/22**.
 - Verification: `node --test tests/*.test.mjs` 22/22; `node --check` exit 0; `git diff --check` clean; `web-ext lint` 0 errors / 0 notices / 17 warnings (unchanged); Chrome 158.0.8127.108 and Firefox 162.0.1 headless smokes pass with unchanged layout, spread colors visible in Chrome screenshots, and exports at 2400×10736 (Chrome) / 2400×10754 (Firefox).
 - Committed in `c3239ff`; documentation committed separately. Full evidence is in the design doc Follow-up Adjustment section.
+
+## Follow-up Adjustment (2026-12-17): Adaptive gradient pie colors
+
+- User clarified that the fixed spread order jumped around the palette and that colors should stay gradual: "不是跳跃，我仍然希望颜色是渐变的。"
+- Replaced `PIE_COLOR_ORDER` in `src/theme.js` with order-preserving adaptive sampling in `pieColors(count)`: counts 1–16 use `round(index * 16 / count)`, so few categories get widely separated colors and more categories get closer ones; counts ≥16 walk the palette in order and repeat. `FLAT_COLORS` and `content.js` are unchanged. This supersedes the fixed `PIE_COLOR_ORDER` from the spread follow-up above.
+- `tests/theme.test.mjs`: replaced the spread-order test with gradient/adaptive-spacing assertions; `node --test tests/*.test.mjs` is **22/22**.
+- Verification: tests 22/22; `node --check` exit 0; `git diff --check` clean; `web-ext lint` 0 errors / 0 notices / 17 warnings; Chrome 158 and Firefox 162 headless light/dark smokes pass with unchanged layout and exports (Chrome 2400×10736, light 2,514,367 B / dark 2,661,957 B; Firefox 2400×10754, light 2,047,828 B / dark 2,187,955 B). The Chrome Tags Solved screenshot shows legend rows advancing in palette order.
+- Committed in `9c066da`; documentation and README committed separately.

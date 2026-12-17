@@ -1,7 +1,7 @@
 # Flat Colorful Style + Dark Mode Design
 
 - Date: 2026-12-17
-- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd, 710a75f, c3239ff); pie-legend, full-width, and pie-color follow-ups verified and recorded below
+- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd, 710a75f, c3239ff, 9c066da); pie-legend, full-width, and pie-color follow-ups verified and recorded below
 - Related: [Firefox adaptation](../specs/2026-12-17-firefox-adaptation-design.md), [README](../../README.md)
 
 ## Background
@@ -35,7 +35,7 @@ The dashboard currently hardcodes white surfaces, saturated ECharts gradients, s
 ### 2. Flat colorful style
 
 - Category palette = the reference's 16 Material 400 light colors, in order: `#ff867c`, `#ff77a9`, `#df78ef`, `#b085f5`, `#8e99f3`, `#80d6ff`, `#73e8ff`, `#6ff9ff`, `#64d8cb`, `#98ee99`, `#cfff95`, `#ffff89`, `#ffff8b`, `#fffd61`, `#ffd95b`, `#ffa270`.
-- Pie slices and legend swatches use `pieColors(count)` from `src/theme.js`: the same 16 colors in a fixed cyclic order (`[0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7]` positions of `FLAT_COLORS`) so adjacent slices never take neighboring palette positions. Small pie charts get well-separated colors (2 → `#ff867c`, `#64d8cb`; 4 → `#ff867c`, `#64d8cb`, `#b085f5`, `#fffd61`); counts above 16 repeat the cycle with the same non-neighboring boundary.
+- Pie slices and legend swatches use `pieColors(count)` from `src/theme.js`: colors follow the 16-color palette's hue order. For counts 1–16, palette positions are `round(i * 16 / count)` (evenly spaced stops in gradient order): 2 → `#ff867c`, `#64d8cb`; 4 → `#ff867c`, `#8e99f3`, `#64d8cb`, `#fffd61`; 8 → every other palette color; 16 → the full palette in order. For counts of 16 or more, slices walk the palette in order and repeat the cycle (17 → positions 0–15 then 0). Fewer categories get widely separated colors; more categories produce progressively closer (adjacent) colors, so large charts read as a continuous palette gradient.
 - Problem-rating bars keep `getRatingColor()` colors; language-difficulty bars use the flat palette by index.
 - Remove every `new echarts.graphic.LinearGradient`, `shadowBlur`, `backdrop-filter`, and summary-card box-shadow / hover transform. Keep `animation: false`.
 - Chart title for every chart: `left: 10`, `top: 0`, `fontSize: 14`, `fontWeight: 'bold'`, color `tokens.title`.
@@ -196,3 +196,15 @@ Verified on 2026-12-17 against commits `9e6959d`, `a047e0a`, `eb9472d`, `7e1d7fe
 - Firefox 162.0.1 (headless Marionette, real `tourist` API, light and dark): 15 canvases, 17 cards, tags/langDiff cards 1158×400, tags legend 39 rows with max label height 18px and 0 wrapped rows; exports light 2,068,288 B / dark 2,199,330 B at 2400×10754 PNG; post-export state restored. The Firefox smoke log prints only the first swatch (`rgb(255,134,124)`); the same `pieColors` array drives every slice and legend row in both browsers, and the inspected Chrome screenshots show the spread order.
 - Not automated / manual items unchanged: real `https://codeforces.com/profile/*` behind Cloudflare, visible-window Firefox scrollbar, Edge smoke, `about:addons` permissions UI, AMO submission.
 - Committed in `c3239ff`; this design/plan/README update is committed separately.
+
+## Follow-up Adjustment (2026-12-17): Adaptive gradient pie colors
+
+- User feedback: the fixed spread order jumped around the palette; colors should stay a gradual palette progression, with spacing that adapts to the category count ("不是跳跃，我仍然希望颜色是渐变的").
+- Replaced the fixed `PIE_COLOR_ORDER` zigzag with order-preserving adaptive sampling in `src/theme.js`: `pieColors(count)` now uses palette positions `Math.round(index * 16 / count)` for counts below 16, and walks positions `0..15` in order (repeating) for counts of 16 or more. `FLAT_COLORS` remains the unchanged Material 400 16-color palette; `content.js` still applies `sliceColors` to every pie chart and its legend.
+- Result: 2 categories → coral/teal; 4 → coral/indigo/teal/pale yellow; 8 → every other palette color; 11 → positions 0,1,3,4,6,7,9,10,12,13,15; 16 → all 16 in palette order; 17+ → sequential palette cycle (17 → positions 0–15 then 0). Fewer categories get wide gaps, more categories get neighboring colors, and the sequence always advances along the palette's hue order (red → pink → purple → blue → cyan → green → yellow → orange).
+- Tests updated: `tests/theme.test.mjs` asserts exact results for 2/4/8/16/17/39, strict palette-order progression and uniqueness for every count 1–16, shrinking first gaps (2→8, 4→4, 8→2, 16→1), and empty coercion cases.
+- Verification: `node --test tests/*.test.mjs` — **22/22 pass**; `node --check content.js popup.js src/*.js` — exit 0; `git diff --check` — clean; `npx --yes web-ext lint --source-dir . --output json` — exit 0, **0 errors / 0 notices / 17 warnings** (same warning categories as before: 1 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`, 15 `UNSAFE_VAR_ASSIGNMENT`, 1 `DANGEROUS_EVAL`).
+- Chrome 158.0.8127.108 headless: 15 canvases, 17 cards, layout unchanged at 1440/900/420; Tags Solved card 1158×400 with a 39-row scrollable legend; the inspected light and dark screenshots (`cf-chrome-fix-tags-light-1440.png`, `cf-chrome-fix-tags-dark-1440.png`) show the first legend rows in palette order — coral, pink, magenta, purple, indigo, light blue, cyan, aqua, teal, green, lime, pale yellow — and the ring advancing the same way. Dark wrapper `rgb(30,30,30)`, card `rgb(37,37,37)`, legend text `rgb(201,201,201)`. Exports: light 2,514,367 B, dark 2,661,957 B, both 2400×10736 PNG; post-export state restored.
+- Firefox 162.0.1 headless (real `tourist` API, light and dark): 15 canvases, 17 cards, tags/langDiff cards 1158×400, tags legend 39 rows with 0 wrapped labels; light wrapper/card `rgb(255,255,255)`, dark wrapper `rgb(30,30,30)` / card `rgb(37,37,37)`; exports light 2,047,828 B / dark 2,187,955 B at 2400×10754 PNG; post-export state restored.
+- Not automated / manual items unchanged: real Codeforces profile behind Cloudflare, visible-window Firefox scrollbar, Edge smoke, `about:addons` permissions UI, AMO submission.
+- Committed in `9c066da`; this design/plan/README update is committed separately.
