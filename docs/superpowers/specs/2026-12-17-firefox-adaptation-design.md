@@ -44,7 +44,7 @@
 | `content.js:927-961` | 同源 `fetch` `user.status`；`OK` 才渲染，`FAILED` 静默结束，异常 alert | 不改 |
 | `content.js:191-262` | `localStorage` 设置（键 `cf_analytics_settings`） | 不改 |
 | `lib/html2canvas.min.js` | 1.4.1；修补 `toIFrame()` 中 `o.open()` → `(o.wrappedJSObject||o).open()`，修复 Firefox content script `SecurityError` | 完成（见下节补丁说明） |
-| `lib/echarts.min.js` | 5.4.3；含 `DANGEROUS_EVAL` lint 警告 | 实机渲染正常，保留并在 reviewer notes 说明 |
+| `lib/echarts.min.js` | 5.4.2（官方 npm 包，内置 zrender 5.4.3）；含 `DANGEROUS_EVAL` lint 警告 | 实机渲染正常，保留并在 reviewer notes 说明 |
 | `_locales/` | en + zh_CN | 不改 |
 | `icons/` | 16/48/128 图标 | 不改（可选补 96） |
 
@@ -138,12 +138,12 @@ Firefox 中首次导出失败，catch 捕获 `SecurityError: The operation is in
 - `toIFrame()` 创建 about:blank iframe 后调用 `o.open(); o.write(...)`，在 Firefox content script 的 sandbox/Xray 环境下访问 iframe document 被视为跨源（Mozilla bug 1613779；html2canvas issue #1184）。
 - 把唯一一处 `return o.open(),o.write(` 替换为 `return (o.wrappedJSObject||o).open(),o.write(`；Chrome 中 `wrappedJSObject` 为 `undefined`，回退原行为。文件 198,689 → 198,710 B。
 - 测试：`tests/firefox-port.test.mjs` 断言新写法存在、旧写法不存在。
-- reviewer notes 必须披露该本地修改（见 `docs/amo-release.md` 第 5 节）。
+- reviewer notes 必须披露该本地修改，已写入 `amo/metadata.json` 的 `version.approval_notes`；可读补丁见 `docs/vendor/html2canvas-1.4.1-firefox.patch`，发布指南第 6 节有复现说明。
 
 ## 验证结果（2026-12-17）
 
-1. `node --test tests/*.test.mjs`：15/15 通过（analytics 4、chart-catalog 4、download 3、firefox-port 4）。
-2. `npx web-ext lint --source-dir .`：0 errors / 0 notices / 19 warnings（明细见知识库 11.1）。
+1. `node --test tests/*.test.mjs`：初始 Firefox 适配阶段 15/15 通过（analytics 4、chart-catalog 4、download 3、firefox-port 4）；2026-12-17 发布准备基线为 29/29（明细见 `docs/firefox-adaptation.md` 11.1）。
+2. `npx web-ext lint --source-dir .`：初始阶段 0 errors / 0 notices / 19 warnings；发布准备基线 0 errors / 0 notices / 17 warnings（明细见知识库 11.1）。
 3. Firefox 162.0.1（headless Marionette，通过本地 mock profile 页面 + 真实 Codeforces API fixture）：临时加载成功；15 canvas / 17 节点；中英文切换、设置开关、大图导出（2400×9902，3,089,664 B）、未知 handle 静默处理、popup 本地化均通过。
 4. Chrome 158.0.8127.108（headless + 本地 HTTPS mock + 真实 fixture，CDP `Extensions.loadUnpacked`）：渲染、中文、设置、导出（2400×9884，3,944,142 B）、popup、未知 handle 全部通过，`ERROR_EVENTS(0)`。
 5. `html2canvas` 在 Firefox 中首次导出出现 `SecurityError`，按上节修补 `lib/html2canvas.min.js` 后回归通过。
@@ -156,13 +156,13 @@ Firefox 中首次导出失败，catch 捕获 `SecurityError: The operation is in
 - 设置稳定的 `gecko.id`（当前采用 `cf-analytics-pro-max@qingzhixing.dev`，首次提交前可改，发布后不可更换）。
 - 配置 `data_collection_permissions.required: ["none"]` 并保持隐私政策一致。
 - 运行 lint、Firefox 临时加载验证与 Chrome 回归。
-- 输出 AMO 发布清单、打包命令、版本号策略和 reviewer notes（含压缩第三方库说明）。
+- 已输出 AMO 发布指南、自动发布工作流、打包/校验脚本、AMO 元数据（含 reviewer notes 与压缩第三方库说明）和源码归档流程。
 
-实际创建 AMO API 密钥、执行 `web-ext sign`、提交审核和商店上架由用户执行；不在自动化任务内。Chrome Web Store 已有版本继续维护，发布前同样需要递增 `version`。
+实际创建 AMO API 密钥、配置 GitHub Secrets、触发 `v1.0.0` tag 的发布工作流（含 `web-ext sign` 提交审核）和商店上架由维护者执行；不在自动化任务内。Chrome Web Store 已有版本继续维护，发布前同样需要递增 `version`。
 
 ## 风险与开放问题
 
-- **ECharts 压缩包关键字（已实机确认）**：`lib/echarts.min.js`（5.4.3）含 1 处 `DANGEROUS_EVAL` lint 警告，但 Firefox 162.0.1 与 Chrome 158 中图表、设置、导出均正常运行，未出现 CSP/eval 报错；保留该 vendor 文件并在 AMO reviewer notes 说明。若未来升级触发 CSP，再评估替换或未压缩版本。
+- **ECharts 压缩包关键字（已实机确认）**：`lib/echarts.min.js`（5.4.2，官方 npm 包内置 zrender 5.4.3）含 1 处 `DANGEROUS_EVAL` lint 警告，但 Firefox 162.0.1 与 Chrome 158 中图表、设置、导出均正常运行，未出现 CSP/eval 报错；保留该 vendor 文件并在 AMO reviewer notes 说明。若未来升级触发 CSP，再评估替换或未压缩版本。
 - **html2canvas Firefox 补丁**：`lib/html2canvas.min.js`（1.4.1）在 `toIFrame()` 中 `o.open()` 改为 `(o.wrappedJSObject||o).open()`，修复 Firefox content script 的 `SecurityError: The operation is insecure.`（Mozilla bug 1613779 / html2canvas #1184）；Chrome 回退原行为，测试 `tests/firefox-port.test.mjs` 保护该补丁。升级该库时需重新核对并保留/调整补丁，并同步 reviewer notes。
 - **数据声明口径**：扩展不向开发者发送数据，但会请求 `codeforces.com` 同源 API；按 `none` 申报，若 AMO 审核有异议再调整。
 - **Chrome 未知键警告**：方案 A 在 Chrome 158 已验证加载与功能正常；未单独确认 `chrome://extensions` 是否显示未知键提示，若要求零警告需切换方案 B。

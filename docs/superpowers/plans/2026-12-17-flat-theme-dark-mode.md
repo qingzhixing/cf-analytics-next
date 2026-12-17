@@ -6,7 +6,7 @@
 
 **Architecture:** Add a shared UMD theme module (`src/theme.js`) exposing palette, light/dark token sets, and pure resolution helpers. `content.js` resolves the active theme from `userSettings.theme` + `window.matchMedia('(prefers-color-scheme: dark)')`, passes tokens to every ECharts option and DOM surface, and re-renders on system theme changes in Auto mode. Remove `liteMode` because gradients, shadows, and blur are gone.
 
-**Tech Stack:** Vanilla JavaScript, Manifest V3, Apache ECharts 5.4.3, html2canvas 1.4.1, Node built-in test runner, web-ext lint.
+**Tech Stack:** Vanilla JavaScript, Manifest V3, Apache ECharts 5.4.2, html2canvas 1.4.1, Node built-in test runner, web-ext lint.
 
 **Spec:** [docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md](../specs/2026-12-17-flat-theme-dark-mode-design.md)
 

@@ -1,76 +1,170 @@
-# AMO 公开发布清单（Firefox）
+# Firefox AMO 发布指南（v1.0.0 起）
 
-> 状态：可执行的操作手册；实际 AMO 账号登录、API 密钥、签名、提交审核与商店上架由维护者执行（截至 2026-12-17 尚未执行）。
-> 相关文档：`docs/firefox-adaptation.md`、`manifest.json`、`privacy-policy.md`
+> 状态：发布自动化与审核材料已准备（2026-12-17）。当前 `manifest.json` 版本为 `1.0.0`；推送 `v1.0.0` tag 会触发 `.github/workflows/release.yml` 自动向 AMO 提交 listed 版本并创建 GitHub Release。首次 AMO 提交、审核、签名安装和真实页面人工检查由维护者触发并完成。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`.github/workflows/release.yml`、`scripts/amo-sync-policy.mjs`、`scripts/verify-html2canvas-patch.mjs`、`docs/vendor/html2canvas-1.4.1-firefox.patch`、`docs/releases/v1.0.0.md`、`docs/firefox-adaptation.md`
 
-## 1. 发布前确认
+## 1. 版本管理
 
-- [ ] `browser_specific_settings.gecko.id` 固定为 `cf-analytics-pro-max@qingzhixing.dev`（MV3 签名必需；首次提交后不要更换）。
-- [ ] `data_collection_permissions.required` 为 `["none"]`，与 `privacy-policy.md` 一致：不向开发者/第三方收集或传输个人数据，仅在浏览器本地处理；页面仅向 `codeforces.com` 请求公开的 `user.status` API。
-- [ ] 把 `privacy-policy.md` 部署到可公开访问的 URL，并在 AMO 提交表单/开发者资料填写该 URL；当前文件第 5 节的 GitHub/邮箱联系信息仍是占位，需先补全。
-- [ ] 在真实 `https://codeforces.com/profile/<handle>` 页面用 `about:debugging` 临时加载复测图表、设置持久化、中英文切换、导出 PNG 与 popup（本机自动化的真实 CF profile 页面被 Cloudflare 拦截，仅用 mock profile + 真实 API 数据验证；见 `docs/firefox-adaptation.md` 第 11、12 节）。
-- [ ] 确认版本号：`manifest.json` 当前为 `2.4.1`。若为首次提交可直接使用；之后每次改动必须递增（如 2.4.2 / 2.5.0），并尽量与 Chrome Web Store 版本保持一致。
-- [ ] 确认 README 的 Firefox 安装说明和文档链接已更新；AMO 商店链接在真正上架后再添加。
+- 唯一版本源是 `manifest.json` 的 `version`（SemVer：MAJOR.MINOR.PATCH）；扩展代码和文档里不再维护第二份版本号。
+- Git tag 固定使用 `vX.Y.Z`，必须与 `manifest.json` 完全一致，例如 `v1.0.0`。当前版本是 `1.0.0`；首次发布前仓库没有 tag，推送 `v1.0.0` 后才会产生。
+- 发布说明放在 `docs/releases/vX.Y.Z.md`；工作流在文件存在时用它作为 GitHub Release 正文，否则使用 GitHub 自动生成说明。
+- tag 一旦被工作流使用并提交到 AMO 就不要移动或复用；需要修复时递增版本号（如 `1.0.1` / `1.1.0` / `2.0.0`），重新提交。
+- 工作流文件必须已在远端 `main` 上才能由 tag 触发：先推送代码提交，再推送 tag。
+- Chrome Web Store 列表上的既有版本曾为 `2.4.1`；如果该列表仍在该版本，Chrome/Edge 不接受更低的 `1.0.0`。计划同时更新 Chrome/Edge 时，需要先把 `manifest.json` 提到高于商店当前版本（例如 `2.4.2`）再按该版本发布；只在 AMO 首次上架则 `1.0.0` 可直接提交。不要为了 Chrome 改低版本号，也不要让 tag 与 manifest 不一致。
 
-## 2. 自动化检查（提交前每次必跑）
+## 2. 一次性准备
+
+1. 登录 [AMO Developer Hub](https://addons.mozilla.org/developers/) 并确认可以创建 API 密钥；在 [API keys](https://addons.mozilla.org/developers/addon/api/key/) 生成 API key（JWT issuer）与 API secret。密钥只放入 GitHub Secrets，不写入仓库、脚本或日志；泄露后立即撤销并重新生成。
+2. 在 GitHub 仓库 `Settings → Secrets and variables → Actions` 新建两个 Repository secrets：`AMO_API_KEY` 和 `AMO_API_SECRET`。也可以使用已登录的 `gh`（命令会提示输入值）：
+
+   ```bash
+   gh secret set AMO_API_KEY
+   gh secret set AMO_API_SECRET
+   ```
+
+3. 核对 `amo/metadata.json`：
+   - `name`、`summary`、`description` 是商店展示内容（`en-US` 与 `zh-CN`）；
+   - `categories` 为 `{ "firefox": ["other"] }`；
+   - `version.license` 为 `MIT`；`default_locale` 为 `en-US`；
+   - `support_email` 当前为 `qzsqqmail@qq.com`（变更时同步 `privacy-policy.md` 第 5 节）；
+   - `version.release_notes` 与 `version.approval_notes` 随版本维护；reviewer notes 放在 `version.approval_notes`，不是单独的 `reviewer_notes` 字段；
+   - 当前 listing 名称为 `Codeforces Analytics (Pro Max)`；首次提交后 AMO 会创建 add-on listing，后续版本复用固定 GUID `cf-analytics-pro-max@qingzhixing.dev`。
+4. 核对 `privacy-policy.md`。该文件是 AMO 隐私政策文本的唯一来源；工作流提交版本后运行 `scripts/amo-sync-policy.mjs`，通过 `PATCH /api/v5/addons/addon/cf-analytics-pro-max@qingzhixing.dev/eula_policy/` 写入 `privacy_policy` 的 `en-US` 文本。AMO 提交表单中的隐私政策是文本而不是公开 URL，因此不需要单独部署页面。
+5. 准备人工验收：真实 `https://codeforces.com/profile/<handle>`（自动化受 Cloudflare 拦截，只能用 mock 页面 + 真实 API 数据）、`about:addons` 权限面板、AMO 审核通知、正式签名安装后的弹窗与下载。
+
+## 3. 发布前本地检查
 
 ```bash
 node --test tests/*.test.mjs
-node --check content.js && node --check popup.js
-for f in src/*.js; do node --check "$f"; done
-npx --yes web-ext lint --source-dir . --output json > "$TEMP/cf-lint.json"
+for file in content.js popup.js src/*.js scripts/*.mjs; do node --check "$file"; done
+npx --yes web-ext@10.10.0 lint --source-dir .
+node scripts/amo-sync-policy.mjs --dry-run
+git diff --check
 ```
 
-期望结果（2026-12-17 基线）：15 个测试通过；lint 0 errors / 0 notices / 19 warnings（明细见 `docs/firefox-adaptation.md` 11.1：1 条 Android 版本下限提示、17 条 innerHTML 相关 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts 压缩包 `DANGEROUS_EVAL`）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库。
-
-## 3. 打包
+另可在临时目录复核 html2canvas 补丁（不会修改仓库）：
 
 ```bash
-npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overwrite-dest --ignore-files "docs" "docs/**" "tests" "tests/**" "assets" "assets/**" "README.md" "LICENSE" "privacy-policy.md" ".git" ".git/**" "web-ext-artifacts" "web-ext-artifacts/**"
+tmp=$(mktemp -d)
+(cd "$tmp" && npm pack html2canvas@1.4.1 --silent >/dev/null && tar -xzf html2canvas-1.4.1.tgz)
+node scripts/verify-html2canvas-patch.mjs --upstream "$tmp/package/dist/html2canvas.min.js"
+rm -rf "$tmp"
 ```
 
-- `--ignore-files` 已实测：目录名和通配都要写（只写 `docs/**` 时 zip 里仍会出现空的 `docs/` 等目录条目）；上面命令已同时列出 `docs` 与 `docs/**` 等。若仍不符合预期，改为只复制扩展运行文件到临时 staging 目录后再 `npx web-ext build --source-dir <staging> --artifacts-dir web-ext-artifacts`：`manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/`、`lib/`、`icons/`、`_locales/`。
-- 用 `unzip -l web-ext-artifacts/*.zip`（Windows 无 unzip 可用 `python -m zipfile -l web-ext-artifacts/*.zip`）检查：只包含 `manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/*.js`、`lib/*.js`、`icons/*`、`_locales/*/*.json`；不得包含 `tests/`、`docs/`、`assets/`、`.git/`。
-- `web-ext-artifacts/` 不要提交到 git（可删除，或在本地加入忽略）；保留本次构建 zip 以便对照审核/回滚。
-
-## 4. 签名 / 提交
-
-- **Listed（公开上架，目标）**：登录 https://addons.mozilla.org/developers/ → Submit a new add-on（或已有扩展的 New version）→ 上传第 3 步的 zip → 填写信息（数据收集声明 none、隐私政策 URL、reviewer notes）→ 提交审核。
-- **CLI 上传 listed**：
+核对 ECharts 校验和（期望 `3d16c3a22fffe270406aaeec21fc72453dda9f0eed56e6b35080321e49356393`）：
 
 ```bash
-AMO_API_KEY="..." AMO_API_SECRET="..." npx --yes web-ext sign --source-dir . --artifacts-dir web-ext-artifacts --channel listed --ignore-files "docs" "docs/**" "tests" "tests/**" "assets" "assets/**" "README.md" "LICENSE" "privacy-policy.md" ".git" ".git/**" "web-ext-artifacts" "web-ext-artifacts/**"
+node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sha256').update(fs.readFileSync('lib/echarts.min.js')).digest('hex'))"
 ```
 
-- **Unlisted（自分发自签名 XPI）**：把 `--channel unlisted` 替换上一条命令；无需公开上架审核，但不会出现在 AMO 公开搜索。
-- API 密钥在 AMO Developer Hub 生成，仅通过环境变量/本地密钥管理传递，绝不写入仓库、脚本或日志；提交后如密钥泄露立即撤销重生成。
-- 首次提交可能触发人工审核或要求提供构建源码；准备好本仓库链接与下方 reviewer notes。
+2026-12-17 基线：
 
-## 5. Reviewer notes 模板
+- `node --test tests/*.test.mjs`：29/29 通过；
+- `node --check`：全部通过；
+- `web-ext lint`：0 errors / 0 notices / 17 warnings（1 条 Firefox for Android 最低版本提示、15 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`；明细见 `docs/firefox-adaptation.md` 11.1）；
+- `node scripts/amo-sync-policy.mjs --dry-run`：打印 PATCH 目标与字符数，不发送请求。
 
-- Extension: Codeforces Analytics (Pro Max), Manifest V3. Only a content script that matches `*://codeforces.com/profile/*` and a popup; no background/service worker, no remotely hosted code.
-- Permissions / data: no `host_permissions`; content script host scope comes from `content_scripts.matches`. `data_collection_permissions.required = ["none"]`: the extension does not collect or transmit personal data to the developer or any analytics service. On Codeforces profile pages it fetches public submission data from `https://codeforces.com/api/user.status?handle=<profile>` (same-origin from the page) and renders charts locally. Settings are stored in the page `localStorage`.
-- Vendored libraries:
-  - Apache ECharts 5.4.3, Apache-2.0, upstream https://github.com/apache/echarts (release v5.4.3, minified `lib/echarts.min.js`, unmodified).
-  - html2canvas 1.4.1, MIT, upstream https://github.com/niklasvh/html2canvas (tag v1.4.1, minified `lib/html2canvas.min.js`), locally patched in `toIFrame()` with one change: `o.open()` → `(o.wrappedJSObject||o).open()`, so Firefox content scripts can write to the about:blank iframe document (previously `SecurityError: The operation is insecure.`, Mozilla bug 1613779 / html2canvas issue #1184). In Chrome `wrappedJSObject` is undefined, so behavior falls back to the original `o.open()`. Patch is asserted by `tests/firefox-port.test.mjs`. No other vendor changes.
-  - All other code in the repository is unminified source. Readable upstream source for the two minified libraries is available at the pinned releases above.
-- Privacy policy URL: `<已部署的隐私政策 URL>`.
-- Tested: Firefox 162.0.1 (temporary load, headless smoke with mock profile page + real Codeforces API fixture), Chrome 158.0.8127.108 (extension load + regression).
+测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 
-## 6. 发布后检查
+## 4. 自动发布流程（推送 tag）
 
-- [ ] AMO 页面版本号正确、权限列表仅 `codeforces.com`、数据收集声明为 none、隐私政策链接可用。
-- [ ] 在 Firefox Release 安装 AMO 正式签名版 → `about:addons` 查看权限与版本 → 打开真实 Codeforces 个人主页，验证 15 个图表、统计摘要、未解决题列表、设置持久化、中英文、导出 PNG 与 popup。
-- [ ] 确认 AMO 自动更新路径（后续递增版本后能在合理时间内看到更新）。
-- [ ] 记录发布日期、版本、zip 校验值/文件名、验证环境；可创建 git tag（如 `v2.4.1`）。
+前提：`main` 已包含工作流文件且工作树干净，`AMO_API_KEY` / `AMO_API_SECRET` 已配置。
 
-## 7. Chrome Web Store / Edge 同步
+```bash
+git status
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
+```
 
-- 同一份 manifest 的 `browser_specific_settings` 在 Chrome 会被忽略；Chrome 158 已验证可加载并完成渲染/设置/语言/导出/popup/异常 handle 回归。
-- 发布 Chrome Web Store 前复跑测试与 Chrome 回归；如果 2.4.1 已作为旧版本上架且代码有变更，需递增 `version`。用同样的 ignore 规则构建 Chrome 包（Chrome Web Store 接受 zip），排除 docs/tests/assets 等非扩展文件。
-- Edge Add-ons 与 Chrome 共用同一包，本次未做 Edge 实机验证，提交前应在 Edge 实测。
+工作流 `Release to AMO`（`.github/workflows/release.yml`）包含两个 job：
 
-## 8. 回滚
+1. `build-and-submit`（运行在 `ubuntu-latest`，Node 24）：
+   - 校验两个 AMO secrets、`manifest.json` 的 SemVer 以及 tag 是否为 `v<version>`；
+   - 运行全部测试与语法检查；
+   - 仅复制扩展运行文件到 `dist/extension/`：`manifest.json`、`content.js`、`popup.html`、`popup.js`、`src`、`lib`、`icons`、`_locales`；
+   - 对 staging 运行 `web-ext lint`；生成扩展 zip、`git archive` 源码 zip 与 `SHA256SUMS.txt`；
+   - 用 `actions/upload-artifact@v4` 保存三个发布资产（先上传资产，再签名，避免上传失败重跑时重复提交）；
+   - 运行 `web-ext sign --channel listed --amo-metadata amo/metadata.json --upload-source-code <source zip> --approval-timeout 0`，把版本提交到 AMO。
+2. `publish`（`needs: build-and-submit`）：
+   - 下载发布资产；
+   - 运行 `node scripts/amo-sync-policy.mjs` 把 `privacy-policy.md` 同步为 AMO 隐私政策文本；
+   - 创建或更新 GitHub Release `v1.0.0`，附上扩展 zip、源码 zip、`SHA256SUMS.txt`，正文使用 `docs/releases/v1.0.0.md`（不存在时自动生成）；
+   - 输出运行摘要。
 
-- AMO 后台可禁用/下架问题版本，或提交修正版本（版本号必须更高）；记录问题和受影响版本。
-- 代码侧回滚使用 git revert 或回到上一提交，重新跑测试与 lint；不要修改已发布版本号。
+`--approval-timeout 0` 表示提交后不等待 AMO 审核或签名 XPI，工作流会在提交成功后结束；到 [AMO Developer Hub](https://addons.mozilla.org/developers/addons/) 查看审核状态。首次 listed 提交可能进入人工审核并检查源码包；如果审核要求修改，修复后必须递增版本号重新提交，AMO 不允许覆盖已提交的同版本号。
+
+失败处理：
+
+- `build-and-submit` 在提交 AMO 之前失败：修复后重跑；如果 tag 尚未被 AMO 接收，可以删除远端 tag 后重新打 tag（`git push origin :refs/tags/vX.Y.Z`），但任何已提交到 AMO 的 tag 都不要移动。
+- `publish` job 失败（例如隐私政策同步瞬时错误或 Release 创建失败）：在 Actions 页面只重跑失败的 `publish` job；它不会再次调用 `web-ext sign`，可安全重试。
+- 如果 `web-ext sign` 实际已让 AMO 收到版本，但 `build-and-submit` 后续失败：不要重跑签名 job；按第 5 节手工执行隐私政策同步和 GitHub Release 创建。
+
+## 5. 手工兜底（不使用 Actions 或仅补做后置步骤）
+
+先确保目标提交已推送，且 `v<version>` tag 已存在（`gh release create --verify-tag` 需要远端 tag；如果 Actions 可用，推送 tag 会触发自动流程，因此手工兜底主要用于 Actions 不可用、或已提交 AMO 后补做 `publish` 的步骤）。在仓库根目录执行：
+
+```bash
+VERSION=$(node -p "require('./manifest.json').version")
+rm -rf dist
+mkdir -p dist/extension
+cp -R manifest.json content.js popup.html popup.js src lib icons _locales dist/extension/
+(cd dist/extension && zip -qr -X "../cf-analytics-next-${VERSION}.zip" .)
+git archive --format=zip --prefix="cf-analytics-next-${VERSION}/" -o "dist/cf-analytics-next-${VERSION}-source.zip" HEAD
+(cd dist && sha256sum "cf-analytics-next-${VERSION}.zip" "cf-analytics-next-${VERSION}-source.zip" > SHA256SUMS.txt)
+export AMO_API_KEY="..."
+export AMO_API_SECRET="..."
+npx --yes web-ext@10.10.0 sign --source-dir dist/extension --artifacts-dir dist/amo --channel listed --amo-metadata amo/metadata.json --upload-source-code "dist/cf-analytics-next-${VERSION}-source.zip" --approval-timeout 0 --api-key "$AMO_API_KEY" --api-secret "$AMO_API_SECRET" --no-input
+node scripts/amo-sync-policy.mjs
+gh release create "v${VERSION}" dist/cf-analytics-next-${VERSION}.zip dist/cf-analytics-next-${VERSION}-source.zip dist/SHA256SUMS.txt --title "v${VERSION}" --notes-file "docs/releases/v${VERSION}.md" --verify-tag
+```
+
+- 如果 `docs/releases/v<version>.md` 不存在，去掉 `--notes-file` 改为 `--generate-notes`，或先补发布说明。
+- 不使用 `gh` 时，可在 GitHub Releases 页面手动创建 `v<version>` 并上传 `dist` 下的三个文件。
+- 完全通过 AMO 网页提交时：在 Developer Hub 选择 Submit a new add-on（或已有 listing 的 New version），上传扩展 zip；填写 `amo/metadata.json` 中的 name、summary、description、categories、license、support email 与 `version.release_notes`；勾选并粘贴 `privacy-policy.md` 文本；把 `version.approval_notes` 内容填入 Notes for Reviewers；按页面提示上传源码 zip（`cf-analytics-next-<version>-source.zip`）。
+
+## 6. 审核材料与第三方库复现
+
+`version.approval_notes` 已写入完整说明，以下是要点，修改库版本或补丁时必须同步更新：
+
+- **源码包**：`cf-analytics-next-<version>-source.zip` 是 `git archive HEAD` 生成的完整仓库归档（含源码、测试、文档与工作流），随每个版本通过 `--upload-source-code` 上传给 AMO。扩展 zip 只包含运行文件；本扩展没有打包器、转译器或构建步骤，扩展内 JS 与源码包中的对应文件逐字节一致。Node.js 只用于测试和发布辅助脚本。
+- **Apache ECharts 5.4.2**（Apache-2.0，未修改）：`lib/echarts.min.js` = 官方 npm `https://registry.npmjs.org/echarts/-/echarts-5.4.2.tgz` 的 `dist/echarts.min.js`，字节一致，SHA-256 `3d16c3a22fffe270406aaeec21fc72453dda9f0eed56e6b35080321e49356393`（1,022,898 B）。官方可读源码：`https://github.com/apache/echarts/tree/5.4.2`。注意 ECharts 5.4.2 依赖 zrender 5.4.3，因此该官方文件内部含 zrender 的 `"5.4.3"` 版本字符串，公开的 `echarts.version` 为 `"5.4.2"`。
+- **html2canvas 1.4.1**（MIT，含一处 Firefox 补丁）：官方 release 页面 `https://github.com/niklasvh/html2canvas/releases/tag/v1.4.1`。官方压缩文件 `https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.min.js` 的 SHA-256 为 `e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb`（198,689 B）；本仓库 `lib/html2canvas.min.js` 的 SHA-256 为 `208c29c421532e453541e5ff22ccdd28fe14ce6fa89289203a2e8de60f4f49d0`（198,710 B）。唯一改动是在 `toIFrame()` 中把 `return o.open(),o.write(` 改为 `return (o.wrappedJSObject||o).open(),o.write(`，避免 Firefox content script 打开 about:blank iframe 时抛 `SecurityError: The operation is insecure.`（Mozilla bug 1613779 / html2canvas #1184）；Chrome 中 `wrappedJSObject` 未定义，自动回退原行为。可读源码（官方未压缩文件）：`https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.js`（第 5268 行 `documentClone.open();`）；仓库内相对 diff 见 `docs/vendor/html2canvas-1.4.1-firefox.patch`。复现命令见第 3 节，`scripts/verify-html2canvas-patch.mjs` 会校验两个 SHA-256、唯一替换并逐字节比对本地文件。
+- **数据与隐私**：无 `permissions` / `host_permissions`，content script 仅匹配 `*://codeforces.com/profile/*`；只向同源 `https://codeforces.com/api/user.status` 请求公开提交数据；仅在页面 `localStorage` 的 `cf_analytics_settings` 保存 UI 偏好；无后台脚本、无远程代码、无统计追踪。`browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`。隐私政策文本为 `privacy-policy.md`（AMO 上同步为 `en-US` 文本）。
+- **自动校验**：`tests/release.test.mjs` 检查 manifest SemVer、发布说明存在、AMO 元数据完整性、隐私政策与实际权限一致、工作流关键步骤、JWT 结构与 payload、vendor 版本/哈希/补丁文档常量。
+
+## 7. 发布后检查
+
+- [ ] Actions 的 `build-and-submit` 与 `publish` 均成功；AMO Developer Hub 显示版本 `1.0.0`（listed）且审核状态正常；审核通过后 AMO 页面可下载签名 XPI。
+- [ ] AMO listing 的展示名称、简介、分类、许可证、support email、隐私政策文本、数据声明 `none` 均正确；Notes for Reviewers 与源码附件可在开发者页面查看。
+- [ ] GitHub Release `v1.0.0` 存在并附带三个资产；下载后校验：
+
+  ```bash
+  tmp=$(mktemp -d) && (cd "$tmp" && gh release download v1.0.0 --repo qingzhixing/cf-analytics-next && sha256sum -c SHA256SUMS.txt)
+  ```
+
+- [ ] 在干净的 Firefox 配置中从 AMO 安装签名版（不是 about:debugging 临时加载）：`about:addons` 显示版本 `1.0.0`、权限仅 `codeforces.com`、数据收集无；打开真实 Codeforces 个人主页，确认 15 个 ECharts 图表 + 统计摘要 + 未解决题、暗色/亮色/自动主题、设置持久化、中英文、导出 PNG 与 popup。
+- [ ] 在 `about:addons` 权限面板核对并测试撤销/恢复权限后的行为。
+- [ ] 记录发布日期、版本、AMO 版本页 URL、GitHub Release URL 与 `SHA256SUMS.txt`；后续用更高版本验证自动更新链路。
+- [ ] Edge 未实机验证；向 Edge Add-ons 提交前先实机测试。
+
+## 8. 回滚与问题处理
+
+- 某个版本有问题：在 AMO 后台禁用/移除该版本，修复代码并提交更高版本；不要修改已发布版本号或移动 tag。
+- 代码回滚使用 `git revert` 或回到旧提交，重新跑测试/lint 后提交新版本；GitHub Release 可以补充说明或标记 pre-release，但保留历史 tag 供审计。
+- 密钥泄露：立即在 AMO 撤销 API key，并在 GitHub 更新 `AMO_API_KEY` / `AMO_API_SECRET`；检查 Actions 日志确保密钥没有被打印。
+- 如果只是 `publish` job 失败，优先只重跑该 job（见第 4 节），避免重复提交 AMO 版本。
+
+## 9. Chrome Web Store / Edge
+
+- 同一份扩展文件可生成 Chrome/Edge zip：只打包第 4 节列出的运行文件；Chrome 会忽略 `browser_specific_settings`。
+- Chrome/Edge 的版本必须高于商店当前版本；当前 AMO 发布线从 `1.0.0` 开始，如果 Chrome 列表仍是 `2.4.1`，下一次同时上架 Chrome 时需要先把 `manifest.json` 提为 `2.4.2`（或更高）并按该版本创建 tag；版本策略需在发布前确定，见第 1 节。
+- Chrome/Edge 提交前复跑测试与浏览器回归；Edge Add-ons 与 Chrome 共用同一包，但本次未做 Edge 实机验证。
+
+## 10. 参考
+
+- [AMO API keys](https://addons.mozilla.org/developers/addon/api/key/)
+- [web-ext command reference (sign)](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/#web-ext-sign)
+- [Source code submission](https://extensionworkshop.com/documentation/publish/source-code-submission/)
+- [Third-party library usage](https://extensionworkshop.com/documentation/publish/third-party-library-usage/)
+- [Firefox built-in data consent](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)
+- [mozilla/web-ext](https://github.com/mozilla/web-ext) / [mozilla/addons-server](https://github.com/mozilla/addons-server)
