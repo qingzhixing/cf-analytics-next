@@ -140,7 +140,7 @@ cf-analytics-next/
 - [Firefox adaptation notes (Chinese)](docs/firefox-adaptation.md) — platform rules, html2canvas patch, verification record, known limitations, Tampermonkey feasibility.
 - [AMO release guide (Chinese)](docs/amo-release.md) — versioning, one-time setup, local checks, tag-triggered release workflow, manual fallback, reviewer material, post-release checks, rollback.
 - [Chrome Web Store / Microsoft Edge Add-ons release guide (Chinese)](docs/chrome-edge-release.md) — first-time manual listing steps, store assets, privacy answers, store APIs for later updates.
-- [v1.1.0 release notes (Chinese)](docs/releases/v1.1.0.md), [v1.1.0-rc.1 prerelease notes](docs/releases/v1.1.0-rc.1.md), and [v1.0.0 release notes](docs/releases/v1.0.0.md).
+- [v1.1.0 release notes (Chinese)](docs/releases/v1.1.0.md), [v1.1.0-rc.2 prerelease notes](docs/releases/v1.1.0-rc.2.md), [v1.1.0-rc.1 prerelease notes](docs/releases/v1.1.0-rc.1.md), and [v1.0.0 release notes](docs/releases/v1.0.0.md).
 - [html2canvas 1.4.1 Firefox patch (readable source diff)](docs/vendor/html2canvas-1.4.1-firefox.patch).
 - [Firefox adaptation design (Chinese)](docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md).
 - [Flat theme & dark mode design (Chinese)](docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md) and its [implementation plan](docs/superpowers/plans/2026-12-17-flat-theme-dark-mode.md).
@@ -149,9 +149,9 @@ cf-analytics-next/
 
 ## 📦 Versioning & Releases
 
-- `manifest.json` is the single source of truth for the version (current: **1.1.0**). Stable tags use `vX.Y.Z` and must match the manifest; release candidate tags use `vX.Y.Z-rc.N` against the same manifest version (for example `v1.1.0-rc.1` while `manifest.json` stays `1.1.0`).
+- `manifest.json` is the single source of truth for the version (current: **1.1.0**). Stable tags use `vX.Y.Z` and must match the manifest; release candidate tags use `vX.Y.Z-rc.N` against the same manifest version (for example `v1.1.0-rc.2` while `manifest.json` stays `1.1.0`).
 - Push a stable tag (for example `v1.1.0`) to run the [release workflow](.github/workflows/release.yml): it tests, builds the extension and source ZIPs with checksums, submits a listed version to AMO with reviewer notes and the source archive (when AMO secrets are configured), syncs the privacy policy text, and creates a GitHub Release using `docs/releases/vX.Y.Z.md`.
-- Push a release candidate tag (for example `v1.1.0-rc.1`) to build the same assets and create a GitHub **prerelease** marked `--prerelease`; RC tags never submit to AMO, never sync the AMO privacy policy, and do not require AMO secrets. No store (AMO, Chrome Web Store, or Microsoft Edge Add-ons) sees RC assets.
+- Push a release candidate tag (for example `v1.1.0-rc.2`) to build the same assets and create a GitHub **prerelease** marked `--prerelease`; RC tags never submit to AMO, never sync the AMO privacy policy, and do not require AMO secrets. No store (AMO, Chrome Web Store, or Microsoft Edge Add-ons) sees RC assets.
 - One-time setup (AMO API key, GitHub secrets, manual checks) and the manual fallback are documented in the [AMO release guide](docs/amo-release.md).
 - Firefox AMO is automated from stable tags only. Chrome Web Store and Microsoft Edge Add-ons have not been published for this fork yet; their first submission must be done manually in each developer dashboard because neither store's API can create a new listing, using the current version (**1.1.0**). RC assets must not be uploaded to stores. Steps, assets, and privacy answers are in the [Chrome/Edge release guide](docs/chrome-edge-release.md). The original author's Chrome Web Store listing belongs to the upstream project and is not updated by this fork.
 

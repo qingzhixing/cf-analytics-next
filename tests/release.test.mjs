@@ -17,7 +17,11 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /IndexedDB|local cache/i);
   assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
   assert.match(notes, /v1\.1\.0-rc\.1/);
+  assert.match(notes, /v1\.1\.0-rc\.2/);
   assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
+  const rc2 = read('docs/releases/v1.1.0-rc.2.md');
+  assert.match(rc2, /预发布|prerelease/i);
+  assert.match(rc2, /v1\.1\.0-rc\.2/);
 });
 
 test('AMO metadata has listing fields and complete reviewer notes', () => {
