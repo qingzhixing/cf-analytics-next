@@ -40,6 +40,7 @@
         "lib/html2canvas.min.js",
         "src/analytics.js",
         "src/chart-catalog.js",
+        "src/theme.js",
         "src/download.js",
         "content.js"
       ],

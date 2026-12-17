@@ -52,6 +52,7 @@ test('manifest loads helper modules before content.js', () => {
         'lib/html2canvas.min.js',
         'src/analytics.js',
         'src/chart-catalog.js',
+        'src/theme.js',
         'src/download.js',
         'content.js',
     ]);

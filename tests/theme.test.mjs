@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const theme = require('../src/theme.js');
+
+const expectedPalette = ['#ff867c', '#ff77a9', '#df78ef', '#b085f5', '#8e99f3', '#80d6ff', '#73e8ff', '#6ff9ff', '#64d8cb', '#98ee99', '#cfff95', '#ffff89', '#ffff8b', '#fffd61', '#ffd95b', '#ffa270'];
+
+test('theme module exposes the flat Material 400 palette in reference order', () => {
+  assert.deepEqual(theme.FLAT_COLORS, expectedPalette);
+});
+
+test('theme resolution follows prefers-color-scheme only in auto mode', () => {
+  assert.equal(theme.resolveName('auto', true), 'dark');
+  assert.equal(theme.resolveName('auto', false), 'light');
+  assert.equal(theme.resolveName(undefined, true), 'dark');
+  assert.equal(theme.resolveName('bogus', false), 'light');
+  assert.equal(theme.resolveName('light', true), 'light');
+  assert.equal(theme.resolveName('dark', false), 'dark');
+  assert.equal(theme.normalizeSetting('light'), 'light');
+  assert.equal(theme.normalizeSetting('dark'), 'dark');
+  assert.equal(theme.normalizeSetting('auto'), 'auto');
+  assert.equal(theme.normalizeSetting(42), 'auto');
+});
+
+test('light and dark themes expose the same keys and surfaces', () => {
+  assert.deepEqual(Object.keys(theme.THEMES.dark).sort(), Object.keys(theme.THEMES.light).sort());
+  assert.equal(theme.THEMES.light.background, '#ffffff');
+  assert.equal(theme.THEMES.dark.background, '#1e1e1e');
+  assert.equal(theme.get('auto', true), theme.THEMES.dark);
+  assert.equal(theme.get('auto', false), theme.THEMES.light);
+  assert.equal(theme.get('light', true), theme.THEMES.light);
+  assert.equal(theme.get('dark', false), theme.THEMES.dark);
+});
