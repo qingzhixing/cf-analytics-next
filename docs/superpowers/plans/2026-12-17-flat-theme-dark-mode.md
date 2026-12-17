@@ -334,4 +334,11 @@ State what remains manual: real Codeforces profile behind Cloudflare, about:debu
 
 - User asked for the pie chart legend to match the reference extension: a scrollable right-side list of 12px color swatches with `name : value` rows.
 - Replaced the ECharts legend with an HTML `.cf-pie-legend` column inside a flex chart card (ECharts donut left, HTML list right); removed `isCompact`, `formatLegend`, and the bottom-legend fallback. Tests updated accordingly.
-- Committed in `6ed28a7` (code, tests, README, and docs together); see the design doc Follow-up Adjustment section for verification evidence.
+- Committed in `adf3acd` (code, tests, README, and docs together); see the design doc Follow-up Adjustment section for verification evidence.
+
+## Follow-up Adjustment (2026-12-17): Full-width charts and language labels
+
+- User reported that the Language vs Difficulty chart was too narrow and its second language (Rust) label did not render, and that the Tags Solved legend was cramped.
+- Implemented: `tagsChart` and `langDiffChart` are full-width (`100%`); `langDiffChart` uses `kind: 'langDiff'` with a dedicated `drawLangDifficultyChart` (average-rating sort, flat palette by index, Rating y-axis, explicit x-axis label interval/rotation/truncation); `errorDiagChart` moved after `speedChart` so half-width charts pair equally. Tests updated in `tests/chart-catalog.test.mjs` and `tests/theme.test.mjs`.
+- Verification: `node --test tests/*.test.mjs` 21/21; `node --check` exit 0; `web-ext lint` 0 errors / 0 notices / 17 warnings; `git diff --check` clean. Chrome 158.0.8127.108 two-language fixture and Firefox 162.0.1 real `tourist` API (light and dark) both show tags/langDiff at 1158×400 with paired half-width rows, tags legend labels unwrapped (max 18px, 39 rows, scrollable), and full-width exports (Chrome light 2,511,282 B / dark 2,661,331 B at 2400×10736; Firefox light 2,043,501 B / dark 2,187,620 B at 2400×10754).
+- Code committed in `710a75f`; documentation updates committed separately. Full evidence is in the design doc Follow-up Adjustment section.

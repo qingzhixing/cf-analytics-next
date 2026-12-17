@@ -1,7 +1,7 @@
 # Flat Colorful Style + Dark Mode Design
 
 - Date: 2026-12-17
-- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd); pie-legend follow-up verified and recorded below
+- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd, 710a75f); pie-legend and full-width follow-ups verified and recorded below
 - Related: [Firefox adaptation](../specs/2026-12-17-firefox-adaptation-design.md), [README](../../README.md)
 
 ## Background
@@ -14,12 +14,12 @@ The dashboard currently hardcodes white surfaces, saturated ECharts gradients, s
 - Dark mode triggered by the browser/OS `prefers-color-scheme` setting, with a persistent Auto / Light / Dark override in the dashboard settings.
 - Layout aligned with the reference: left-aligned bold chart titles, pie legends on the right showing `name : value`.
 - Exported PNG follows the currently displayed theme.
-- Keep all 15 charts, their order, widths, data processing, and the existing settings behavior for chart visibility.
+- Keep all 15 charts and their data processing; chart widths/order were later adjusted by the full-width follow-up below.
 
 ## Non-Goals
 
 - Detecting the Codeforces page background or third-party page themes.
-- Changing the popup, analytics calculations, chart ordering, or manifest version.
+- Changing the popup, analytics calculations, or manifest version (chart ordering was adjusted by the full-width follow-up).
 - Adding new vendored libraries or a build step.
 - Replacing ECharts or rewriting the dashboard in another framework.
 
@@ -38,7 +38,7 @@ The dashboard currently hardcodes white surfaces, saturated ECharts gradients, s
 - Problem-rating bars keep `getRatingColor()` colors; language-difficulty bars use the flat palette by index.
 - Remove every `new echarts.graphic.LinearGradient`, `shadowBlur`, `backdrop-filter`, and summary-card box-shadow / hover transform. Keep `animation: false`.
 - Chart title for every chart: `left: 10`, `top: 0`, `fontSize: 14`, `fontWeight: 'bold'`, color `tokens.title`.
-- Pie charts: hide slice labels and the center total. Each pie card is a flex row: the ECharts donut occupies the left side (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and an HTML scrollable legend occupies the right 32% (`className: 'cf-pie-legend'`, `overflow-y: auto`, `padding: 36px 2px 10px 2px`, `scrollbar-color: tokens.muted transparent`). Each legend row has a 12px square in the flat palette and a `name : value` label (`font-size: 13px`, wraps long names; `textContent` avoids HTML injection). The ECharts legend is hidden (`legend: { show: false }`). The legend stays on the right at every width; there is no bottom horizontal fallback. (The earlier ECharts legend layout was replaced after UI review; see Follow-up Adjustment below.)
+- Pie charts: hide slice labels and the center total. Each pie card is a flex row: the ECharts donut occupies the left side (`radius: ['42%', '70%']`, `center: ['50%', '56%']`) and an HTML scrollable legend occupies the right 32% (`className: 'cf-pie-legend'`, `overflow-y: auto`, `padding: 36px 2px 10px 2px`, `scrollbar-color: tokens.muted transparent`). Each legend row has a 12px square in the flat palette and a `name : value` label (`font-size: 13px`, wraps long names; `textContent` avoids HTML injection). The ECharts legend is hidden (`legend: { show: false }`). The legend stays on the right at every width; there is no bottom horizontal fallback. (The earlier ECharts legend layout was replaced after UI review; see Follow-up Adjustments below.)
 - Export no longer needs a special pie-legend mode, so `setPieLegendExportMode` is deleted. Export resizes all charts after forcing wrapper width to 1200px and again after restoring the wrapper.
 - `liteMode` becomes meaningless once gradients, shadows, and blur are gone. Remove the checkbox, its i18n key, and all branches. Settings then contains 16 chart checkboxes plus the theme selector.
 - Chart containers, summary cards, and the unsolved card get an inline theme background/border so Codeforces `.roundbox` styling cannot force white cards in dark mode.
@@ -168,3 +168,15 @@ Verified on 2026-12-17 against commits `9e6959d`, `a047e0a`, `eb9472d`, `7e1d7fe
   - Export: light 1,960,719 B / dark 2,084,461 B, both 2400×9922 PNG; cropped exports inspected and include the right-side HTML legends with correct themes. Post-export title, header, wrapper width, button state, and 15 canvases restored.
   - Settings modal: 16 chart checkboxes + `#cf-theme-select` (auto/light/dark); no `liteMode`.
 - Not automated / manual items: real `https://codeforces.com/profile/*` behind Cloudflare, visible-window Firefox scrollbar appearance, Edge smoke, `about:addons` permissions UI, AMO submission.
+
+## Follow-up Adjustment (2026-12-17): Full-width language charts and readable language labels
+
+- User feedback: the Language vs Difficulty chart was too narrow, Rust was missing from its x-axis labels, and the Tags Solved legend wrapped long labels in the half-width card.
+- `tagsChart` (Tags Solved) and `langDiffChart` (Language vs Difficulty) are now full-width cards (`width: '100%'`). `langDiffChart` uses `kind: 'langDiff'` and its own `drawLangDifficultyChart` instead of the shared numeric `drawBarChart`; the old path sorted string language keys numerically and looked up rating colors with `Number(language)` (NaN → `#cccccc`), and ECharts auto-hid the second x-axis label.
+- `drawLangDifficultyChart`: sorts by average rating descending, colors bars with `FLAT_COLORS[params.dataIndex % FLAT_COLORS.length]` (no shadow/gradient), `barWidth: '50%'`, y-axis named Rating, and x-axis labels use `interval: xData.length <= 8 ? 0 : 'auto'`, `rotate: 20`, `fontSize: 11`, `width: 150`, `overflow: 'truncate'`. With two languages both labels (`C++23 (GCC 14-64)`, `Rust 1.75.0 (2021)`) are always shown; dense language lists rotate and truncate instead of hiding labels.
+- `errorDiagChart` moved after `speedChart` (before `maChart`) so every half-width card is paired. Current order: timeline, rating, tags (100%), lang (49%), verdict, attempts, participant, performance, memory, speed, errorDiag, ma (100%), timeOfDay (100%), weakness (100%), langDiff (100%), statsSummary, unsolved.
+- Tests updated: `tests/chart-catalog.test.mjs` asserts the new order, the full widths and `kind: 'langDiff'`, and that half-width charts pair up with no orphan row. `tests/theme.test.mjs` asserts `drawLangDifficultyChart`, `case 'langDiff'`, the x-axis interval expression, and flat-palette bar colors. Automated suite: **21/21 pass**; lint remains 0 errors / 0 notices / 17 warnings; `git diff --check` clean.
+- Chrome 158.0.8127.108 (headless HTTPS mock; two-language fixture derived from the real `tourist` response: C++23 submissions kept and all other submissions relabeled `Rust 1.75.0 (2021)`): tags and Language vs Difficulty cards are 1158×400 at a 1440 viewport; both bars use flat colors (`rgb(255,134,124)` / `rgb(255,119,169)` in light) and both x-axis labels render, verified in `cf-chrome-fix-langdiff-{light,dark}-1440.png`; tags legend has 39 rows, max label height 18px, 0 wrapped rows (screenshot `cf-chrome-fix-tags-light-1440.png`). Layout rows: tags 1040, lang/verdict 1456, attempts/participant 1872, performance/memory 2288, speed/errorDiag 2704, ma 3120, timeOfDay 3536, weakness 3952, langDiff 4368. At 900 viewport tags card is 823px (legend 252, scrollable); at 420 viewport card is 343px (legend 99, scrollable, no horizontal overflow, pageScrollW 405 = pageClientW 405). Exports: dark 2,661,331 B and light 2,511,282 B, both 2400×10736 PNG; post-export state restored. The half-width language pie still wraps long language names (2 rows, 36px each) — accepted because the requested full-width fix was for Language vs Difficulty and the remaining 7 half-width charts need pairs.
+- Firefox 162.0.1 (headless Marionette, real `tourist` API, light and dark): tags and langDiff cards 1158×400; half-width pairs share rows (lang/verdict 1455, attempts/participant 1871, performance/memory 2287, speed/errorDiag 2703); tags legend 39 rows, max label height 18px, 0 wrapped; dark wrapper `rgb(30,30,30)` / card `rgb(37,37,37)`; light export 2,043,501 B, dark 2,187,620 B, both 2400×10754 PNG; post-export state restored.
+- Manual items unchanged: real Codeforces profile behind Cloudflare, visible-window Firefox scrollbar, Edge smoke, `about:addons` permissions UI, AMO submission.
+- Committed in `710a75f`; this design/plan/README update is committed separately.
