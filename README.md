@@ -129,6 +129,7 @@ cf-analytics-next/
 │   └── superpowers/
 ├── assets/               # Screenshots, promotional banner, and store assets (assets/store/)
 ├── privacy-policy.md     # Extension privacy policy (public URL used by all stores; source for AMO's policy text)
+├── TODO.md               # Deferred work and follow-up roadmap (Chinese)
 ├── LICENSE               # MIT License (original copyright + fork copyright)
 └── README.md             # Project documentation
 ```
@@ -143,6 +144,7 @@ cf-analytics-next/
 - [v1.1.0 release notes (Chinese)](docs/releases/v1.1.0.md), [v1.1.0-rc.2 prerelease notes](docs/releases/v1.1.0-rc.2.md), [v1.1.0-rc.1 prerelease notes](docs/releases/v1.1.0-rc.1.md), and [v1.0.0 release notes](docs/releases/v1.0.0.md).
 - [html2canvas 1.4.1 Firefox patch (readable source diff)](docs/vendor/html2canvas-1.4.1-firefox.patch).
 - [Firefox adaptation design (Chinese)](docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md).
+- [TODO / deferred work (Chinese)](TODO.md) — deferred screenshot/export improvements, popup settings migration, and pending design follow-ups.
 - [Flat theme & dark mode design (Chinese)](docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md) and its [implementation plan](docs/superpowers/plans/2026-12-17-flat-theme-dark-mode.md).
 
 ---
