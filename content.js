@@ -5,6 +5,18 @@
     const chartCatalog = globalThis.CFChartCatalog;
     const { downloadBlob } = globalThis.CFDownload;
     const { FLAT_COLORS, pieColors } = globalThis.CFTheme;
+    const {
+        getProfile,
+        putProfile,
+        normalizeSubmission,
+        normalizeSubmissions,
+        mergeSubmissions,
+        latestSubmissionId,
+        isSameSubmission,
+        submissionKey,
+    } = globalThis.CFCache;
+    const INCREMENTAL_PAGE_SIZE = 100;
+    const MAX_INCREMENTAL_PAGES = 20;
     const darkModeQuery = typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
@@ -13,11 +25,18 @@
     let currentLang = 'en';
     const i18n = {
         en: {
-            loading: 'Loading Codeforces Analytics Next...',
             loadingFetch: 'Fetching submissions from Codeforces API...',
             loadingProcess: 'Analyzing and processing submissions...',
             loadingDraw: 'Drawing: {chart}',
             loadingComplete: 'Loading Complete!',
+            checking: 'Checking for new submissions...',
+            processing: 'Processing data...',
+            upToDate: 'Already up to date',
+            cachedLoaded: 'Loaded from local cache',
+            refreshFailed: 'Failed to refresh; showing cached data.',
+            retry: 'Retry',
+            pointsHint: 'Sum of Codeforces problem points for problems solved for the first time. Only problems that include a points value contribute; this is not derived from rating.',
+            streakHint: 'Longest run of consecutive calendar days with at least one submission.',
             fetchError: 'Failed to load data, possibly rate-limited by CF. Please try again later.',
             titleText: 'Codeforces Analytics Next',
             btnSwitch: '中文',
@@ -68,11 +87,18 @@
             statsSummary: 'Statistics Summary'
         },
         zh: {
-            loading: '正在加载 Codeforces Analytics Next...',
             loadingFetch: '正在从 Codeforces 获取提交数据...',
             loadingProcess: '正在分析与处理提交数据...',
             loadingDraw: '正在绘制：{chart}',
             loadingComplete: '加载完成！',
+            checking: '正在检查最新提交...',
+            processing: '正在处理数据...',
+            upToDate: '数据已是最新',
+            cachedLoaded: '已从本地缓存加载',
+            refreshFailed: '刷新失败，当前显示本地缓存数据。',
+            retry: '重试',
+            pointsHint: '首次通过题目的 Codeforces 得分（problem.points）之和；仅统计提供 points 的题目，不是由题目难度换算。',
+            streakHint: '最长连续打卡天数：每个有至少一次提交的自然日算一天。',
             fetchError: '加载数据失败，可能是 CF 接口限流，请稍后再试。',
             titleText: 'Codeforces Analytics Next',
             btnSwitch: 'English',
@@ -148,14 +174,20 @@
     const getThemeSetting = () => globalThis.CFTheme.normalizeSetting(userSettings.theme);
     const getTheme = () => globalThis.CFTheme.get(getThemeSetting(), !!(darkModeQuery && darkModeQuery.matches));
     let lastRenderedData = null;
+    let currentAnalytics = null;
+    let currentSubmissions = null;
+    let currentHandle = '';
+    let progressActive = false;
+    let progressStep = 0;
+    let progressTotal = 1;
+    let progressHideTimer = null;
+    let loadGeneration = 0;
 
     const handleSystemThemeChange = () => {
-        if (getThemeSetting() !== 'auto' || !lastRenderedData) return;
+        if (getThemeSetting() !== 'auto' || !currentAnalytics || progressActive) return;
         const modal = document.getElementById('cf-settings-modal');
         if (modal) modal.remove();
-        chartInstances.forEach(chart => chart && chart.dispose());
-        chartInstances.length = 0;
-        drawCharts(lastRenderedData).catch(err => console.error('Failed to redraw for theme change', err));
+        redrawCurrent();
     };
 
     window.addEventListener('resize', () => {
@@ -176,7 +208,7 @@
     };
 
     // --- DOM 渲染与容器管理 ---
-    const initDashboardContainer = (res) => {
+    const initDashboardContainer = () => {
         const tokens = getTheme();
         let container = document.getElementById('cf-analytics-wrapper');
         if (!container) {
@@ -203,15 +235,32 @@
             </div>
             <div id="cf-analytics-dashboard" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em 0;"></div>
         `;
+        if (!document.getElementById('cf-analytics-keyframes')) {
+            const style = document.createElement('style');
+            style.id = 'cf-analytics-keyframes';
+            style.textContent = '@keyframes cf-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }';
+            document.head.appendChild(style);
+        }
+        const progressRow = document.createElement('div');
+        progressRow.id = 'cf-progress-row';
+        progressRow.style.cssText = 'display: none; align-items: center; gap: 12px; margin: -5px 0 15px 0; padding: 8px 12px; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-left: 3px solid ' + tokens.loadingAccent + '; border-radius: 4px; box-sizing: border-box; font-size: 13px; color: ' + tokens.muted + ';';
+        progressRow.innerHTML =
+            '<span id="cf-progress-text" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>' +
+            '<div id="cf-progress-track" style="flex: 0 1 220px; min-width: 80px; height: 6px; background: ' + tokens.loadingTrack + '; border-radius: 3px; overflow: hidden;">' +
+                '<div id="cf-progress-bar" style="width: 0%; height: 100%; background: ' + tokens.loadingAccent + '; transition: width 0.2s ease; border-radius: 3px;"></div>' +
+            '</div>' +
+            '<span id="cf-progress-percent" style="flex: 0 0 auto; font-variant-numeric: tabular-nums;">0%</span>';
+        const dashboardEl = document.getElementById('cf-analytics-dashboard');
+        dashboardEl.parentNode.insertBefore(progressRow, dashboardEl);
 
         document.getElementById('cf-lang-toggle').addEventListener('click', () => {
+            if (!currentAnalytics || progressActive) return;
             currentLang = currentLang === 'en' ? 'zh' : 'en';
-            chartInstances.forEach(chart => chart && chart.dispose());
-            chartInstances.length = 0;
-            drawCharts(res);
+            redrawCurrent();
         });
 
         document.getElementById('cf-settings-btn').addEventListener('click', () => {
+            if (!currentAnalytics || progressActive) return;
             const existingModal = document.getElementById('cf-settings-modal');
             if (existingModal) existingModal.remove();
 
@@ -268,14 +317,14 @@
                 userSettings.theme = themeSelect.value;
                 localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings));
                 modal.remove();
-                chartInstances.forEach(chart => chart && chart.dispose());
-                chartInstances.length = 0;
-                drawCharts(res);
+                redrawCurrent();
             });
         });
 
         // 分享截图逻辑 (带用户名注入，导出背景跟随当前主题)
         document.getElementById('cf-share-btn').addEventListener('click', async () => {
+            if (!currentAnalytics || progressActive) return;
+            if (progressHideTimer) endProgress();
             const btn = document.getElementById('cf-share-btn');
             const originalText = btn.innerText;
             btn.innerText = t('generating');
@@ -283,9 +332,11 @@
             btn.style.opacity = '0.7';
 
             const wrapper = document.getElementById('cf-analytics-wrapper');
-            const handle = window.location.pathname.split('/').pop();
+            const handle = currentHandle || window.location.pathname.split('/').pop();
             const headerBtns = wrapper ? wrapper.querySelector('#cf-header-actions') : null;
             const titleEl = wrapper ? wrapper.querySelector('h2') : null;
+            const progressRow = wrapper ? wrapper.querySelector('#cf-progress-row') : null;
+            const originalProgressDisplay = progressRow ? progressRow.style.display : '';
             const originalTitle = titleEl ? titleEl.innerText : '';
             const originalWidth = wrapper ? wrapper.style.width : '';
             const originalMaxWidth = wrapper ? wrapper.style.maxWidth : '';
@@ -294,6 +345,7 @@
                 if (!wrapper || !titleEl) throw new Error('Dashboard container not found');
 
                 if (headerBtns) headerBtns.style.display = 'none';
+                if (progressRow) progressRow.style.display = 'none';
 
                 titleEl.innerText = originalTitle + ' @' + handle;
 
@@ -323,6 +375,7 @@
                 }
                 if (titleEl) titleEl.innerText = originalTitle;
                 if (headerBtns) headerBtns.style.display = 'flex';
+                if (progressRow) progressRow.style.display = originalProgressDisplay;
                 chartInstances.forEach(chart => chart && chart.resize());
                 btn.innerText = originalText;
                 btn.disabled = false;
@@ -331,19 +384,161 @@
         });
     };
 
+    const getEnabledSpecs = () => chartCatalog.filter(spec => spec.always || isChartEnabled(spec.id));
+
+    const disposeCharts = () => {
+        chartInstances.forEach(chart => chart && chart.dispose());
+        chartInstances.length = 0;
+    };
+
+    const setControlsDisabled = (disabled) => {
+        ['cf-settings-btn', 'cf-share-btn', 'cf-lang-toggle'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.disabled = disabled;
+            btn.style.opacity = disabled ? '0.55' : '1';
+            btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+        });
+    };
+
+    const setProgressRowVisible = (visible) => {
+        const row = document.getElementById('cf-progress-row');
+        if (row) row.style.display = visible ? 'flex' : 'none';
+    };
+
+    const updateProgress = (text, stepIncrement = 0) => {
+        progressStep = Math.min(progressTotal, Math.max(0, progressStep + stepIncrement));
+        const percent = progressTotal > 0 ? Math.round((progressStep / progressTotal) * 100) : 0;
+        const barEl = document.getElementById('cf-progress-bar');
+        const percentEl = document.getElementById('cf-progress-percent');
+        const textEl = document.getElementById('cf-progress-text');
+        if (barEl) barEl.style.width = percent + '%';
+        if (percentEl) percentEl.textContent = percent + '%';
+        if (textEl && text !== undefined && text !== null) textEl.textContent = text;
+    };
+
+    const beginProgress = (totalSteps, text) => {
+        if (progressHideTimer) {
+            clearTimeout(progressHideTimer);
+            progressHideTimer = null;
+        }
+        progressStep = 0;
+        progressTotal = Math.max(1, totalSteps);
+        progressActive = true;
+        setProgressRowVisible(true);
+        setControlsDisabled(true);
+        const tokens = getTheme();
+        const barEl = document.getElementById('cf-progress-bar');
+        const textEl = document.getElementById('cf-progress-text');
+        if (barEl) {
+            barEl.style.width = '0%';
+            barEl.style.background = tokens.loadingAccent;
+        }
+        if (textEl) textEl.style.color = '';
+        updateProgress(text, 0);
+    };
+
+    const endProgress = () => {
+        if (progressHideTimer) {
+            clearTimeout(progressHideTimer);
+            progressHideTimer = null;
+        }
+        progressActive = false;
+        setProgressRowVisible(false);
+        setControlsDisabled(false);
+    };
+
+    const flashStatus = (text, isError = false, autoHideMs = 4000) => {
+        if (progressHideTimer) clearTimeout(progressHideTimer);
+        progressActive = false;
+        setProgressRowVisible(true);
+        setControlsDisabled(false);
+        const tokens = getTheme();
+        const barEl = document.getElementById('cf-progress-bar');
+        const percentEl = document.getElementById('cf-progress-percent');
+        const textEl = document.getElementById('cf-progress-text');
+        if (barEl) {
+            barEl.style.width = '100%';
+            barEl.style.background = isError ? '#d9534f' : tokens.loadingAccent;
+        }
+        if (percentEl) percentEl.textContent = isError ? '!' : '100%';
+        if (textEl) {
+            textEl.textContent = text;
+            textEl.style.color = isError ? '#d9534f' : '';
+        }
+        progressHideTimer = setTimeout(endProgress, autoHideMs);
+    };
+
+    const createPlaceholder = (spec) => {
+        const tokens = getTheme();
+        const title = t(spec.labelKey, spec.kind === 'unsolved' ? { n: '…' } : {});
+        const finalWidth = window.innerWidth < 800 ? '100%' : (spec.width || '100%');
+        const height = spec.kind === 'summary' || spec.kind === 'unsolved' ? '200px' : '400px';
+        const card = document.createElement('div');
+        card.id = spec.id;
+        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
+        card.setAttribute('data-cf-placeholder', 'true');
+        card.style.cssText = 'width: ' + finalWidth + '; height: ' + height + '; padding: 2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
+        const heading = document.createElement('div');
+        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;';
+        heading.textContent = title;
+        const body = document.createElement('div');
+        body.style.cssText = 'flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: ' + tokens.muted + '; font-size: 13px;';
+        const spinner = document.createElement('span');
+        spinner.style.cssText = 'width: 22px; height: 22px; border: 2px solid ' + tokens.loadingTrack + '; border-top-color: ' + tokens.loadingAccent + '; border-radius: 50%; animation: cf-spin 0.9s linear infinite; display: inline-block;';
+        const label = document.createElement('span');
+        label.textContent = t('processing');
+        body.appendChild(spinner);
+        body.appendChild(label);
+        card.appendChild(heading);
+        card.appendChild(body);
+        return card;
+    };
+
+    const showPlaceholders = () => {
+        initDashboardContainer();
+        disposeCharts();
+        const dashboard = document.getElementById('cf-analytics-dashboard');
+        dashboard.innerHTML = '';
+        getEnabledSpecs().forEach(spec => dashboard.appendChild(createPlaceholder(spec)));
+    };
+
+    const cleanupPlaceholders = () => {
+        document.querySelectorAll('#cf-analytics-dashboard [data-cf-placeholder]').forEach(el => el.remove());
+    };
+
+    const redrawCurrent = () => {
+        if (!currentAnalytics || progressActive) return Promise.resolve();
+        return drawCharts(currentAnalytics).catch(err => console.error('Failed to redraw charts', err));
+    };
+
     const createChartContainer = (id, widthStr = '48%') => {
         const tokens = getTheme();
         const isMobile = window.innerWidth < 800;
         const finalWidth = isMobile ? '100%' : widthStr;
+        const placeholder = document.getElementById(id);
+        if (placeholder && placeholder.getAttribute('data-cf-placeholder') === 'true') {
+            placeholder.removeAttribute('data-cf-placeholder');
+            placeholder.innerHTML = '';
+            placeholder.style.cssText = 'width: ' + finalWidth + '; height:400px; padding:2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
+            return placeholder;
+        }
         const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:400px; padding:2em 1em 0 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
         document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
         return document.getElementById(id);
     };
 
     // --- 图表渲染主逻辑 ---
-    async function drawCharts(res) {
+    async function drawCharts(res, options = {}) {
+        const progress = !!options.progress;
+        const preservePlaceholders = !!options.preservePlaceholders;
         lastRenderedData = res;
-        initDashboardContainer(res);
+        currentAnalytics = res;
+        if (!preservePlaceholders) {
+            initDashboardContainer();
+            disposeCharts();
+            document.getElementById('cf-analytics-dashboard').innerHTML = '';
+        }
 
         const yieldToMain = () => new Promise(r => setTimeout(r, 0));
         const localizeData = (dataObj) => {
@@ -354,12 +549,10 @@
             return localized;
         };
 
-        for (const spec of chartCatalog) {
-            if (!spec.always && !isChartEnabled(spec.id)) continue;
-
+        for (const spec of getEnabledSpecs()) {
             const params = spec.kind === 'unsolved' ? { n: Object.keys(res.unsolved || {}).length } : {};
             const title = t(spec.labelKey, params);
-            updateProgress(t('loadingDraw', { chart: title }), 1);
+            if (progress) updateProgress(t('loadingDraw', { chart: title }), 1);
             await yieldToMain();
 
             const data = spec.localizeKeys ? localizeData(res[spec.dataKey]) : res[spec.dataKey];
@@ -393,15 +586,16 @@
                     drawTagWeaknessChart(spec.id, title, data, spec.width);
                     break;
                 case 'summary':
-                    drawStatsSummary(res.stats);
+                    drawStatsSummary(res.stats, spec.id);
                     break;
                 case 'unsolved':
-                    drawUnsolvedChart(data);
+                    drawUnsolvedChart(data, spec.id);
                     break;
                 default:
                     console.warn('Unknown chart kind:', spec.kind);
             }
         }
+        cleanupPlaceholders();
     }
 
     // --- 平面主题图表配置 (Flat Theme) ---
@@ -506,11 +700,28 @@
                 data: xData,
                 axisLabel: {
                     color: tokens.axis,
-                    interval: xData.length <= 8 ? 0 : 'auto',
-                    rotate: xData.length > 1 ? 20 : 0,
+                    interval: xData.length <= 6 ? 0 : 'auto',
+                    rotate: 0,
                     fontSize: 11,
-                    width: 150,
-                    overflow: 'truncate'
+                    lineHeight: 14,
+                    width: 120,
+                    overflow: 'truncate',
+                    formatter: function(value) {
+                        const text = String(value);
+                        if (text.length <= 14) return text;
+                        const parts = [];
+                        let current = '';
+                        text.split(' ').forEach(word => {
+                            if (!current) current = word;
+                            else if ((current + ' ' + word).length <= 14) current += ' ' + word;
+                            else {
+                                parts.push(current);
+                                current = word;
+                            }
+                        });
+                        if (current) parts.push(current);
+                        return parts.length <= 2 ? parts.join('\n') : parts.slice(0, 2).join('\n') + '…';
+                    }
                 }
             }],
             yAxis: [{ ...valueAxis(tokens), name: t('rating') }],
@@ -766,36 +977,41 @@
         });
     }
 
-    function drawStatsSummary(stats) {
+    function drawStatsSummary(stats, id) {
         if (!stats) return;
         const tokens = getTheme();
         const cards = [
             { label: currentLang === 'zh' ? '总提交数' : 'Total Submissions', value: stats.totalSubmissions || 0, color: tokens.summaryTotal },
             { label: currentLang === 'zh' ? '已解决题目' : 'Solved Problems', value: stats.solvedProblems || 0, color: tokens.summarySolved },
-            { label: t('streak'), value: (stats.maxStreak || 0) + ' <span style="font-size:0.6em">' + t('days') + '</span>', color: tokens.summaryStreak },
-            { label: t('points'), value: stats.totalPoints || 0, color: tokens.summaryPoints },
+            { label: t('streak'), value: (stats.maxStreak || 0) + ' <span style="font-size:0.6em">' + t('days') + '</span>', color: tokens.summaryStreak, hint: t('streakHint') },
+            { label: t('points'), value: stats.totalPoints || 0, color: tokens.summaryPoints, hint: t('pointsHint') },
             { label: currentLang === 'zh' ? 'AC率' : 'AC Rate', value: stats.acRate ? stats.acRate.toFixed(1) + '%' : '0%', color: tokens.summaryAcRate },
             { label: currentLang === 'zh' ? '最高难度' : 'Highest Rating', value: stats.highestRating || '-', color: tokens.summaryHighest }
         ];
         const cardsHtml = cards.map(card =>
-            '<div style="background: ' + tokens.card + '; color: ' + tokens.text + '; padding: 15px; border-radius: 12px; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + card.color + '; cursor: default;">' +
+            '<div' + (card.hint ? ' title="' + card.hint + '"' : '') + ' style="background: ' + tokens.card + '; color: ' + tokens.text + '; padding: 15px; border-radius: 4px; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + card.color + '; cursor: default;">' +
                 '<div style="font-size: 0.9em; color: ' + tokens.muted + '; margin-bottom: 5px;">' + card.label + '</div>' +
                 '<div style="font-size: 1.8em; font-weight: bold; color: ' + card.color + ';">' + card.value + '</div>' +
             '</div>'
         ).join('');
+        const existing = id ? document.getElementById(id) : null;
+        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') existing.remove();
         const div =
-            '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" style="width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';">' +
+            '<div' + (id ? ' id="' + id + '"' : '') + ' class="roundbox userActivityRoundBox borderTopRound borderBottomRound" style="width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';">' +
                 '<h4 style="font-size: 1.2em; color: ' + tokens.title + '; font-weight: bold; margin-bottom: 1em;">📊 ' + t('statsSummary') + '</h4>' +
                 '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">' + cardsHtml + '</div>' +
             '</div>';
         document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
     }
 
-    function drawUnsolvedChart(unsolvedData) {
+    function drawUnsolvedChart(unsolvedData, id) {
         const unsolvedKeys = Object.keys(unsolvedData);
         if (unsolvedKeys.length === 0) return;
         const tokens = getTheme();
+        const existing = id ? document.getElementById(id) : null;
+        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') existing.remove();
         const card = document.createElement('div');
+        if (id) card.id = id;
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         card.style.cssText = 'width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
         const heading = document.createElement('h4');
@@ -827,103 +1043,213 @@
         document.getElementById('cf-analytics-dashboard').appendChild(card);
     }
 
-    // --- 加载状态管理 ---
-    let currentStep = 0;
-    let totalSteps = 3;
+    // --- 数据获取与本地缓存 ---
+    async function fetchAllStatus(handle) {
+        const response = await fetch('https://codeforces.com/api/user.status?handle=' + encodeURIComponent(handle));
+        if (!response.ok) throw new Error('API Error: ' + response.status);
+        const json = await response.json();
+        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
+            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        }
+        return json.result;
+    }
 
-    const showLoading = () => {
+    async function fetchStatusPage(handle, from, count) {
+        const url = 'https://codeforces.com/api/user.status?handle=' + encodeURIComponent(handle) + '&from=' + from + '&count=' + count;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('API Error: ' + response.status);
+        const json = await response.json();
+        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
+            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        }
+        return json.result;
+    }
+
+    async function saveCache(handle, submissions, analytics) {
+        try {
+            await putProfile({ handle, submissions, analytics, latestId: latestSubmissionId(submissions) });
+        } catch (err) {
+            console.warn('Failed to save profile cache', err);
+        }
+    }
+
+    function renderErrorState(message, onRetry) {
         const tokens = getTheme();
-        hideLoading();
-        const maskStyle = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: ' + tokens.loadingMask + '; z-index: 99999; display: flex; justify-content: center; align-items: center; font-family: -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;';
-        const barTransition = 'width 0.2s ease';
-        const html =
-            '<div id="cf-loading-mask" style="' + maskStyle + '">' +
-                '<div style="background: ' + tokens.loadingCard + '; padding: 30px; border-radius: 16px; width: 360px; text-align: center; position: relative; border: 1px solid ' + tokens.loadingBorder + '; display: flex; flex-direction: column; align-items: center;">' +
-                    '<div id="cf-loading-close" style="position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: ' + tokens.loadingText + '; font-weight: normal; line-height: 1; transition: color 0.2s;" title="Close">&times;</div>' +
-                    '<div style="margin-bottom: 20px; position: relative; width: 60px; height: 60px;">' +
-                        '<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 4px solid ' + tokens.loadingTrack + '; border-top: 4px solid ' + tokens.loadingAccent + '; border-radius: 50%; animation: cf-spin 1s linear infinite;"></div>' +
-                        '<div style="position: absolute; top: 12px; left: 12px; width: 36px; height: 36px; background: ' + tokens.loadingAccent + '; border-radius: 50%; display: flex; justify-content: center; align-items: center;">' +
-                            '<svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: ' + tokens.loadingCard + ';">' +
-                                '<path d="M19,3H5C3.9,3,3,3.9,3,5v14c0,1.1,0.9,2,2,2h14c1.1,0,2-0.9,2-2V5C21,3.9,20.1,3,19,3z M9,17H7v-7h2V17z M13,17h-2V7h2V17z M17,17h-2v-4h2V17z"/>' +
-                            '</svg>' +
-                        '</div>' +
-                    '</div>' +
-                    '<h3 id="cf-loading-title" style="margin: 0 0 10px 0; color: ' + tokens.loadingTitle + '; font-size: 18px; font-weight: 600;">Codeforces Analytics Next</h3>' +
-                    '<div style="width: 100%; background: ' + tokens.loadingTrack + '; height: 8px; border-radius: 4px; overflow: hidden; margin: 15px 0; position: relative;">' +
-                        '<div id="cf-progress-bar" style="width: 0%; height: 100%; background: ' + tokens.loadingAccent + '; transition: ' + barTransition + '; border-radius: 4px;"></div>' +
-                    '</div>' +
-                    '<div style="display: flex; justify-content: space-between; width: 100%; font-size: 12px; color: ' + tokens.loadingText + '; font-weight: 500;">' +
-                        '<span id="cf-loading-text" style="max-width: 80%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + t('loading') + '</span>' +
-                        '<span id="cf-progress-percent">0%</span>' +
-                    '</div>' +
-                '</div>' +
-                '<style>@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>' +
-            '</div>';
-        document.body.insertAdjacentHTML('beforeend', html);
-
-        const closeBtn = document.getElementById('cf-loading-close');
-        closeBtn.addEventListener('mouseenter', () => { closeBtn.style.color = tokens.loadingTitle; });
-        closeBtn.addEventListener('mouseleave', () => { closeBtn.style.color = tokens.loadingText; });
-        closeBtn.addEventListener('click', hideLoading);
-        document.getElementById('cf-loading-mask').addEventListener('click', (e) => {
-            if (e.target.id === 'cf-loading-mask') hideLoading();
+        initDashboardContainer();
+        disposeCharts();
+        currentAnalytics = null;
+        currentSubmissions = null;
+        setControlsDisabled(true);
+        const dashboard = document.getElementById('cf-analytics-dashboard');
+        dashboard.innerHTML = '';
+        const card = document.createElement('div');
+        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
+        card.style.cssText = 'width: 100%; padding: 1.5em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; text-align: center;';
+        const text = document.createElement('div');
+        text.style.cssText = 'margin-bottom: 12px; font-size: 1em;';
+        text.textContent = message;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = t('retry');
+        button.style.cssText = 'padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ' + tokens.loadingAccent + '; background: ' + tokens.loadingAccent + '; color: ' + tokens.loadingCard + '; font-weight: bold;';
+        button.addEventListener('click', () => {
+            if (typeof onRetry === 'function') onRetry();
         });
-    };
+        card.appendChild(text);
+        card.appendChild(button);
+        dashboard.appendChild(card);
+    }
 
-    const updateProgress = (text, stepIncrement = 1) => {
-        if (!document.getElementById('cf-loading-mask')) return;
+    async function fetchAllAndRender(generation) {
+        showPlaceholders();
+        beginProgress(2 + getEnabledSpecs().length, t('loadingFetch'));
+        updateProgress(t('loadingFetch'), 1);
+        try {
+            const rawSubmissions = await fetchAllStatus(currentHandle);
+            if (generation !== loadGeneration) return;
+            updateProgress(t('loadingProcess'), 1);
+            const submissions = normalizeSubmissions(rawSubmissions);
+            const analytics = processSubmissions(submissions);
+            currentSubmissions = submissions;
+            currentAnalytics = analytics;
+            await drawCharts(analytics, { progress: true, preservePlaceholders: true });
+            if (generation !== loadGeneration) return;
+            await saveCache(currentHandle, submissions, analytics);
+            updateProgress(t('loadingComplete'), 0);
+            endProgress();
+        } catch (err) {
+            console.error('Failed to load CF Data:', err);
+            if (generation !== loadGeneration) return;
+            endProgress();
+            renderErrorState(t('fetchError'), () => loadInitial());
+        }
+    }
 
-        currentStep += stepIncrement;
-        if (currentStep > totalSteps) currentStep = totalSteps;
-        
-        const percent = Math.round((currentStep / totalSteps) * 100);
-        
-        const barEl = document.getElementById('cf-progress-bar');
-        const percentEl = document.getElementById('cf-progress-percent');
-        const textEl = document.getElementById('cf-loading-text');
-        
-        if (barEl) barEl.style.width = `${percent}%`;
-        if (percentEl) percentEl.textContent = `${percent}%`;
-        if (textEl) textEl.textContent = text;
-    };
+    async function checkForUpdates(cached, generation) {
+        const handle = currentHandle;
+        beginProgress(1, t('cachedLoaded') + ' · ' + t('checking'));
+        try {
+            const page = await fetchStatusPage(handle, 1, INCREMENTAL_PAGE_SIZE);
+            if (generation !== loadGeneration) return;
+            const normalizedPage = normalizeSubmissions(page);
+            const cachedLatest = cached.latestId !== undefined && cached.latestId !== null ? Number(cached.latestId) : null;
+            const pageLatest = latestSubmissionId(normalizedPage);
+            let changed = pageLatest !== cachedLatest;
+            if (!changed && normalizedPage.length === 0 && cached.submissions.length > 0) changed = true;
+            if (!changed) {
+                const cachedById = new Map();
+                const cachedByKey = new Map();
+                cached.submissions.forEach(sub => {
+                    if (sub.id !== undefined && sub.id !== null) cachedById.set(String(sub.id), sub);
+                    cachedByKey.set(submissionKey(sub), sub);
+                });
+                changed = normalizedPage.some(sub => {
+                    const old = (sub.id !== undefined && sub.id !== null && cachedById.get(String(sub.id))) || cachedByKey.get(submissionKey(sub));
+                    return !old || !isSameSubmission(sub, old);
+                });
+            }
+            if (!changed) {
+                updateProgress(t('upToDate'), 1);
+                progressActive = false;
+                setControlsDisabled(false);
+                if (progressHideTimer) clearTimeout(progressHideTimer);
+                progressHideTimer = setTimeout(endProgress, 1500);
+                return;
+            }
+            await fetchIncrementalAndRender(cached, handle, generation, page);
+        } catch (err) {
+            console.error('Failed to check CF updates:', err);
+            if (generation !== loadGeneration) return;
+            endProgress();
+            flashStatus(t('refreshFailed'), true);
+        }
+    }
 
-    const hideLoading = () => {
-        const el = document.getElementById('cf-loading-mask');
-        if (el) el.remove();
-    };
+    async function fetchIncrementalAndRender(cached, handle, generation, firstPage) {
+        showPlaceholders();
+        beginProgress(2 + getEnabledSpecs().length, t('loadingFetch'));
+        updateProgress(t('loadingFetch'), 1);
+        try {
+            const cachedLatest = cached.latestId !== undefined && cached.latestId !== null ? Number(cached.latestId) : null;
+            const incoming = [];
+            let anchorFound = false;
+            let page = firstPage || null;
+            let from = 1;
+            for (let pageIndex = 0; pageIndex < MAX_INCREMENTAL_PAGES; pageIndex += 1) {
+                if (!page) page = await fetchStatusPage(handle, from, INCREMENTAL_PAGE_SIZE);
+                if (generation !== loadGeneration) return;
+                incoming.push(...page);
+                if (cachedLatest !== null && page.some(item => Number(item.id) === cachedLatest)) {
+                    anchorFound = true;
+                    break;
+                }
+                if (page.length < INCREMENTAL_PAGE_SIZE) {
+                    anchorFound = true;
+                    break;
+                }
+                from += INCREMENTAL_PAGE_SIZE;
+                page = null;
+            }
+            if (incoming.length === 0 && cached.submissions.length > 0) anchorFound = false;
+            let merged;
+            if (anchorFound) {
+                merged = mergeSubmissions(cached.submissions, normalizeSubmissions(incoming));
+            } else {
+                const fullRaw = await fetchAllStatus(handle);
+                if (generation !== loadGeneration) return;
+                merged = normalizeSubmissions(fullRaw);
+            }
+            updateProgress(t('loadingProcess'), 1);
+            const analytics = processSubmissions(merged);
+            currentSubmissions = merged;
+            currentAnalytics = analytics;
+            await drawCharts(analytics, { progress: true, preservePlaceholders: true });
+            if (generation !== loadGeneration) return;
+            await saveCache(handle, merged, analytics);
+            updateProgress(t('loadingComplete'), 0);
+            endProgress();
+        } catch (err) {
+            console.error('Failed to refresh CF Data:', err);
+            if (generation !== loadGeneration) return;
+            endProgress();
+            currentSubmissions = cached.submissions;
+            currentAnalytics = cached.analytics;
+            await drawCharts(cached.analytics);
+            flashStatus(t('refreshFailed'), true);
+        }
+    }
+
+    async function loadInitial() {
+        const handle = currentHandle;
+        const generation = ++loadGeneration;
+        const cached = await getProfile(handle).catch(err => {
+            console.warn('Failed to read profile cache', err);
+            return null;
+        });
+        if (generation !== loadGeneration) return;
+        if (cached && cached.analytics && Array.isArray(cached.submissions)) {
+            currentSubmissions = cached.submissions;
+            currentAnalytics = cached.analytics;
+            await drawCharts(cached.analytics);
+            if (generation !== loadGeneration) return;
+            await checkForUpdates(cached, generation);
+        } else {
+            await fetchAllAndRender(generation);
+        }
+    }
 
     // --- 主入口 ---
     async function init() {
         const pathname = window.location.pathname;
-        const handle = pathname.substring(pathname.lastIndexOf('/') + 1);
-        if (!handle) return;
-
-        // Calculate total steps dynamically from the chart catalog
-        const renderCount = chartCatalog.filter(spec => spec.always || isChartEnabled(spec.id)).length;
-        // totalSteps = 1 (fetch) + 1 (process) + renderCount (all rendered charts)
-        totalSteps = 2 + renderCount;
-        currentStep = 0;
-
-        showLoading();
-        updateProgress(t('loadingFetch'), 1);
-
+        let handle = pathname.substring(pathname.lastIndexOf('/') + 1);
         try {
-            const response = await fetch(`https://codeforces.com/api/user.status?handle=${handle}`);
-            if (!response.ok) throw new Error('API Error');
-            const json = await response.json();
-
-            if (json.status === "OK") {
-                updateProgress(t('loadingProcess'), 1);
-                const processedData = processSubmissions(json.result);
-                await drawCharts(processedData);
-                updateProgress(t('loadingComplete'), 0);
-            }
-        } catch (err) {
-            console.error("Failed to load CF Data:", err);
-            alert(t('fetchError'));
-        } finally {
-            hideLoading();
+            handle = decodeURIComponent(handle);
+        } catch (e) {
+            // Keep the raw path segment when it is not valid URI encoding.
         }
+        if (!handle) return;
+        currentHandle = handle;
+        await loadInitial();
     }
 
     if (darkModeQuery) {

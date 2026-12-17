@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { processSubmissions, calculateMaxStreakFromTimeline } = require('../src/analytics.js');
+const { processSubmissions, calculateMaxStreak } = require('../src/analytics.js');
 
 const baseSec = Date.UTC(2024, 0, 15, 2, 0, 0) / 1000;
 
@@ -42,14 +42,51 @@ function submission({
     };
 }
 
-test('calculateMaxStreakFromTimeline handles empty, single, consecutive and gapped months', () => {
-    assert.equal(calculateMaxStreakFromTimeline({}), 0);
-    assert.equal(calculateMaxStreakFromTimeline({ '2024-01': 1 }), 1);
-    assert.equal(calculateMaxStreakFromTimeline({ '2023-11': 1, '2023-12': 2, '2024-01': 3 }), 3);
-    assert.equal(
-        calculateMaxStreakFromTimeline({ '2024-01': 1, '2024-02': 1, '2024-04': 1, '2024-05': 1, '2024-06': 1 }),
-        3,
-    );
+function localNoon(year, month, day) {
+    return new Date(year, month, day, 12, 0, 0, 0).getTime() / 1000;
+}
+
+test('calculateMaxStreak counts consecutive local calendar days of submissions', () => {
+    assert.equal(calculateMaxStreak([]), 0);
+    assert.equal(calculateMaxStreak([{ creationTimeSeconds: localNoon(2024, 0, 15) }]), 1);
+
+    const daily = [];
+    for (let i = 0; i < 65; i++) {
+        daily.push({ creationTimeSeconds: localNoon(2024, 0, 1 + i), verdict: i === 0 ? 'WRONG_ANSWER' : 'OK' });
+    }
+    // Multiple submissions on the same day only count that day once.
+    daily.push({ creationTimeSeconds: localNoon(2024, 0, 5) + 3600 });
+    assert.equal(calculateMaxStreak(daily), 65);
+
+    const gapped = [
+        { creationTimeSeconds: localNoon(2024, 0, 1) },
+        { creationTimeSeconds: localNoon(2024, 0, 2) },
+        { creationTimeSeconds: localNoon(2024, 0, 4) },
+        { creationTimeSeconds: localNoon(2024, 0, 5) },
+        { creationTimeSeconds: localNoon(2024, 0, 6) },
+    ];
+    assert.equal(calculateMaxStreak(gapped), 3);
+
+    // Submissions without a usable timestamp are ignored.
+    assert.equal(calculateMaxStreak([{ creationTimeSeconds: 'nope' }, null, {}]), 0);
+});
+
+test('processSubmissions reports the longest daily streak in stats', () => {
+    const submissions = [];
+    for (let i = 0; i < 63; i++) {
+        submissions.push(submission({
+            creationTimeSeconds: localNoon(2024, 0, 1 + i),
+            contestId: 1000 + i,
+            index: 'A',
+            rating: 800,
+            tags: ['math'],
+        }));
+    }
+
+    const res = processSubmissions(submissions);
+
+    assert.equal(res.stats.maxStreak, 63);
+    assert.equal(res.stats.totalSubmissions, 63);
 });
 
 test('processSubmissions aggregates all analytics without mutating the input array', () => {

@@ -18,7 +18,7 @@ This project, **Codeforces Analytics Next**, is an independent fork of the archi
 
 > **Codeforces Analytics Next** is an independent fork of **Codeforces Analytics (Pro Max)**, originally created by [Wentao Tong](https://github.com/tongwentao) and released under the MIT License. The upstream repository ([tongwentao/codeforces-analytics-extension](https://github.com/tongwentao/codeforces-analytics-extension)) is archived and unmaintained. This fork is maintained independently by [qingzhixing](https://github.com/qingzhixing) at [qingzhixing/cf-analytics-next](https://github.com/qingzhixing/cf-analytics-next) and is not affiliated with or endorsed by the original author.
 >
-> The fork keeps the original MIT copyright notice, uses the independent add-on ID `cf-analytics-next@qingzhixing.dev`, and adds Firefox 140+ support, a flat colorful dashboard style, automatic dark mode with an override, right-side scrollable legends, and full-width language charts. Release materials cover Firefox AMO, Chrome Web Store, and Microsoft Edge Add-ons; the first tagged release is v1.0.0. Store links will be added here after the first listings are approved.
+> The fork keeps the original MIT copyright notice, uses the independent add-on ID `cf-analytics-next@qingzhixing.dev`, and adds Firefox 140+ support, a flat colorful dashboard style, automatic dark mode with an override, right-side scrollable legends, paired half-width language charts, and a local cache with incremental updates. Release materials cover Firefox AMO, Chrome Web Store, and Microsoft Edge Add-ons; the first tagged release is v1.0.0. Store links will be added here after the first listings are approved.
 
 ---
 
@@ -33,7 +33,10 @@ This project, **Codeforces Analytics Next**, is an independent fork of the archi
   - Problem index breakdown (A, B, C, D...)
   - Unsolved problems tracker
   - Rating / timeline / moving-average / time-of-day / tag-weakness dashboards
-  - Language vs Difficulty (average rating per language) and full-width Tags Solved cards with readable labels
+  - Language distribution and Language vs Difficulty (average rating per language) paired side by side as equal half-width cards, with horizontal labels that wrap or truncate
+- **Local Cache & Incremental Updates**: Caches normalized public submissions and derived analytics per handle in the page's IndexedDB database `cf-analytics-next-cache` (up to five profiles). Revisits render cached charts immediately, check only the latest API page, and recompute analytics/charts only when submissions actually changed; a failed refresh keeps the cached dashboard visible.
+- **Non-blocking Loading UX**: No full-screen loading modal. While fetching, each enabled chart shows a titled placeholder and a slim status/progress row below the dashboard header, with up-to-date and refresh-failure states.
+- **Accurate Streaks & Compact Summary**: Max Streak counts consecutive calendar days with at least one submission, and Statistics Summary cards use 4px corners with hover tooltips explaining the streak and Points calculations.
 - **High-Resolution Export**: Export complete, beautifully rendered analytics cards into a long image with one click (powered by `html2canvas`, with a small Firefox content-script compatibility patch). Exported files are named `Codeforces_Analytics_Next_<handle>.png`.
 - **Flat Colorful Style**: Material Design 400 flat colors with left-aligned bold titles and right-side scrollable legends showing values (`name : value`); pie slices and legend swatches follow the palette's hue order — spaced evenly when there are few categories and stepping through neighboring colors as categories grow, with flat solid fills and no gradient fills, glows, or blurred glass.
 - **Dark Mode**: Optionally follows the browser/OS `prefers-color-scheme` setting automatically, with a persistent Auto / Light / Dark override in the chart settings; exported PNGs match the active theme.
@@ -85,7 +88,7 @@ npx --yes web-ext lint --source-dir .
 node scripts/amo-sync-policy.mjs --dry-run
 ```
 
-Node.js 18+ is required for the built-in test runner. The suite covers analytics aggregation, chart catalog/ordering, flat theme tokens and dark-mode wiring (`tests/theme.test.mjs`), download helpers, Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export), and release readiness (SemVer/release notes, AMO metadata and privacy policy, workflow steps, JWT token shape, vendor checksums, the reproducible html2canvas patch, branding/export filenames, fork attribution, and multi-store release materials). The v1.0.0 baseline is 31 tests; `web-ext lint` reports 0 errors and 17 warnings (the Firefox-for-Android minimum-version notice, local HTML templates/vendor code, and ECharts' unused `Function` branch).
+Node.js 18+ is required for the built-in test runner. The suite covers analytics aggregation and calendar-day streaks, IndexedDB cache normalization/merge helpers, chart catalog/ordering, flat theme tokens and dark-mode wiring (`tests/theme.test.mjs`), download helpers, Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export), and release readiness (SemVer/release notes, AMO metadata and privacy policy, workflow steps, JWT token shape, vendor checksums, the reproducible html2canvas patch, branding/export filenames, fork attribution, and multi-store release materials). The current suite passes 39 tests (the v1.0.0 tag baseline was 31); `web-ext lint` reports 0 errors and 17 warnings (the Firefox-for-Android minimum-version notice, local HTML templates/vendor code, and ECharts' unused `Function` branch).
 
 ---
 
@@ -97,6 +100,7 @@ cf-analytics-next/
 ├── content.js            # Main content script (fetches API data & renders ECharts)
 ├── src/                  # Shared, testable modules loaded before content.js
 │   ├── analytics.js      # Submission aggregation & streak calculations
+│   ├── cache.js          # IndexedDB profile cache and submission merge helpers
 │   ├── chart-catalog.js  # Declarative chart list/order/width/settings metadata
 │   ├── theme.js          # Flat palette, light/dark theme tokens and resolver
 │   └── download.js       # Download helpers (Blob URL / data URL triggering)

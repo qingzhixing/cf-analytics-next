@@ -7,22 +7,29 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    function calculateMaxStreakFromTimeline(timelineData) {
-        if (Object.keys(timelineData).length === 0) return 0;
+    function calculateMaxStreak(submissions) {
+        if (!Array.isArray(submissions) || submissions.length === 0) return 0;
 
-        const months = Object.keys(timelineData).sort();
+        const activeDays = new Set();
+        for (const sub of submissions) {
+            const rawTimestamp = sub && sub.creationTimeSeconds;
+            if (rawTimestamp === null || rawTimestamp === undefined || rawTimestamp === '') continue;
+            const timestamp = Number(rawTimestamp);
+            if (!Number.isFinite(timestamp) || timestamp <= 0) continue;
+            const date = new Date(timestamp * 1000);
+            if (Number.isNaN(date.getTime())) continue;
+            // Convert the local calendar date to a UTC day number so DST does not break streaks.
+            activeDays.add(Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000));
+        }
+
+        if (activeDays.size === 0) return 0;
+
+        const sortedDays = Array.from(activeDays).sort((a, b) => a - b);
         let maxStreak = 1;
         let currentStreak = 1;
 
-        for (let i = 1; i < months.length; i++) {
-            const prevMonth = new Date(months[i - 1] + '-01');
-            const currMonth = new Date(months[i] + '-01');
-
-            // Check if months are consecutive
-            const diffMonths = (currMonth.getFullYear() - prevMonth.getFullYear()) * 12 +
-                              (currMonth.getMonth() - prevMonth.getMonth());
-
-            if (diffMonths === 1) {
+        for (let i = 1; i < sortedDays.length; i++) {
+            if (sortedDays[i] === sortedDays[i - 1] + 1) {
                 currentStreak++;
                 maxStreak = Math.max(maxStreak, currentStreak);
             } else {
@@ -224,11 +231,13 @@
         res.stats.solvedProblems = solvedProblems.size;
         res.stats.acRate = totalSubmissions > 0 ? (totalAC / totalSubmissions * 100) : 0;
 
-        // Calculate max streak using monthly timeline data
-        res.stats.maxStreak = calculateMaxStreakFromTimeline(res.timeline);
+        // Calculate max streak from calendar days with at least one submission
+        res.stats.maxStreak = calculateMaxStreak(
+            sortedSubmissions.filter(sub => sub.problem && sub.problem.contestId),
+        );
 
         return res;
     }
 
-    return { processSubmissions, calculateMaxStreakFromTimeline };
+    return { processSubmissions, calculateMaxStreak };
 });

@@ -12,7 +12,7 @@ The extension runs only on Codeforces profile pages (`https://codeforces.com/pro
 
 ## 3. Permissions and Local Storage
 
-The extension declares no browser `permissions` or `host_permissions`; its content script is limited to `*://codeforces.com/profile/*`. To keep the dashboard working, it stores UI preferences (enabled charts, language, and theme) in the page's `localStorage` under the key `cf_analytics_settings`. This data never leaves the user's browser and is not sent to the developer or any third party.
+The extension declares no browser `permissions` or `host_permissions`; its content script is limited to `*://codeforces.com/profile/*`. To keep the dashboard working, it stores UI preferences (enabled charts, language, and theme) in the page's `localStorage` under the key `cf_analytics_settings`. It also caches public submission data and derived analytics locally in the page's IndexedDB database `cf-analytics-next-cache` (object store `profiles`), keeping up to five Codeforces handles so revisits only need to check for new submissions. The cache contains only the normalized public submissions and computed dashboard statistics, stays on the user's device, and is never uploaded, synchronized, or sent to the developer or any third party. It is removed when the user clears site/extension data, and older profiles are evicted automatically. Network requests are still made only to the Codeforces API, as described above.
 
 ## 4. Changes to This Policy
 

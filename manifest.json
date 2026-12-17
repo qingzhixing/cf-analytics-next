@@ -42,6 +42,7 @@
         "src/chart-catalog.js",
         "src/theme.js",
         "src/download.js",
+        "src/cache.js",
         "content.js"
       ],
       "run_at": "document_end"

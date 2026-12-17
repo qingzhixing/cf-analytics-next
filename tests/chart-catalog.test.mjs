@@ -7,10 +7,10 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'timelineChart', 'ratingChart', 'tagsChart', 'langChart', 'verdictChart',
-    'attemptsChart', 'participantChart', 'performanceChart', 'memoryChart',
-    'speedChart', 'errorDiagChart', 'maChart', 'timeOfDayChart', 'weaknessChart',
-    'langDiffChart', 'statsSummary', 'unsolvedChart',
+    'timelineChart', 'ratingChart', 'tagsChart', 'langChart', 'langDiffChart',
+    'verdictChart', 'attemptsChart', 'participantChart', 'speedChart',
+    'errorDiagChart', 'performanceChart', 'memoryChart', 'maChart',
+    'timeOfDayChart', 'weaknessChart', 'statsSummary', 'unsolvedChart',
 ];
 
 test('chart catalog preserves render order and contract', () => {
@@ -34,8 +34,10 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.id === 'attemptsChart').localizeKeys, true);
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').localizeKeys, true);
     assert.equal(catalog.find(item => item.id === 'tagsChart').width, '100%');
-    assert.equal(catalog.find(item => item.id === 'langDiffChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'langDiffChart').width, '49%');
     assert.equal(catalog.find(item => item.id === 'langDiffChart').kind, 'langDiff');
+    assert.equal(catalog.find(item => item.id === 'errorDiagChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'timelineChart').width, '100%');
 });
 
 test('half-width charts pair up without leaving an orphan row', () => {
@@ -71,6 +73,7 @@ test('manifest loads helper modules before content.js', () => {
         'src/chart-catalog.js',
         'src/theme.js',
         'src/download.js',
+        'src/cache.js',
         'content.js',
     ]);
 });
@@ -78,5 +81,5 @@ test('manifest loads helper modules before content.js', () => {
 test('content.js no longer defines local analytics functions', () => {
     const source = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /function processSubmissions\s*\(/);
-    assert.doesNotMatch(source, /function calculateMaxStreakFromTimeline\s*\(/);
+    assert.doesNotMatch(source, /function calculateMaxStreak\s*\(/);
 });

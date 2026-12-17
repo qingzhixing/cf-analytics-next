@@ -122,19 +122,19 @@ npx --yes web-ext run --source-dir . --firefox "/c/Program Files/Mozilla Firefox
 npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overwrite-dest --ignore-files "docs" "docs/**" "tests" "tests/**" "assets" "assets/**" "README.md" "LICENSE" "privacy-policy.md" ".git" ".git/**" "web-ext-artifacts" "web-ext-artifacts/**"
 ```
 
-注意：`node --test tests` 在 Node 25 下可能报 MODULE_NOT_FOUND，请使用通配 `tests/*.test.mjs`。`web-ext build` 默认打包仓库内所有文件，必须用 `--ignore-files` 排除 `docs`/`docs/**`、`tests`/`tests/**`、`assets`/`assets/**`、`README.md`、`LICENSE`、`privacy-policy.md`、`.git`/`.git/**`、`web-ext-artifacts`/`web-ext-artifacts/**`（只写 `docs/**` 会残留空目录条目；已在 2026-12-17 验证同时写目录名与通配后 zip 只剩 20 个扩展文件）；若参数不生效，按 `docs/amo-release.md` 的 staging 目录方案。不要在仓库内生成 lint 报告或构建产物（产物放 `web-ext-artifacts/` 且不要提交，lint 输出放临时目录）。
+注意：`node --test tests` 在 Node 25 下可能报 MODULE_NOT_FOUND，请使用通配 `tests/*.test.mjs`。`web-ext build` 默认打包仓库内所有文件，必须用 `--ignore-files` 排除 `docs`/`docs/**`、`tests`/`tests/**`、`assets`/`assets/**`、`README.md`、`LICENSE`、`privacy-policy.md`、`.git`/`.git/**`、`web-ext-artifacts`/`web-ext-artifacts/**`（只写 `docs/**` 会残留空目录条目；建议按 `docs/amo-release.md` 的 staging 目录方案构建，当前 staging 为 16 个运行文件，其中 `src/` 含新增 `cache.js`）。不要在仓库内生成 lint 报告或构建产物（产物放 `web-ext-artifacts/` 且不要提交，lint 输出放临时目录）。
 
 ## 6. 验证清单
 
 - [x] `npx web-ext lint` 0 error / 0 notice / 17 warnings（发布准备基线；初始适配时为 19 warnings，逐条记录见 11.1，均可解释）
 - [x] Firefox 临时加载成功（Marionette `Addon:Install` 临时安装仓库目录，无 manifest 错误）
 - [x] 图表渲染：本地 mock profile 页面 + 真实 `user.status` 数据下 15 个 canvas、17 个 dashboard 节点、宽度/布局与标题正确（真实 codeforces.com 页面被本机网络 Cloudflare 拦，列入手动待办）
-- [x] 加载遮罩在渲染完成后消失；不存在的 handle（API FAILED）无 wrapper、无遮罩、无图表、无未捕获错误
-- [x] API 异常（网络/限流）分支未在浏览器中触发；代码路径保留原有 alert + console.error + finally hideLoading（手动验收可断网重试）
+- [x] 加载方式：全屏加载遮罩已移除；无缓存首载显示各栏目占位卡与顶部进度行，渲染完成后占位与进度行消失；不存在的 handle（API FAILED）显示非阻塞错误卡与 Retry 按钮，无未捕获错误
+- [x] API 异常（网络/限流）：Chrome mock 500 刷新失败保留缓存图表并在进度行显示红色提示；Firefox 真实 API FAILED 显示非阻塞错误卡与 Retry；不弹 alert
 - [x] 设置弹窗（初始适配时为 17 个 checkbox：16 图表 + liteMode；liteMode 已在后续平面主题改造中移除，当前为 16 个图表 checkbox）；关闭 `tagsChart` 后重绘为 14 canvas 并写入 localStorage，恢复后 15 canvas
 - [x] 中英文切换：标题、统计摘要、未解决题列表与按钮/chart 标题切换正常，再切回英文正常
 - [x] 导出图片成功下载（历史记录中的旧文件名 `CF_Stats_tourist.png`；当前导出文件名为 `Codeforces_Analytics_Next_<handle>.png`），大图（2400×9902，约 3.09 MB）内容完整、PNG 签名正确；导出后标题/头部/宽度/按钮状态/15 canvas 全部恢复
-- [x] Popup 在 Firefox 实机打开：标题、中文文案、两个链接正确；Chrome 同样通过
+- [x] Popup：历史适配在 Firefox 实机打开时两个链接正确；改名后 Chrome（en-US/zh-CN）打开仅有一个 `Go to Codeforces` / `前往 Codeforces` 链接，Firefox popup 未在改名后重跑（使用同一 `popup.html`/`popup.js`，见 11.5）
 - [x] Chrome 加载同一份 manifest 与代码，渲染/中文/设置/导出/popup/未知 handle 全部回归通过，`ERROR_EVENTS(0)`
 - [x] 渲染/导出过程中未观察到 CSP/eval 报错（lint 仍有 ECharts `DANGEROUS_EVAL` warning）
 - [ ] 在真实 `https://codeforces.com/profile/<handle>` 页面（通过 about:debugging 或已签名包）完成手工烟雾测试
@@ -167,10 +167,10 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - `content.js` 是自包含 IIFE，没有 `chrome.*` / `browser.*` 调用、没有 `import/export`、没有依赖扩展页面的资源。
 - 数据请求是同源 `fetch`，设置用页面 `localStorage`；在油猴脚本 `@grant none` 下与普通页面脚本行为一致。
-- 图表设置、语言切换、图片导出都在 `content.js` 内，不依赖扩展 popup；popup 只提供 i18n 文案和两个链接，油猴版可以省略（或后续补一个悬浮入口）。
+- 图表设置、语言切换、图片导出都在 `content.js` 内，不依赖扩展 popup；popup 只提供 i18n 文案和一个 Go to Codeforces 链接，油猴版可以省略（或后续补一个悬浮入口）。
 - 需要额外准备的内容只有：
   1. UserScript 元数据头（`@match https://codeforces.com/profile/*`、`@run-at document-end`、`@grant none`）；
-  2. 前置加载 ECharts、html2canvas 与 `src/*.js`：用固定版本的 `@require`（需要联网）或直接拼接进 `.user.js`（离线可用；当前两个库 + content.js + src 约 1.28 MB）。注意 `src/*.js` 依赖 `globalThis.CFAnalytics/CFChartCatalog/CFDownload`。
+  2. 前置加载 ECharts、html2canvas 与 `src/*.js`：用固定版本的 `@require`（需要联网）或直接拼接进 `.user.js`（离线可用；当前两个库 + content.js + src 约 1.28 MB）。注意 `src/*.js` 依赖 `globalThis.CFAnalytics/CFChartCatalog/CFTheme/CFDownload/CFCache`。
 - 建议后续用一个独立打包脚本从同一份源码生成 `.user.js`，避免维护两份逻辑；它属于独立交付物，不混入本次 Firefox manifest 适配。
 - 注意事项：Tampermonkey/Violentmonkey 的执行环境与扩展 content script 不完全相同，仍需实机验证图表渲染、图片导出和 Codeforces 页面 CSP；油猴脚本不需要 AMO 签名。
 
@@ -188,16 +188,16 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 发布准备（含品牌改名）状态；品牌改名后的浏览器回归与 popup 检查见 11.5。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 缓存与增量更新改动（39 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6。
 
 ### 11.1 自动化
 
-- `node --test tests/*.test.mjs`：31/31 通过（tests/analytics.test.mjs 4、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 9、tests/theme.test.mjs 6）。
+- `node --test tests/*.test.mjs`：39/39 通过（tests/analytics.test.mjs 5、tests/cache.test.mjs 7、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 9、tests/theme.test.mjs 6）。
 - `node --check content.js && node --check popup.js` 及 `node --check src/*.js scripts/*.mjs`：通过。
 - `manifest.json` JSON 解析通过。
-- `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（发布准备基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
+- `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（当前缓存/增量改动后基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
   - 1 条 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`（manifest.json）：`data_collection_permissions` 需要 Firefox for Android 142，而 `strict_min_version` 为 140；仅影响 Android，桌面 Firefox 不受影响。
-  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 189:9、226:13、252:17、339:9、791:9、862:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
+  - 15 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 221:9、247:9、275:13、301:17、527:9、1004:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
   - 1 条 `DANGEROUS_EVAL`：lib/echarts.min.js 45:441553，"The Function constructor is eval."。运行时未触发（Firefox 与 Chrome 图表均正常渲染）。
 - `git diff --check`：通过（最终收尾时执行）。
 
@@ -221,11 +221,11 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 ### 11.4 验证局限与未完成项
 
 - 真实 `codeforces.com/profile/*` 页面（Cloudflare 挑战）未能在本机自动化中直接验证；mock 页面只提供 `#pageContent` 与 profile 标题，真实 CF 页面 DOM 需人工复核（尤其是 `#pageContent` 是否存在、布局/高度、滚动表现）。
-- API 网络异常/限流触发的 alert 分支、进度条动画未单独自动化断言；代码路径保持原实现。
+- 真实网络中断/限流未单独人工验证；错误展示由 Chrome mock 500（刷新失败保留缓存 + 红色提示行）与 Firefox 真实 API FAILED（首次加载非阻塞错误卡 + Retry）覆盖；增量合并与缓存命中由 Chrome mock（新增提交）和 Firefox 真实 API（二次加载仅请求 `from=1&count=100`）覆盖。
 - Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
-- AMO 账号登录、API 密钥、GitHub Secrets、首次签名提交审核与上架需由维护者执行，发布流程与资料已准备（见 `docs/amo-release.md` 第 2、4 节）；浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式发布后按发布指南第 7 节复测。
+- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686 待审核，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。本次缓存/增量改动尚未发版，下次发布需递增版本号（如 1.0.1）。
 
 ### 11.5 品牌改名与发布准备回归（2026-12-17）
 
@@ -235,12 +235,32 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API）：`Addon:Install` 临时安装仓库，扩展 ID `cf-analytics-next@qingzhixing.dev`；标题、15 canvas / 17 节点、设置 16 项与 1440 视口布局一致；亮/暗主题 wrapper/card 为 `rgb(255,255,255)` 与 `rgb(30,30,30)`/`rgb(37,37,37)`；导出文件 `Codeforces_Analytics_Next_tourist.png`，尺寸 2400×10754，亮/暗字节 2,049,125 / 2,189,059，导出后状态恢复。
 - 图片素材：`assets/screenshot.png` 1280×800（实际 Chrome 亮色仪表盘截图，避开 mock 页面标题）、`assets/banner.png` 1400×560、`assets/store/promo-small-440x280.png` 440×280、`assets/store/logo-300x300.png` 300×300；旧品牌素材已替换。
 
+### 11.6 本地缓存、增量更新与界面调整回归（2026-12-17）
+
+前置说明：本次改动位于 `v1.0.0` tag 之后，尚未发版；已公开的 tag 与 AMO 版本 6876686 保持不变，下次发布需递增版本号。
+
+- 自动化：`node --test tests/*.test.mjs` 39/39 通过（明细见 11.1）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 17 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture 5529 条，CDP 加载仓库目录）：
+  - 无缓存首载：17 个占位卡与进度行，`Fetching submissions from Codeforces API...` 5%，三个头部按钮禁用，无 `#cf-loading-mask`；完成 15 canvas / 17 cards / 0 占位 / 进度行隐藏，首载只有 1 个完整 API 请求（无 `from`/`count`）。
+  - IndexedDB `cf-analytics-next-cache` 的 `profiles` 记录 `tourist`：5529 条提交、`latestId=401152398`、`schemaVersion=1`；独立按本地日历日计算的最长连续为 6，与 `stats.maxStreak` 及 UI `Max Streak 6 days` 一致；语言图 ECharts option 为 `rotate: 0`、`interval: 0`、标签保持原始顺序；`lang` 与 `langDiff` 相邻同行等宽；摘要 6 卡 `border-radius: 4px`，streak/points 卡带 tooltip 标题。
+  - 二次加载：立即渲染缓存图表（15 canvas / 17 cards / 0 占位），进度行 `Loaded from local cache · Checking for new submissions...` 0%，仅请求 `from=1&count=100`；无变化时显示 `Already up to date` 100%，1.5 秒后隐藏，不重绘。
+  - 新增提交（mock id=401152399）：仅请求 `from=1&count=100`，增量合并后恢复 15 canvas / 17 cards；IDB 变为 5530 条、`latestId=401152399`、已解决 3069；UI 同步更新。
+  - 刷新失败（mock 500）：保留缓存图表 15/17、0 占位，进度行显示红色 `Failed to refresh; showing cached data.`、percent `!`，4 秒后自动隐藏；控制台仅 2 条预期错误。
+  - 主题与设置：auto 暗色下 wrapper/card 为 `rgb(30,30,30)`/`rgb(37,37,37)`；16 个图表 checkbox + 主题选择；关闭 `tagsChart` 后 16 cards / 14 canvas，恢复后 17/15；暗色导出 `Codeforces_Analytics_Next_tourist.png` 2,657,232 B、2400×10736、PNG，导出后头部、按钮、15 canvas 与进度行状态恢复。
+  - 中文切换：摘要显示总提交数/已解决题目/最长连续 6 天/获得分数/AC率 61.3%/最高难度；语言图标题为 `编程语言与解决难度`。
+- Firefox 162.0.1（headless，本地 proxy 8888 + Marionette 2828，真实 Codeforces API）：
+  - 亮/暗首载均通过：扩展 ID `cf-analytics-next@qingzhixing.dev`；17 占位与 `Fetching submissions from Codeforces API...` 5%，完成后 15 canvas / 17 cards / 0 占位；IDB `tourist` 5529 条、`latestId=401152398`、`maxStreak=6`（与独立日历日计算一致）、`points=3438420`、`highestRating=3500`；首载 API 仅请求 `handle=tourist`。
+  - 亮/暗导出分别为 1,978,175 / 2,121,030 B，均为 2400×10754 PNG；语言图并排（lang 567 / langDiff 567，同一行 top 1455，整行 1158）；摘要 4px 圆角与 tooltip 一致；导出后状态恢复。
+  - 二次加载：立即显示缓存图表（15/17、0 占位），进度行 `Loaded from local cache · Checking for new submissions...`；最终 `Already up to date`；reload 阶段仅请求 `from=1&count=100`；IDB `latestId` 保持 401152398。
+  - 未知 handle `nouser_cf_smoke_xyz`：非阻塞错误卡 `Failed to load data, possibly rate-limited by CF. Please try again later.` 与 `Retry` 按钮，无 alert。
+- 隐私说明：`privacy-policy.md` 第 3 节已补充本地 IndexedDB 缓存 `cf-analytics-next-cache`（`profiles` store，最多保留 5 个 handle；仅本机、不上传/不同步；可通过清除站点/扩展数据或旧记录淘汰删除）。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
 2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、15 个图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
 3. 打开设置关闭任意图表并刷新页面，确认设置持久化；切换中英文；执行导出并用看图工具确认长图完整。
-4. 点击工具栏 popup，确认文案与链接。
+4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 按 `docs/amo-release.md` 配置 AMO API 密钥与 GitHub Secrets 后推送 `v1.0.0` tag 自动提交 AMO，或按指南第 5 节的手工兜底步骤构建并提交。
+7. 后续版本（当前 `v1.0.0` tag 已存在、AMO 版本 6876686 待审核）：按 `docs/amo-release.md` 递增 `manifest.json` 版本并推送新 tag 自动提交 AMO，或按指南第 5 节的手工兜底步骤构建并提交。

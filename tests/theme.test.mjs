@@ -88,7 +88,9 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /function drawLangDifficultyChart\(/);
   assert.match(content, /case 'langDiff':/);
   assert.match(content, /drawLangDifficultyChart\(spec\.id, title, data, spec\.width\)/);
-  assert.match(content, /interval: xData\.length <= 8 \? 0 : 'auto'/);
+  assert.match(content, /interval: xData\.length <= 6 \? 0 : 'auto'/);
+  assert.match(content, /rotate: 0,/);
+  assert.match(content, /if \(progressHideTimer\) endProgress\(\);/);
   assert.match(content, /FLAT_COLORS\[params\.dataIndex % FLAT_COLORS\.length\]/);
   assert.doesNotMatch(content, /isCompact/);
   assert.doesNotMatch(content, /orient: 'horizontal'/);
