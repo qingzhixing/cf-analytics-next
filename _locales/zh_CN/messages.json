@@ -1,20 +1,17 @@
 {
   "appName": {
-    "message": "CF解题数据可视化 (Pro Max)"
+    "message": "Codeforces Analytics Next"
   },
   "appDesc": {
-    "message": "全方位分析Codeforces做题数据：支持中英文切换，新增一键生成高清长图分享功能。"
+    "message": "平面彩色风格 Codeforces 个人主页数据分析，支持暗色模式、右侧可滚动图例与高清长图导出。"
   },
   "popupTitle": {
-    "message": "CF 分析助手 Pro Max"
+    "message": "Codeforces Analytics Next"
   },
   "popupDesc": {
-    "message": "插件已激活！请前往 Codeforces 个人主页查看丰富的可视化分析图表。"
+    "message": "插件已激活！请前往 Codeforces 个人主页查看 Codeforces Analytics Next 数据分析面板。"
   },
   "btnGoToCF": {
     "message": "前往 Codeforces"
-  },
-  "btnViewDemo": {
-    "message": "查看效果 (tongwentao)"
   }
 }

@@ -1,5 +1,7 @@
 # Firefox 适配 Implementation Plan
 
+> 历史文档注记（2026-12-17 改名后补充）：本文件记录 Firefox 适配阶段的原始计划与决策，其中旧扩展 ID `cf-analytics-pro-max@qingzhixing.dev`、旧导出文件名 `CF_Stats_<handle>.png` 与当时的测试数量为历史内容。当前品牌、扩展 ID、导出文件名与发布基线见 README、`docs/releases/v1.0.0.md` 与 `docs/amo-release.md`。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 让 cf-analytics-next 在 Firefox 中可用并具备 AMO 公开上架条件，同时保持 Chrome/Edge 行为不变。

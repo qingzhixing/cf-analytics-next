@@ -1,20 +1,17 @@
 {
   "appName": {
-    "message": "Codeforces Analytics (Pro Max)"
+    "message": "Codeforces Analytics Next"
   },
   "appDesc": {
-    "message": "Analyze Codeforces profiles with 8 dimensions, bilingual support, and high-res image export."
+    "message": "Flat, colorful Codeforces profile analytics with dark mode, right-side legends, and high-resolution image export."
   },
   "popupTitle": {
-    "message": "CF Analytics Pro Max"
+    "message": "Codeforces Analytics Next"
   },
   "popupDesc": {
-    "message": "The extension is active! Please visit a Codeforces profile page to view the analytics charts."
+    "message": "The extension is active! Open a Codeforces profile page to view the Codeforces Analytics Next dashboard."
   },
   "btnGoToCF": {
     "message": "Go to Codeforces"
-  },
-  "btnViewDemo": {
-    "message": "View Demo (tongwentao)"
   }
 }

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 test('manifest has Firefox/AMO metadata', () => {
   const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
   const gecko = manifest.browser_specific_settings?.gecko;
-  assert.equal(gecko?.id, 'cf-analytics-pro-max@qingzhixing.dev');
+  assert.equal(gecko?.id, 'cf-analytics-next@qingzhixing.dev');
   assert.equal(gecko?.strict_min_version, '140.0');
   assert.deepEqual(gecko?.data_collection_permissions, { required: ['none'] });
 });

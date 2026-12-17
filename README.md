@@ -1,11 +1,14 @@
-# Codeforces Analytics (Pro Max) 📊
+# Codeforces Analytics Next 📊
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Available-brightgreen?logo=googlechrome)](https://chromewebstore.google.com/detail/codeforces-analytics-pro/gfoledimnmjchddncmedpcieiccnagcj)
+[![Fork of Codeforces Analytics (Pro Max)](https://img.shields.io/badge/fork-Codeforces%20Analytics%20%28Pro%20Max%29-yellow.svg)](https://github.com/tongwentao/codeforces-analytics-extension)
+[![Maintained by qingzhixing](https://img.shields.io/badge/maintained%20by-qingzhixing-blue.svg)](https://github.com/qingzhixing)
 [![Manifest Version](https://img.shields.io/badge/Manifest-V3-success.svg)](manifest.json)
 [![Platform](https://img.shields.io/badge/Platform-Chrome%20%7C%20Edge%20%7C%20Firefox-blue.svg)](#installation--local-development)
 
 An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enriches Codeforces profile pages with multi-dimensional data visualizations, problem-solving analytics, and one-click high-resolution image export.
+
+This project, **Codeforces Analytics Next**, is an independent fork of the archived **Codeforces Analytics (Pro Max)** extension by Wentao Tong. It is maintained by qingzhixing and adds Firefox support and the flat colorful dashboard while keeping the original Chrome/Edge functionality.
 
 ![Banner](assets/banner.png)
 
@@ -13,7 +16,9 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
 
 ## 🧩 Fork Status
 
-> This repository is a fork of **Codeforces Analytics (Pro Max)**, originally created by Wentao Tong and released under the MIT License. The upstream repository is archived and unmaintained; this fork is maintained independently and adds Firefox support, a flat colorful dashboard style, and a browser-following dark mode while keeping the original Chrome/Edge functionality intact. The first tagged release is v1.0.0.
+> **Codeforces Analytics Next** is an independent fork of **Codeforces Analytics (Pro Max)**, originally created by [Wentao Tong](https://github.com/tongwentao) and released under the MIT License. The upstream repository ([tongwentao/codeforces-analytics-extension](https://github.com/tongwentao/codeforces-analytics-extension)) is archived and unmaintained. This fork is maintained independently by [qingzhixing](https://github.com/qingzhixing) at [qingzhixing/cf-analytics-next](https://github.com/qingzhixing/cf-analytics-next) and is not affiliated with or endorsed by the original author.
+>
+> The fork keeps the original MIT copyright notice, uses the independent add-on ID `cf-analytics-next@qingzhixing.dev`, and adds Firefox 140+ support, a flat colorful dashboard style, automatic dark mode with an override, right-side scrollable legends, and full-width language charts. Release materials cover Firefox AMO, Chrome Web Store, and Microsoft Edge Add-ons; the first tagged release is v1.0.0. Store links will be added here after the first listings are approved.
 
 ---
 
@@ -21,7 +26,7 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
 
 - **Cross-Browser Support**: One Manifest V3 codebase runs on Chrome, Edge, and Firefox 140+.
 - **Comprehensive Visual Analytics**:
-  - Solved problems by Rating distribution
+  - Activity timeline (monthly) and solved problems by Rating distribution
   - Problem tags breakdown & distribution
   - Verdict statistics (AC, WA, TLE, etc.)
   - Submission language distribution
@@ -29,7 +34,7 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
   - Unsolved problems tracker
   - Rating / timeline / moving-average / time-of-day / tag-weakness dashboards
   - Language vs Difficulty (average rating per language) and full-width Tags Solved cards with readable labels
-- **High-Resolution Export**: Export complete, beautifully rendered analytics cards into a long image with one click (powered by `html2canvas`, with a small Firefox content-script compatibility patch).
+- **High-Resolution Export**: Export complete, beautifully rendered analytics cards into a long image with one click (powered by `html2canvas`, with a small Firefox content-script compatibility patch). Exported files are named `Codeforces_Analytics_Next_<handle>.png`.
 - **Flat Colorful Style**: Material Design 400 flat colors with left-aligned bold titles and right-side scrollable legends showing values (`name : value`); pie slices and legend swatches follow the palette's hue order — spaced evenly when there are few categories and stepping through neighboring colors as categories grow, with flat solid fills and no gradient fills, glows, or blurred glass.
 - **Dark Mode**: Optionally follows the browser/OS `prefers-color-scheme` setting automatically, with a persistent Auto / Light / Dark override in the chart settings; exported PNGs match the active theme.
 - **Interactive Charts**: Responsive and modern chart interactions powered by `Apache ECharts`.
@@ -58,6 +63,7 @@ No build steps are required. Load and run the extension directly from this repos
    - Open `chrome://extensions` (or `edge://extensions`).
    - Enable **Developer mode**.
    - Click **Load unpacked** and select the repository root folder.
+   - Published store builds for these browsers start this fork's independent release line at **1.0.0**. The first Chrome Web Store and Microsoft Edge Add-ons listings are created manually; see the [Chrome/Edge release guide](docs/chrome-edge-release.md). The original author's Chrome Web Store listing belongs to the upstream project and is not updated by this fork.
 
 3. **Firefox (temporary load, no signing needed)**:
    - Open `about:debugging#/runtime/this-firefox`.
@@ -79,7 +85,7 @@ npx --yes web-ext lint --source-dir .
 node scripts/amo-sync-policy.mjs --dry-run
 ```
 
-Node.js 18+ is required for the built-in test runner. The suite covers analytics aggregation, chart catalog/ordering, flat theme tokens and dark-mode wiring (`tests/theme.test.mjs`), download helpers, Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export), and release readiness (SemVer/release notes, AMO metadata and privacy policy, workflow steps, JWT token shape, vendor checksums and the reproducible html2canvas patch). The v1.0.0 baseline is 29 tests; `web-ext lint` reports 0 errors and 17 warnings (the Firefox-for-Android minimum-version notice, local HTML templates/vendor code, and ECharts' unused `Function` branch).
+Node.js 18+ is required for the built-in test runner. The suite covers analytics aggregation, chart catalog/ordering, flat theme tokens and dark-mode wiring (`tests/theme.test.mjs`), download helpers, Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export), and release readiness (SemVer/release notes, AMO metadata and privacy policy, workflow steps, JWT token shape, vendor checksums, the reproducible html2canvas patch, branding/export filenames, fork attribution, and multi-store release materials). The v1.0.0 baseline is 31 tests; `web-ext lint` reports 0 errors and 17 warnings (the Firefox-for-Android minimum-version notice, local HTML templates/vendor code, and ECharts' unused `Function` branch).
 
 ---
 
@@ -107,15 +113,16 @@ cf-analytics-next/
 │   └── metadata.json
 ├── scripts/              # Release helpers (AMO policy sync, html2canvas patch verifier)
 ├── tests/                # Node built-in test suite (node --test)
-├── docs/                 # Firefox adaptation notes, release guide, design/plan, vendor patch
+├── docs/                 # Firefox adaptation notes, AMO and store guides, design/plan, vendor patch
 │   ├── firefox-adaptation.md
 │   ├── amo-release.md
+│   ├── chrome-edge-release.md
 │   ├── releases/         # Per-version release notes used by the release workflow
 │   ├── vendor/           # Readable third-party patch documentation
 │   └── superpowers/
-├── assets/               # Screenshots and promotional banners
-├── privacy-policy.md     # Extension privacy policy (source for AMO's policy text)
-├── LICENSE               # MIT License
+├── assets/               # Screenshots, promotional banner, and store assets (assets/store/)
+├── privacy-policy.md     # Extension privacy policy (public URL used by all stores; source for AMO's policy text)
+├── LICENSE               # MIT License (original copyright + fork copyright)
 └── README.md             # Project documentation
 ```
 
@@ -125,6 +132,7 @@ cf-analytics-next/
 
 - [Firefox adaptation notes (Chinese)](docs/firefox-adaptation.md) — platform rules, html2canvas patch, verification record, known limitations, Tampermonkey feasibility.
 - [AMO release guide (Chinese)](docs/amo-release.md) — versioning, one-time setup, local checks, tag-triggered release workflow, manual fallback, reviewer material, post-release checks, rollback.
+- [Chrome Web Store / Microsoft Edge Add-ons release guide (Chinese)](docs/chrome-edge-release.md) — first-time manual listing steps, store assets, privacy answers, store APIs for later updates.
 - [v1.0.0 release notes (Chinese)](docs/releases/v1.0.0.md).
 - [html2canvas 1.4.1 Firefox patch (readable source diff)](docs/vendor/html2canvas-1.4.1-firefox.patch).
 - [Firefox adaptation design (Chinese)](docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md).
@@ -137,7 +145,7 @@ cf-analytics-next/
 - `manifest.json` is the single source of truth for the version (current: **1.0.0**). Tags use `vX.Y.Z` and must match the manifest.
 - Push a matching tag (for example `v1.0.0`) to run the [release workflow](.github/workflows/release.yml): it tests, builds the extension and source ZIPs with checksums, submits a listed version to AMO with reviewer notes and the source archive, syncs the privacy policy text, and creates the GitHub Release using `docs/releases/vX.Y.Z.md`.
 - One-time setup (AMO API key, GitHub secrets, manual checks) and the manual fallback are documented in the [AMO release guide](docs/amo-release.md).
-- Chrome Web Store does not accept a version lower than the current listing. If the existing listing is at 2.4.1, a new Chrome/Edge upload must use a higher version (for example 2.4.2), which then becomes the next release version; see the versioning caveat in the guide before cutting a release intended for both stores.
+- Firefox AMO is automated from tags. Chrome Web Store and Microsoft Edge Add-ons start this fork's independent release line at **1.0.0**; the first submission to each store must be done manually in its developer dashboard because neither store's API can create a new listing. Steps, assets, and privacy answers are in the [Chrome/Edge release guide](docs/chrome-edge-release.md). The original author's Chrome Web Store listing belongs to the upstream project and is not updated by this fork.
 
 ---
 
@@ -155,7 +163,7 @@ Contributions are what make the open-source community such an amazing place to l
 
 ## 📄 License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Distributed under the **MIT License**. Original work Copyright (c) 2026 Wentao Tong; fork modifications Copyright (c) 2026 qingzhixing. See [`LICENSE`](LICENSE) for more information.
 
 ---
 

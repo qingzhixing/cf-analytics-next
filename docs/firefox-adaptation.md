@@ -84,7 +84,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 ```json
 "browser_specific_settings": {
   "gecko": {
-    "id": "cf-analytics-pro-max@qingzhixing.dev",
+    "id": "cf-analytics-next@qingzhixing.dev",
     "strict_min_version": "140.0",
     "data_collection_permissions": {
       "required": ["none"]
@@ -95,7 +95,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 
 说明：
 
-- `gecko.id`：MV3 签名必需，AMO 不会自动分配；现已确定采用 `cf-analytics-pro-max@qingzhixing.dev`，首次提交前如需更换应尽快决定，发布后保持稳定。
+- `gecko.id`：MV3 签名必需，AMO 不会自动分配；现已确定采用 `cf-analytics-next@qingzhixing.dev`（Codeforces Analytics Next 的独立 AMO ID），首次提交前如需更换应尽快决定，发布后保持稳定。
 - `strict_min_version: "140.0"`：`data_collection_permissions` 从 Firefox 140 起支持；同时避开 Firefox 109–126 的 MV3 主机权限授予行为。本机 Firefox 为 162.0.1。
 - `data_collection_permissions.required: ["none"]`：2025-11-03 起，新扩展提交 AMO 必须声明数据收集；本扩展不向开发者或分析服务发送个人数据。向 `codeforces.com` 发起的同源 API 请求是页面公开数据，不构成对开发者的数据收集。若审核有不同理解，再按 AMO 反馈调整。
 - Chrome 会忽略/警告不认识的 `browser_specific_settings` 键；Chrome 158 加载、渲染、导出和 popup 回归均已通过（未单独核对 chrome://extensions 是否显示未知键提示）。若要求 Chrome 完全无警告，改用双 manifest 构建方案。
@@ -133,7 +133,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - [x] API 异常（网络/限流）分支未在浏览器中触发；代码路径保留原有 alert + console.error + finally hideLoading（手动验收可断网重试）
 - [x] 设置弹窗（初始适配时为 17 个 checkbox：16 图表 + liteMode；liteMode 已在后续平面主题改造中移除，当前为 16 个图表 checkbox）；关闭 `tagsChart` 后重绘为 14 canvas 并写入 localStorage，恢复后 15 canvas
 - [x] 中英文切换：标题、统计摘要、未解决题列表与按钮/chart 标题切换正常，再切回英文正常
-- [x] 导出图片成功下载 `CF_Stats_tourist.png`，大图（2400×9902，约 3.09 MB）内容完整、PNG 签名正确；导出后标题/头部/宽度/按钮状态/15 canvas 全部恢复
+- [x] 导出图片成功下载（历史记录中的旧文件名 `CF_Stats_tourist.png`；当前导出文件名为 `Codeforces_Analytics_Next_<handle>.png`），大图（2400×9902，约 3.09 MB）内容完整、PNG 签名正确；导出后标题/头部/宽度/按钮状态/15 canvas 全部恢复
 - [x] Popup 在 Firefox 实机打开：标题、中文文案、两个链接正确；Chrome 同样通过
 - [x] Chrome 加载同一份 manifest 与代码，渲染/中文/设置/导出/popup/未知 handle 全部回归通过，`ERROR_EVENTS(0)`
 - [x] 渲染/导出过程中未观察到 CSP/eval 报错（lint 仍有 ECharts `DANGEROUS_EVAL` warning）
@@ -143,9 +143,9 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 ## 7. AMO 发布与签名
 
-永久安装（普通 Release Firefox）需要 Mozilla 签名；`about:debugging` 临时加载不需要签名。发布资料与步骤（一次性 Secrets 配置、推送 tag 触发的自动发布工作流、手工兜底、reviewer notes、发布后检查与回滚）见 `docs/amo-release.md`。要点：
+永久安装（普通 Release Firefox）需要 Mozilla 签名；`about:debugging` 临时加载不需要签名。发布资料与步骤（一次性 Secrets 配置、推送 tag 触发的自动发布工作流、手工兜底、reviewer notes、发布后检查与回滚）见 `docs/amo-release.md`；Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架见 `docs/chrome-edge-release.md`。要点：
 
-1. **扩展 ID**：已采用 `cf-analytics-pro-max@qingzhixing.dev`（MV3 必需，首次提交后保持稳定）。
+1. **扩展 ID**：已采用 `cf-analytics-next@qingzhixing.dev`（MV3 必需，首次提交后保持稳定）。
 2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
 3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
 4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.2，Apache-2.0，官方 npm 包内置 zrender 5.4.3，未修改）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 与补丁说明维护在 `amo/metadata.json`（`version.approval_notes`）与 `docs/vendor/html2canvas-1.4.1-firefox.patch`，校验方式见发布指南第 3、6 节。
@@ -188,11 +188,11 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode、导出尺寸也是当时结果）；后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 发布准备状态。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 发布准备（含品牌改名）状态；品牌改名后的浏览器回归与 popup 检查见 11.5。
 
 ### 11.1 自动化
 
-- `node --test tests/*.test.mjs`：29/29 通过（tests/analytics.test.mjs 4、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 7、tests/theme.test.mjs 6）。
+- `node --test tests/*.test.mjs`：31/31 通过（tests/analytics.test.mjs 4、tests/chart-catalog.test.mjs 5、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4、tests/release.test.mjs 9、tests/theme.test.mjs 6）。
 - `node --check content.js && node --check popup.js` 及 `node --check src/*.js scripts/*.mjs`：通过。
 - `manifest.json` JSON 解析通过。
 - `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 17 warnings（发布准备基线；初始适配时为 19 warnings；`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
@@ -226,6 +226,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
 - AMO 账号登录、API 密钥、GitHub Secrets、首次签名提交审核与上架需由维护者执行，发布流程与资料已准备（见 `docs/amo-release.md` 第 2、4 节）；浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式发布后按发布指南第 7 节复测。
+
+### 11.5 品牌改名与发布准备回归（2026-12-17）
+
+- 自动化：`node --test tests/*.test.mjs` 31/31 通过；`node --check` 全部通过；`web-ext lint` 0 errors / 0 notices / 17 warnings（同上）；`node scripts/amo-sync-policy.mjs --dry-run` 目标为 `https://addons.mozilla.org/api/v5/addons/addon/cf-analytics-next%40qingzhixing.dev/eula_policy/`、JWT 3 段、不发送请求；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：页面标题 `Codeforces Analytics Next`、15 canvas、17 dashboard 节点；1440 视口 timeline/rating/tags 卡片宽 1158px、半宽图表 567px，900/420 视口无横向溢出；设置 16 个图表 checkbox + 主题选择（auto/light/dark）；亮/暗主题 wrapper/card 背景分别为 `rgb(255,255,255)`/`rgb(255,255,255)` 与 `rgb(30,30,30)`/`rgb(37,37,37)`；亮/暗导出文件均为 `Codeforces_Analytics_Next_tourist.png`，尺寸 2400×10736，字节 2,515,402 / 2,662,588，导出后状态恢复。
+- Chrome popup（headless，直接打开 `chrome-extension://<id>/popup.html`）：en-US 与 zh-CN 两种 UI locale 下标题与 heading 均为 `Codeforces Analytics Next`，说明文案分别本地化，唯一链接为 `Go to Codeforces` / `前往 Codeforces`，`btnViewDemo` 无文案。Firefox popup 未在改名后重跑，使用同一 `popup.html`/`popup.js`，品牌与 locale 由 31 项测试覆盖；历史记录见 11.2。
+- Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API）：`Addon:Install` 临时安装仓库，扩展 ID `cf-analytics-next@qingzhixing.dev`；标题、15 canvas / 17 节点、设置 16 项与 1440 视口布局一致；亮/暗主题 wrapper/card 为 `rgb(255,255,255)` 与 `rgb(30,30,30)`/`rgb(37,37,37)`；导出文件 `Codeforces_Analytics_Next_tourist.png`，尺寸 2400×10754，亮/暗字节 2,049,125 / 2,189,059，导出后状态恢复。
+- 图片素材：`assets/screenshot.png` 1280×800（实际 Chrome 亮色仪表盘截图，避开 mock 页面标题）、`assets/banner.png` 1400×560、`assets/store/promo-small-440x280.png` 440×280、`assets/store/logo-300x300.png` 300×300；旧品牌素材已替换。
 
 ## 12. 后续手动验收步骤（建议）
 

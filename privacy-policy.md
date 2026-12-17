@@ -1,10 +1,10 @@
-# Privacy Policy for CF Analytics Pro Max
+# Privacy Policy for Codeforces Analytics Next
 
 Last updated: 2026-12-17
 
 ## 1. Information Collection and Use
 
-CF Analytics Pro Max does not collect, store, or transmit any personal information to the developer or to any third-party servers. All data processing is performed locally in the user's browser.
+Codeforces Analytics Next does not collect, store, or transmit any personal information to the developer or to any third-party servers. All data processing is performed locally in the user's browser.
 
 ## 2. Data Source
 

@@ -36,7 +36,7 @@ function createFakeDocument() {
 test('triggerDownload appends, clicks and removes a hidden link', () => {
     const { doc, calls } = createFakeDocument();
 
-    triggerDownload('data:image/png;base64,abc', 'CF_Stats_user.png', { document: doc });
+    triggerDownload('data:image/png;base64,abc', 'Codeforces_Analytics_Next_user.png', { document: doc });
 
     assert.equal(calls.length, 3);
     const appended = calls[0][1];
@@ -44,8 +44,8 @@ test('triggerDownload appends, clicks and removes a hidden link', () => {
     assert.equal(appended.tagName, 'a');
     assert.equal(appended.style.display, 'none');
     assert.equal(appended.href, 'data:image/png;base64,abc');
-    assert.equal(appended.download, 'CF_Stats_user.png');
-    assert.deepEqual(calls[1], ['click', 'data:image/png;base64,abc', 'CF_Stats_user.png']);
+    assert.equal(appended.download, 'Codeforces_Analytics_Next_user.png');
+    assert.deepEqual(calls[1], ['click', 'data:image/png;base64,abc', 'Codeforces_Analytics_Next_user.png']);
     assert.deepEqual(calls[2], ['remove', appended]);
 });
 

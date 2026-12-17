@@ -13,13 +13,13 @@
     let currentLang = 'en';
     const i18n = {
         en: {
-            loading: 'Loading Analytics (Pro Max)...',
+            loading: 'Loading Codeforces Analytics Next...',
             loadingFetch: 'Fetching submissions from Codeforces API...',
             loadingProcess: 'Analyzing and processing submissions...',
             loadingDraw: 'Drawing: {chart}',
             loadingComplete: 'Loading Complete!',
             fetchError: 'Failed to load data, possibly rate-limited by CF. Please try again later.',
-            titleText: 'Codeforces Analytics',
+            titleText: 'Codeforces Analytics Next',
             btnSwitch: '中文',
             btnShare: 'Share (Export Image)',
             generating: 'Generating...',
@@ -68,13 +68,13 @@
             statsSummary: 'Statistics Summary'
         },
         zh: {
-            loading: '正在加载分析数据 (Pro Max)...',
+            loading: '正在加载 Codeforces Analytics Next...',
             loadingFetch: '正在从 Codeforces 获取提交数据...',
             loadingProcess: '正在分析与处理提交数据...',
             loadingDraw: '正在绘制：{chart}',
             loadingComplete: '加载完成！',
             fetchError: '加载数据失败，可能是 CF 接口限流，请稍后再试。',
-            titleText: 'CF 解题数据可视化',
+            titleText: 'Codeforces Analytics Next',
             btnSwitch: 'English',
             btnShare: '分享 (生成长图)',
             generating: '正在生成...',
@@ -312,7 +312,7 @@
 
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
                 if (!blob) throw new Error('Failed to generate PNG blob');
-                downloadBlob(blob, 'CF_Stats_' + handle + '.png');
+                downloadBlob(blob, 'Codeforces_Analytics_Next_' + handle + '.png');
             } catch (err) {
                 console.error(t('genErrorConsole'), err);
                 alert(t('genErrorAlert'));
@@ -848,7 +848,7 @@
                             '</svg>' +
                         '</div>' +
                     '</div>' +
-                    '<h3 id="cf-loading-title" style="margin: 0 0 10px 0; color: ' + tokens.loadingTitle + '; font-size: 18px; font-weight: 600;">Codeforces Analytics</h3>' +
+                    '<h3 id="cf-loading-title" style="margin: 0 0 10px 0; color: ' + tokens.loadingTitle + '; font-size: 18px; font-weight: 600;">Codeforces Analytics Next</h3>' +
                     '<div style="width: 100%; background: ' + tokens.loadingTrack + '; height: 8px; border-radius: 4px; overflow: hidden; margin: 15px 0; position: relative;">' +
                         '<div id="cf-progress-bar" style="width: 0%; height: 100%; background: ' + tokens.loadingAccent + '; transition: ' + barTransition + '; border-radius: 4px;"></div>' +
                     '</div>' +

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const AMO_GUID = 'cf-analytics-pro-max@qingzhixing.dev';
+export const AMO_GUID = 'cf-analytics-next@qingzhixing.dev';
 export const AMO_API_BASE = process.env.AMO_API_BASE || 'https://addons.mozilla.org/api/v5';
 export const POLICY_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'privacy-policy.md');
 

@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "short_name": "CF Analytics Pro Max",
+  "short_name": "CF Analytics Next",
   "version": "1.0.0",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "browser_specific_settings": {
     "gecko": {
-      "id": "cf-analytics-pro-max@qingzhixing.dev",
+      "id": "cf-analytics-next@qingzhixing.dev",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

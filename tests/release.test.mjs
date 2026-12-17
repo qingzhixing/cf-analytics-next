@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createJwt, buildPolicyPayload } from '../scripts/amo-sync-policy.mjs';
+import { createJwt, buildPolicyPayload, AMO_GUID } from '../scripts/amo-sync-policy.mjs';
 
 const read = (relativePath) => readFileSync(new URL('../' + relativePath, import.meta.url), 'utf8');
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -10,7 +10,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-pro-max@qingzhixing.dev');
+  assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
 });
@@ -112,4 +112,75 @@ test('html2canvas readable patch matches the verifier constants', () => {
   const verifier = read('scripts/verify-html2canvas-patch.mjs');
   assert.match(verifier, /return o\.open\(\),o\.write\(/);
   assert.match(verifier, /return \(o\.wrappedJSObject\|\|o\)\.open\(\),o\.write\(/);
+});
+
+test('branding is renamed across runtime files and export filenames', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.equal(manifest.short_name, 'CF Analytics Next');
+  const locales = ['_locales/en/messages.json', '_locales/zh_CN/messages.json'].map((file) => JSON.parse(read(file)));
+  for (const locale of locales) {
+    assert.equal(locale.appName.message, 'Codeforces Analytics Next');
+    assert.equal(locale.popupTitle.message, 'Codeforces Analytics Next');
+    assert.equal(locale.btnViewDemo, undefined);
+  }
+  const popup = read('popup.html');
+  assert.match(popup, /<title>Codeforces Analytics Next<\/title>/);
+  assert.doesNotMatch(popup, /btnViewDemo/);
+  assert.doesNotMatch(popup, /codeforces\.com\/profile\/tongwentao/);
+  const content = read('content.js');
+  assert.match(content, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ handle \+ '\.png'\);/);
+  assert.match(content, /loading: 'Loading Codeforces Analytics Next\.\.\.'/);
+  assert.match(content, /loading: '正在加载 Codeforces Analytics Next\.\.\.'/);
+  assert.match(content, /titleText: 'Codeforces Analytics Next'/);
+  assert.match(content, />Codeforces Analytics Next<\/h3>/);
+  assert.match(content, /cf_analytics_settings/);
+  assert.equal(AMO_GUID, 'cf-analytics-next@qingzhixing.dev');
+  const policy = read('privacy-policy.md');
+  assert.match(policy, /^# Privacy Policy for Codeforces Analytics Next/m);
+  assert.match(policy, /Codeforces Analytics Next does not collect/);
+  const currentFiles = [
+    'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
+    'content.js', 'popup.js', 'src/analytics.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
+    'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
+  ];
+  for (const file of currentFiles) {
+    assert.doesNotMatch(
+      read(file),
+      /Pro Max|cf-analytics-pro-max|CF_Stats_|btnViewDemo|codeforces\.com\/profile\/tongwentao/i,
+      file,
+    );
+  }
+});
+
+test('fork attribution and multi-store release materials are documented', () => {
+  const readme = read('README.md');
+  assert.match(readme, /^# Codeforces Analytics Next/m);
+  assert.match(readme, /independent fork of/i);
+  assert.match(readme, /tongwentao\/codeforces-analytics-extension/);
+  assert.match(readme, /qingzhixing/);
+  assert.doesNotMatch(readme, /chromewebstore\.google\.com\/detail\//);
+  const license = read('LICENSE');
+  assert.match(license, /Copyright \(c\) 2026 Wentao Tong/);
+  assert.match(license, /Copyright \(c\) 2026 qingzhixing/);
+  const metadata = JSON.parse(read('amo/metadata.json'));
+  assert.equal(metadata.name['en-US'], 'Codeforces Analytics Next');
+  assert.equal(metadata.name['zh-CN'], 'Codeforces Analytics Next');
+  for (const locale of ['en-US', 'zh-CN']) {
+    assert.match(metadata.description[locale], /independent fork|独立 fork/i);
+    assert.match(metadata.description[locale], /Codeforces Analytics Next/);
+    assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
+  }
+  assert.match(metadata.version.approval_notes, /Fork and attribution/);
+  assert.match(metadata.version.approval_notes, /tongwentao\/codeforces-analytics-extension/);
+  const notes = read('docs/releases/v1.0.0.md');
+  assert.match(notes, /Codeforces Analytics Next/);
+  assert.match(notes, /fork/);
+  const guide = read('docs/chrome-edge-release.md');
+  assert.match(guide, /Chrome Web Store/);
+  assert.match(guide, /Microsoft Edge Add-ons/);
+  assert.match(guide, /Partner Center/);
+  assert.match(guide, /首次/);
+  const amoGuide = read('docs/amo-release.md');
+  assert.match(amoGuide, /cf-analytics-next@qingzhixing\.dev/);
+  assert.match(amoGuide, /chrome-edge-release\.md/);
 });
