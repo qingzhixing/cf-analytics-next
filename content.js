@@ -371,6 +371,9 @@
                 case 'bar':
                     drawBarChart(spec.id, title, data, spec.width);
                     break;
+                case 'langDiff':
+                    drawLangDifficultyChart(spec.id, title, data, spec.width);
+                    break;
                 case 'pie':
                     drawPieChart(spec.id, title, data, spec.width);
                     break;
@@ -474,6 +477,49 @@
                     borderRadius: 0,
                     color: function(params) {
                         return getRatingColor(Number(xData[params.dataIndex]));
+                    }
+                },
+                data: yData
+            }]
+        });
+    }
+
+    function drawLangDifficultyChart(id, titleText, dataObj, width) {
+        const entries = Object.entries(dataObj);
+        if (entries.length === 0) return;
+        const tokens = getTheme();
+        const chartDom = createChartContainer(id, width);
+        const myChart = echarts.init(chartDom);
+        chartInstances.push(myChart);
+
+        entries.sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+        const xData = entries.map(([name]) => name);
+        const yData = entries.map(([, value]) => value);
+
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens),
+            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
+            grid: chartGrid,
+            xAxis: [{
+                ...categoryAxis(tokens),
+                data: xData,
+                axisLabel: {
+                    color: tokens.axis,
+                    interval: xData.length <= 8 ? 0 : 'auto',
+                    rotate: xData.length > 1 ? 20 : 0,
+                    fontSize: 11,
+                    width: 150,
+                    overflow: 'truncate'
+                }
+            }],
+            yAxis: [{ ...valueAxis(tokens), name: t('rating') }],
+            series: [{
+                name: t('rating'), type: 'bar', barWidth: '50%',
+                itemStyle: {
+                    borderRadius: 0,
+                    color: function(params) {
+                        return FLAT_COLORS[params.dataIndex % FLAT_COLORS.length];
                     }
                 },
                 data: yData

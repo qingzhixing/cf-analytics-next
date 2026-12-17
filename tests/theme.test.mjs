@@ -50,6 +50,11 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /name \+ ' : ' \+ item\.value/);
   assert.match(content, /overflow-y: auto/);
   assert.match(content, /legend: \{ show: false \}/);
+  assert.match(content, /function drawLangDifficultyChart\(/);
+  assert.match(content, /case 'langDiff':/);
+  assert.match(content, /drawLangDifficultyChart\(spec\.id, title, data, spec\.width\)/);
+  assert.match(content, /interval: xData\.length <= 8 \? 0 : 'auto'/);
+  assert.match(content, /FLAT_COLORS\[params\.dataIndex % FLAT_COLORS\.length\]/);
   assert.doesNotMatch(content, /isCompact/);
   assert.doesNotMatch(content, /orient: 'horizontal'/);
   assert.doesNotMatch(content, /orient: 'vertical'/);

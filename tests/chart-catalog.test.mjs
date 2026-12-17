@@ -9,8 +9,8 @@ const catalog = require('../src/chart-catalog.js');
 const expectedIds = [
     'timelineChart', 'ratingChart', 'tagsChart', 'langChart', 'verdictChart',
     'attemptsChart', 'participantChart', 'performanceChart', 'memoryChart',
-    'speedChart', 'maChart', 'timeOfDayChart', 'weaknessChart', 'langDiffChart',
-    'errorDiagChart', 'statsSummary', 'unsolvedChart',
+    'speedChart', 'errorDiagChart', 'maChart', 'timeOfDayChart', 'weaknessChart',
+    'langDiffChart', 'statsSummary', 'unsolvedChart',
 ];
 
 test('chart catalog preserves render order and contract', () => {
@@ -33,6 +33,23 @@ test('chart catalog preserves render order and contract', () => {
     assert.deepEqual(catalog.find(item => item.id === 'unsolvedChart').settingsParams, { n: '?' });
     assert.equal(catalog.find(item => item.id === 'attemptsChart').localizeKeys, true);
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').localizeKeys, true);
+    assert.equal(catalog.find(item => item.id === 'tagsChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'langDiffChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'langDiffChart').kind, 'langDiff');
+});
+
+test('half-width charts pair up without leaving an orphan row', () => {
+    let run = 0;
+    for (const item of catalog) {
+        if (!item.width) continue;
+        if (item.width === '49%') {
+            run += 1;
+        } else {
+            assert.equal(run % 2, 0, `half-width row before ${item.id} is unpaired`);
+            run = 0;
+        }
+    }
+    assert.equal(run % 2, 0, 'half-width row at end is unpaired');
 });
 
 test('only statsSummary is always rendered and excluded from settings', () => {
