@@ -1317,15 +1317,20 @@
             let cachedAnalytics = cached.analytics;
             if (!cachedAnalytics.tagStats) {
                 cachedAnalytics = processSubmissions(cached.submissions);
-                cached.analytics = cachedAnalytics;
                 await saveCache(handle, cached.submissions, cachedAnalytics);
                 if (generation !== loadGeneration) return;
             }
+            const cacheEntry = {
+                handle: cached.handle,
+                submissions: cached.submissions,
+                analytics: cachedAnalytics,
+                latestId: cached.latestId
+            };
             currentSubmissions = cached.submissions;
             currentAnalytics = cachedAnalytics;
             await drawCharts(cachedAnalytics);
             if (generation !== loadGeneration) return;
-            await checkForUpdates(cached, generation);
+            await checkForUpdates(cacheEntry, generation);
         } else {
             await fetchAllAndRender(generation);
         }

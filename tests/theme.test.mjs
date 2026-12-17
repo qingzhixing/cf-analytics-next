@@ -124,6 +124,8 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(!content.includes('dataZoom: [{ ...sliderDataZoom(tokens), yAxisIndex: 0'));
   assert.ok(content.includes("spec.kind === 'weakness' ? '480px' : '400px'"));
   assert.ok(content.includes('if (!cachedAnalytics.tagStats)'));
+  assert.ok(!content.includes('cached.analytics = cachedAnalytics'));
+  assert.ok(content.includes('const cacheEntry = {'));
 });
 
 test('content.js persists and follows the theme setting', () => {
