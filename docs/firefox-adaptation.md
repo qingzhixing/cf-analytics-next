@@ -225,7 +225,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
-- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 已升至 `1.1.0`；`v1.1.0-rc.1` 与 `v1.1.0-rc.2` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.1.0` 由维护者确认后提交 AMO（发布结果见 11.10）。`v1.1.0-rc.1` 仍指向原提交，标签不移动；若需再次发布候选，使用 `v1.1.0-rc.3` 等新 tag。
+- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 为 `1.1.0`；`v1.1.0-rc.1` 与 `v1.1.0-rc.2` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.1.0` 已发布并提交 AMO（版本 6877813，发布结果见 11.10）。`v1.1.0-rc.1` 仍指向原提交，标签不移动；若需再次发布候选，使用 `v1.1.0-rc.3` 等新 tag。
 
 ### 11.5 品牌改名与发布准备回归（2026-12-17）
 
@@ -284,6 +284,13 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API）：首次加载 15 canvas / 17 cards、weakness 480px、`lang`/`langDiff` 同行 567px；首次加载写入缓存后，用页面脚本删除缓存记录中的 `analytics.tagStats` 再重载：修复前 `wrapper=false`、0 canvas，Firefox 控制台输出上述 XrayWrapper JavaScript error；修复后重载恢复 15 canvas / 17 cards，进度行 `Loaded from local cache · Checking for new submissions...` 0%，缓存写回 `tagStats`（39 个标签）、`latestId` 401152398、total 5529，控制台不再出现该错误。
 - 结论：`v1.1.0-rc.1` 为历史 prerelease；后续已发布 `v1.1.0-rc.2` 最终候选与稳定 `v1.1.0`（见 11.10）；`v1.0.0` tag 与 AMO 版本 6876686 未动。
 
+### 11.10 v1.1.0-rc.2 与 v1.1.0 发布记录（2026-12-17）
+
+- 发布提交：`e2599d2ca89a4d734057e206d137ce795d8809d6`（`docs: 准备 v1.1.0-rc.2 与 v1.1.0 发布说明`）同时承载 `v1.1.0-rc.2` 与稳定 `v1.1.0`（manifest `1.1.0`）。`v1.1.0-rc.1` 仍指向 `700007b`（tag 对象 `f1abd45…`），`v1.0.0` 仍指向 `b441a97`（tag 对象 `ec54bea…`），均未移动。
+- `v1.1.0-rc.2`：tag 对象 `eacf653485fa7ef87a1cf217988ccf35e5e18fcc`；Actions run `50080550994` 成功（build 20s、publish 9s、submit-amo skipped；无 AMO sign 或 privacy PATCH）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.1.0-rc.2，资产 `cf-analytics-next-1.1.0-rc.2.zip`（414,388 B）、`cf-analytics-next-1.1.0-rc.2-source.zip`（749,366 B）、`SHA256SUMS.txt`（205 B）。
+- 正式 `v1.1.0`：tag 对象 `18b3455a0e64b57d094488bf52c322372f4c8f02`；Actions run `50080803247` 成功（build 18s、submit-amo 27s、publish 23s）；`web-ext sign` 提交 listed 版本与源码归档，AMO 版本 `6877813`（https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6877813 ，审批超时 0，不等待审核）；隐私政策同步 HTTP 200；GitHub Release https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.1.0 （非 prerelease），资产 `cf-analytics-next-1.1.0.zip`（414,388 B）、`cf-analytics-next-1.1.0-source.zip`（748,696 B）、`SHA256SUMS.txt`（195 B）。
+- `v1.0.0` tag 与 AMO 版本 `6876686` 未改动；Chrome/Edge 未上传。发布后主分支补充本记录与发布说明链接，不涉及运行时代码；`v1.1.0` tag 仍指发布提交。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
@@ -292,4 +299,4 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前版本为 `1.1.0`：`v1.1.0-rc.1` 仅作为 GitHub prerelease 发布，不提交任何商店；RC 在真实浏览器中验证通过后，按 `docs/amo-release.md` 推送稳定 tag `v1.1.0` 自动提交 AMO，或按指南第 5 节的手工兜底步骤构建并提交。`v1.0.0` tag 与 AMO 版本 6876686 保持不变，不可覆盖。
+7. 当前版本为 `1.1.0`：`v1.1.0-rc.1` 与 `v1.1.0-rc.2` 仅作为 GitHub prerelease 发布，不提交任何商店；`v1.1.0-rc.2` 作为最终候选验证通过后，已推送稳定 tag `v1.1.0` 自动提交 AMO（版本 `6877813`，待审核）并创建正式 GitHub Release，详见 11.10。`v1.0.0` tag 与 AMO 版本 6876686 保持不变，不可覆盖。

@@ -1,6 +1,6 @@
 # Firefox AMO 发布指南（v1.1.0 起）
 
-> 状态：发布自动化与审核材料已准备（2026-12-17）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.1.0`。稳定 tag `v1.1.0` 会触发 `.github/workflows/release.yml` 向 AMO 提交 listed 版本、同步隐私政策并创建正式 GitHub Release；发布候选 tag `vX.Y.Z-rc.N`（如 `v1.1.0-rc.1`）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets。此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
+> 状态：发布自动化与审核材料已准备（2026-12-17）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.1.0`。稳定 tag `v1.1.0` 已触发 `.github/workflows/release.yml`，向 AMO 提交 listed 版本 6877813（含源码归档，待审核）、同步隐私政策（HTTP 200）并创建正式 GitHub Release；发布候选 tag `vX.Y.Z-rc.N`（如 `v1.1.0-rc.2`）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets。此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
 > 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`.github/workflows/release.yml`、`scripts/amo-sync-policy.mjs`、`scripts/verify-html2canvas-patch.mjs`、`docs/vendor/html2canvas-1.4.1-firefox.patch`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`、`docs/releases/v1.0.0.md`、`docs/firefox-adaptation.md`、`docs/chrome-edge-release.md`、`LICENSE`、`README.md`
 
 ## 1. 版本管理
@@ -160,6 +160,8 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 - **自动校验**：`tests/release.test.mjs` 检查 manifest SemVer、发布说明存在、AMO 元数据完整性、隐私政策与实际权限一致、工作流关键步骤、JWT 结构与 payload、vendor 版本/哈希/补丁文档常量、运行时品牌改名与导出文件名、fork 署名及多商店发布资料。
 
 ## 7. 发布后检查
+
+2026-12-17 发布结果：`v1.1.0-rc.2`（run `50080550994`，prerelease，无商店上传）与稳定 `v1.1.0`（run `50080803247`，AMO 版本 `6877813` 已提交待审核，隐私政策同步 HTTP 200，GitHub Release 已创建）均成功；详见 `docs/firefox-adaptation.md` 11.10。
 
 ### RC 预发布（如 `v1.1.0-rc.2`）
 
