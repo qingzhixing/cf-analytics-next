@@ -208,15 +208,31 @@
     };
 
     // --- DOM 渲染与容器管理 ---
+    const mountDashboardContainer = (container) => {
+        const footer = document.getElementById('footer') || document.querySelector('footer');
+        if (footer && footer.parentElement === document.body) {
+            document.body.insertBefore(container, footer);
+            return;
+        }
+        const pageBody = document.getElementById('body');
+        if (pageBody && pageBody.parentElement === document.body) {
+            document.body.insertBefore(container, pageBody.nextSibling);
+            return;
+        }
+        document.body.appendChild(container);
+    };
+
     const initDashboardContainer = () => {
         const tokens = getTheme();
         let container = document.getElementById('cf-analytics-wrapper');
         if (!container) {
             container = document.createElement('div');
             container.id = 'cf-analytics-wrapper';
-            document.getElementById('pageContent').appendChild(container);
+            mountDashboardContainer(container);
+        } else if (container.parentElement !== document.body) {
+            mountDashboardContainer(container);
         }
-        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
+        container.style.cssText = 'width: 100%; max-width: none; margin: 2em 0 0 0; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
 
         container.innerHTML = `
             <div id="cf-header-bar" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid ${tokens.border}; padding-bottom: 10px; margin-bottom: 15px;">

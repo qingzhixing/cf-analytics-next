@@ -1,4 +1,4 @@
-name: Release to AMO
+name: Release
 
 on:
   push:
@@ -13,11 +13,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-submit:
+  build:
     runs-on: ubuntu-latest
-    env:
-      AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
-      AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+    outputs:
+      is_rc: ${{ steps.meta.outputs.is_rc }}
+      release_version: ${{ steps.meta.outputs.release_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,27 +28,36 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Check tag, manifest version, and AMO secrets
+      - name: Validate tag and manifest version
+        id: meta
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "$AMO_API_KEY" ] || [ -z "$AMO_API_SECRET" ]; then
-            echo "Missing repository secrets AMO_API_KEY and/or AMO_API_SECRET." >&2
-            echo "Create an AMO API key at https://addons.mozilla.org/developers/addon/api/key/ and add both secrets under Settings > Secrets and variables > Actions." >&2
-            exit 1
-          fi
           VERSION=$(node -p "require('./manifest.json').version")
           if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "manifest.json version '$VERSION' is not MAJOR.MINOR.PATCH." >&2
             exit 1
           fi
-          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match manifest version $VERSION (expected v$VERSION)." >&2
+          TAG="$GITHUB_REF_NAME"
+          if [ "$TAG" = "v$VERSION" ]; then
+            IS_RC=false
+          elif [[ "$TAG" == "v${VERSION}-rc."* ]] && [[ "${TAG#v${VERSION}-rc.}" =~ ^[1-9][0-9]*$ ]]; then
+            IS_RC=true
+          else
+            echo "Tag $TAG must be v$VERSION (stable) or v$VERSION-rc.N (release candidate)." >&2
             exit 1
           fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
-          echo "Releasing v$VERSION from $GITHUB_REF_NAME."
+          RELEASE_VERSION="${TAG#v}"
+          echo "MANIFEST_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$RELEASE_VERSION" >> "$GITHUB_ENV"
+          echo "IS_RC=$IS_RC" >> "$GITHUB_ENV"
+          echo "is_rc=$IS_RC" >> "$GITHUB_OUTPUT"
+          echo "release_version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$IS_RC" = "true" ]; then
+            echo "Release candidate $TAG: build and GitHub prerelease only; no store submission."
+          else
+            echo "Stable release $TAG: build, submit to AMO, sync privacy policy, and create GitHub Release."
+          fi
 
       - name: Run unit tests and syntax checks
         shell: bash
@@ -69,9 +78,9 @@ jobs:
           test ! -e dist/extension/privacy-policy.md
           test ! -e dist/extension/tests
           npx --yes web-ext@10.10.0 lint --source-dir dist/extension
-          ( cd dist/extension && zip -qr -X "../cf-analytics-next-${VERSION}.zip" . )
-          git archive --format=zip --prefix="cf-analytics-next-${VERSION}/" -o "dist/cf-analytics-next-${VERSION}-source.zip" HEAD
-          ( cd dist && sha256sum "cf-analytics-next-${VERSION}.zip" "cf-analytics-next-${VERSION}-source.zip" > SHA256SUMS.txt )
+          ( cd dist/extension && zip -qr -X "../cf-analytics-next-${RELEASE_VERSION}.zip" . )
+          git archive --format=zip --prefix="cf-analytics-next-${RELEASE_VERSION}/" -o "dist/cf-analytics-next-${RELEASE_VERSION}-source.zip" HEAD
+          ( cd dist && sha256sum "cf-analytics-next-${RELEASE_VERSION}.zip" "cf-analytics-next-${RELEASE_VERSION}-source.zip" > SHA256SUMS.txt )
           sed -n '1,20p' dist/SHA256SUMS.txt
 
       - name: Upload release assets
@@ -83,16 +92,73 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
+      - name: Write build summary
+        shell: bash
+        run: |
+          {
+            echo "## Built v${RELEASE_VERSION}"
+            echo
+            if [ "$IS_RC" = "true" ]; then
+              echo "- Release candidate: assets are attached to a GitHub prerelease only."
+              echo "- AMO submission and privacy policy sync are skipped for RC tags; no store sees this tag."
+            else
+              echo "- Stable release: the submit-amo job submits the listed version to AMO with the source archive."
+              echo "- The publish job syncs the privacy policy and creates the GitHub Release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  submit-amo:
+    needs: build
+    if: needs.build.outputs.is_rc != 'true'
+    runs-on: ubuntu-latest
+    env:
+      AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+      AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check AMO secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$AMO_API_KEY" ] || [ -z "$AMO_API_SECRET" ]; then
+            echo "Missing repository secrets AMO_API_KEY and/or AMO_API_SECRET." >&2
+            echo "Create an AMO API key at https://addons.mozilla.org/developers/addon/api/key/ and add both secrets under Settings > Secrets and variables > Actions." >&2
+            exit 1
+          fi
+
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+
+      - name: Stage extension files for signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/extension
+          cp -R manifest.json content.js popup.html popup.js src lib icons _locales dist/extension/
+          test ! -e dist/extension/privacy-policy.md
+          test ! -e dist/extension/tests
+
       - name: Submit listed version to AMO
         shell: bash
         run: |
           set -euo pipefail
+          RELEASE_VERSION="${{ needs.build.outputs.release_version }}"
           npx --yes web-ext@10.10.0 sign \
             --source-dir dist/extension \
             --artifacts-dir dist/amo \
             --channel listed \
             --amo-metadata amo/metadata.json \
-            --upload-source-code "dist/cf-analytics-next-${VERSION}-source.zip" \
+            --upload-source-code "dist/cf-analytics-next-${RELEASE_VERSION}-source.zip" \
             --approval-timeout 0 \
             --api-key "$AMO_API_KEY" \
             --api-secret "$AMO_API_SECRET" \
@@ -101,8 +167,9 @@ jobs:
       - name: Write submission summary
         shell: bash
         run: |
+          RELEASE_VERSION="${{ needs.build.outputs.release_version }}"
           {
-            echo "## Submitted v${VERSION} to AMO"
+            echo "## Submitted v${RELEASE_VERSION} to AMO"
             echo
             echo "- Listed version uploaded with source archive; approval timeout is 0 (the workflow does not wait for review)."
             echo "- Check https://addons.mozilla.org/developers/addons/ for review status."
@@ -110,11 +177,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    needs: build-and-submit
+    needs: [build, submit-amo]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.build.outputs.is_rc == 'true' || needs.submit-amo.result == 'success')
     runs-on: ubuntu-latest
-    env:
-      AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
-      AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,6 +199,10 @@ jobs:
           path: dist
 
       - name: Publish privacy policy text on AMO
+        if: needs.build.outputs.is_rc != 'true'
+        env:
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
         shell: bash
         run: node scripts/amo-sync-policy.mjs
 
@@ -138,33 +210,46 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          IS_RC: ${{ needs.build.outputs.is_rc }}
         run: |
           set -euo pipefail
           TAG="$GITHUB_REF_NAME"
-          VERSION="${TAG#v}"
+          RELEASE_VERSION="${TAG#v}"
           ls -l dist
           ASSETS=(dist/*.zip dist/SHA256SUMS.txt)
+          EXTRA_ARGS=()
+          if [ "$IS_RC" = "true" ]; then
+            EXTRA_ARGS+=(--prerelease)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           elif [ -f "docs/releases/${TAG}.md" ]; then
             gh release create "$TAG" "${ASSETS[@]}" \
-              --title "v${VERSION}" \
+              --title "v${RELEASE_VERSION}" \
               --notes-file "docs/releases/${TAG}.md" \
+              "${EXTRA_ARGS[@]}" \
               --verify-tag
           else
             gh release create "$TAG" "${ASSETS[@]}" \
-              --title "v${VERSION}" \
+              --title "v${RELEASE_VERSION}" \
               --generate-notes \
+              "${EXTRA_ARGS[@]}" \
               --verify-tag
           fi
 
       - name: Write publish summary
         shell: bash
+        env:
+          IS_RC: ${{ needs.build.outputs.is_rc }}
         run: |
           {
             echo "## Published v${GITHUB_REF_NAME#v}"
             echo
-            echo "- Privacy policy text synced from privacy-policy.md."
+            if [ "$IS_RC" = "true" ]; then
+              echo "- Release candidate: GitHub prerelease only; AMO submission and privacy policy sync were skipped."
+            else
+              echo "- Privacy policy text synced from privacy-policy.md."
+              echo "- AMO review status: https://addons.mozilla.org/developers/addons/"
+            fi
             echo "- GitHub Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
-            echo "- AMO review status: https://addons.mozilla.org/developers/addons/"
           } >> "$GITHUB_STEP_SUMMARY"

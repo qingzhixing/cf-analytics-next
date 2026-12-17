@@ -97,6 +97,17 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /orient: 'vertical'/);
 });
 
+test('dashboard mounts at body level to span the full page width', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(content, /pageContent/);
+  assert.match(content, /const mountDashboardContainer = \(container\) => \{/);
+  assert.match(content, /document\.body\.insertBefore\(container, footer\);/);
+  assert.match(content, /document\.body\.insertBefore\(container, pageBody\.nextSibling\);/);
+  assert.match(content, /document\.body\.appendChild\(container\);/);
+  assert.match(content, /width: 100%; max-width: none;/);
+});
+
+
 test('content.js persists and follows the theme setting', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /cf-theme-select/);

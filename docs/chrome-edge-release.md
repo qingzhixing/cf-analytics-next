@@ -1,15 +1,15 @@
-# Chrome Web Store 与 Microsoft Edge Add-ons 发布指南（v1.0.0 起）
+# Chrome Web Store 与 Microsoft Edge Add-ons 发布指南（v1.1.0 起）
 
-> 状态：截至 2026-12-17，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)）；首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
+> 状态：截至 2026-12-17，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.0.0.md`。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.1.md`。
 
 ## 0. 发布线与版本注意
 
 - 本 fork 是 **Codeforces Analytics Next**，是 **Codeforces Analytics (Pro Max)** 的独立 fork；上游原作者为 Wentao Tong，当前维护者为 qingzhixing。
-- 所有商店统一使用 `manifest.json` 的版本号，首个版本为 **1.0.0**，标签为 `v1.0.0`。
-- 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 1.0.0 开始。
-- Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.0.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
+- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.1.0**，稳定标签为 `v1.1.0`；RC 标签（`v1.1.0-rc.N`）只用于 GitHub prerelease，不得上传到商店。
+- 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.1.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，但从未在 Chrome/Edge 上架）。
+- Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.1.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
 - Firefox AMO 的 Extension ID 固定为 `cf-analytics-next@qingzhixing.dev`（manifest 中已配置）。Chrome/Edge 的扩展 ID 由商店生成，不写入 manifest。
 
 ## 1. 文件与商店素材
@@ -24,7 +24,7 @@
 
 素材说明：
 
-- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。
+- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面又加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化，首次上架前建议按最新界面重新截取 1280×800 截图并检查宣传素材。
 - Chrome/Edge 使用同一份扩展 zip，不需要分别打包；不要上传源码 zip、`SHA256SUMS.txt` 或 AMO 返回的 XPI。
 - 在替代素材前，先在各自开发者后台核对最新尺寸/格式要求；商店页面可能调整规格。
 
@@ -45,7 +45,7 @@
 
 1. **Chrome Web Store 开发者账号**：使用 Google 账号登录 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，按页面提示注册开发者账号（以 2026-12 页面为准，注册费为一次性费用）、接受开发者协议并填写联系邮箱。
 2. **Microsoft Partner Center 账号**：使用 Microsoft 账号登录 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，注册 Microsoft Edge 程序（免费）并接受协议。
-3. **准备可提交的扩展 zip**：推送 `v1.0.0` tag 并等待 GitHub Release 生成后，下载 `cf-analytics-next-1.0.0.zip`；也可以在本地构建（不触发 AMO 提交）：
+3. **准备可提交的扩展 zip**：推送稳定 tag `v1.1.0` 并等待 GitHub Release 生成后，下载 `cf-analytics-next-1.1.0.zip`（不要使用 RC 资产）；也可以在本地构建（不触发 AMO 提交）：
 
    ```bash
    VERSION=$(node -p "require('./manifest.json').version")
@@ -58,11 +58,11 @@
 
    压缩包内只能有 `manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/`、`lib/`、`icons/`、`_locales/`；不应包含 `docs/`、`tests/`、`assets/`、`scripts/`、`amo/`、`.github/`、`README.md`、`LICENSE`、`privacy-policy.md` 或任何构建产物。
 4. **先做一次真实浏览器验证**：Chrome 与 Edge 各加载 `dist/extension`（Load unpacked），打开一个公开 Codeforces 个人主页（如 `https://codeforces.com/profile/tourist`），确认仪表盘、15 张图表、暗色模式、设置持久化、中英文切换、导出 PNG 与 popup 均正常，控制台无错误。Edge 必须实机验证。
-5. **检查隐私政策 URL 可公开访问**，并确认 `privacy-policy.md` 与实际行为一致：没有 `permissions` / `host_permissions`，仅匹配 `*://codeforces.com/profile/*`，只请求公开的 `user.status` API，仅在 `localStorage` 的 `cf_analytics_settings` 保存界面偏好。
+5. **检查隐私政策 URL 可公开访问**，并确认 `privacy-policy.md` 与实际行为一致：没有 `permissions` / `host_permissions`，仅匹配 `*://codeforces.com/profile/*`，只请求公开的 `user.status` API，仅在 `localStorage` 的 `cf_analytics_settings` 保存界面偏好，并在页面 IndexedDB 数据库 `cf-analytics-next-cache`（最多 5 个 handle）本地缓存公开提交与派生分析，不上传、不同步。
 
 ## 3. Chrome Web Store 首次上架
 
-1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.0.0.zip`。
+1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.1.0.zip`。
 2. 填写 **Store listing**：
    - 名称：Codeforces Analytics Next。
    - Summary：`amo/metadata.json` 的 `summary.en-US`（或中文）。
@@ -73,7 +73,7 @@
    - 填写支持邮箱/支持 URL/主页（GitHub 仓库地址）等可选字段。
 3. 填写 **Privacy practices**（隐私与权限）：
    - **Single purpose**：在 Codeforces 个人主页展示该用户公开提交数据的分析仪表盘。
-   - **Permission justification**（如控制台要求）：content script 仅在 `*://codeforces.com/profile/*` 运行，用于注入仪表盘并读取同源公开 API `https://codeforces.com/api/user.status`；无后台脚本、无额外主机权限；界面偏好仅保存在页面 `localStorage`。
+   - **Permission justification**（如控制台要求）：content script 仅在 `*://codeforces.com/profile/*` 运行，用于注入仪表盘并读取同源公开 API `https://codeforces.com/api/user.status`；无后台脚本、无额外主机权限；界面偏好保存在页面 `localStorage`，公开提交与派生分析仅缓存在页面 `IndexedDB`（`cf-analytics-next-cache`），不会上传。
    - **Remote code**：选择 **No, I am not using remote code**（扩展不加载或执行远程代码，ECharts/html2canvas 均已打包在扩展内）。
    - **Data usage**：选择不收集/不使用用户数据，并按页面要求确认 Limited Use 合规声明；说明扩展不向开发者或第三方发送数据。
    - **Privacy policy URL**：填入上面的 GitHub `privacy-policy.md` 链接。
@@ -83,7 +83,7 @@
 
 ## 4. Microsoft Edge Add-ons 首次上架
 
-1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.0.0.zip` 并等待包验证完成。
+1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.1.0.zip` 并等待包验证完成。
 2. 填写 **Availability**：Public、Free、所有市场。
 3. 填写 **Properties**：分类（Developer tools 或 Productivity）、支持联系方式、网站、隐私政策 URL 等。
 4. 填写 **Privacy**：
@@ -104,19 +104,19 @@
 
 ## 5. 提交前检查清单
 
-- [ ] `manifest.json` 版本为 `1.0.0`（或本次目标版本），与 tag、`docs/releases/`、`README.md` 中的版本一致。
-- [ ] `node --test tests/*.test.mjs` 全部通过（当前 39/39，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
+- [ ] `manifest.json` 版本为 `1.1.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
+- [ ] `node --test tests/*.test.mjs` 全部通过（当前 41/41，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 17 warnings，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
 - [ ] `README.md`、`amo/metadata.json`、发布说明均写明独立 fork 与原作者署名；扩展内品牌均为 Codeforces Analytics Next，无旧 `Pro Max` 名称、旧扩展 ID 或旧导出文件名。
 - [ ] 商店素材尺寸正确：截图 1280×800、小宣传图 440×280、Edge 徽标 300×300、大宣传图 1400×560。
-- [ ] Chrome 与 Edge 实机加载通过：15 张图表、摘要、未解决题、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
+- [ ] Chrome 与 Edge 实机加载通过：整页全宽布局（不被侧边栏挤压）、15 张图表、摘要、未解决题、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
 - [ ] 首次上架后：记录 Chrome item ID、Edge product ID、商店 URL、审核日期与版本；更新 README 与 GitHub 仓库主页，并在后续发布时同步三个商店。
 
 ## 6. 上架后的自动更新（可选）
 
-首次上架完成后，如果希望自动更新 Chrome/Edge，可以参考以下接口另加 CI job。**当前 `.github/workflows/release.yml` 不提交到 Chrome/Edge**；在首次手动上架并确认 listing 稳定前，不要把商店凭据加入工作流。
+首次上架完成后，如果希望自动更新 Chrome/Edge，可以参考以下接口另加 CI job。**当前 `.github/workflows/release.yml` 不提交到 Chrome/Edge**；稳定 tag 只提交 AMO，RC tag 只创建 GitHub prerelease。在首次手动上架并确认 listing 稳定前，不要把商店凭据加入工作流，也不要把 RC tag 用于商店发布。
 
 ### Chrome Web Store
 
@@ -149,4 +149,5 @@
 - [Using the Microsoft Edge Add-ons Update API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)
 - [Partner Center for Microsoft Edge](https://partner.microsoft.com/dashboard/microsoftedge/overview)
 - [AMO 发布指南](amo-release.md)
+- [v1.1.0 发布说明](releases/v1.1.0.md) / [v1.1.0-rc.1 预发布说明](releases/v1.1.0-rc.1.md)
 - [v1.0.0 发布说明](releases/v1.0.0.md)

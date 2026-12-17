@@ -1,6 +1,6 @@
 # Firefox 适配设计
 
-> 历史文档注记（2026-12-17 改名后补充）：本文件保留 Firefox 适配阶段的设计与验证快照；其中旧扩展 ID `cf-analytics-pro-max@qingzhixing.dev`、旧导出文件名与 15/29 测试数量为历史内容。当前品牌为 Codeforces Analytics Next，AMO ID 为 `cf-analytics-next@qingzhixing.dev`，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`，当前测试基线为 31 项；详见 README 与 `docs/releases/v1.0.0.md`。
+> 历史文档注记（2026-12-17 改名后补充）：本文件保留 Firefox 适配阶段的设计与验证快照；其中旧扩展 ID `cf-analytics-pro-max@qingzhixing.dev`、旧导出文件名与 15/29 测试数量为历史内容。当前品牌为 Codeforces Analytics Next，AMO ID 为 `cf-analytics-next@qingzhixing.dev`，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`，当前测试基线为 41 项；详见 README 与 `docs/releases/v1.1.0.md`。
 
 - 日期：2026-12-17
 - 状态：已实施并通过自动化与双浏览器 mock smoke 验证（2026-12-17）；范围包含 AMO 公开发布准备；发布操作见 `docs/amo-release.md`

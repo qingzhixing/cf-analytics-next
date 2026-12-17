@@ -10,9 +10,14 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+  assert.equal(manifest.version, '1.1.0');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
+  assert.match(notes, /IndexedDB|local cache/i);
+  assert.match(notes, /full-width|全宽|整页|页面宽/i);
+  assert.match(notes, /v1\.1\.0-rc\.1/);
+  assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
 });
 
 test('AMO metadata has listing fields and complete reviewer notes', () => {
@@ -27,8 +32,10 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.equal(metadata.default_locale, 'en-US');
   assert.equal(metadata.support_email['en-US'], 'qzsqqmail@qq.com');
   assert.equal(metadata.version.license, 'MIT');
-  assert.ok(metadata.version.release_notes['en-US']);
-  assert.ok(metadata.version.release_notes['zh-CN']);
+  for (const locale of ['en-US', 'zh-CN']) {
+    assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
+    assert.match(metadata.version.release_notes[locale], /1\.1\.0/);
+  }
   const notes = metadata.version.approval_notes;
   assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
   assert.match(notes, /echarts@5\.4\.2/);
@@ -39,6 +46,8 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
+  assert.match(notes, /cf-analytics-next-1\.1\.0-source\.zip/);
+  assert.match(notes, /cf-analytics-next-cache/);
 });
 
 test('privacy policy matches actual permissions, storage, and contact', () => {
@@ -46,13 +55,15 @@ test('privacy policy matches actual permissions, storage, and contact', () => {
   assert.match(policy, /does not collect, store, or transmit any personal information/);
   assert.match(policy, /https:\/\/codeforces\.com\/api\/user\.status/);
   assert.match(policy, /cf_analytics_settings/);
+  assert.match(policy, /IndexedDB/);
+  assert.match(policy, /cf-analytics-next-cache/);
   assert.match(policy, /qzsqqmail@qq\.com/);
   assert.match(policy, /https:\/\/github\.com\/qingzhixing\/cf-analytics-next\/issues/);
   assert.doesNotMatch(policy, /requires host permissions/);
   assert.doesNotMatch(policy, /via GitHub or email/);
 });
 
-test('release workflow validates version, submits to AMO, syncs policy, and publishes assets', () => {
+test('release workflow validates version, submits stable releases to AMO, and publishes assets', () => {
   const workflow = read('.github/workflows/release.yml');
   assert.match(workflow, /tags:\s*\n\s*- 'v\*'/);
   assert.match(workflow, /secrets\.AMO_API_KEY/);
@@ -67,12 +78,31 @@ test('release workflow validates version, submits to AMO, syncs policy, and publ
   assert.match(workflow, /--approval-timeout 0/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
   assert.match(workflow, /actions\/download-artifact@v4/);
-  assert.match(workflow, /publish:\s*\n\s+needs: build-and-submit/);
+  assert.match(workflow, /submit-amo:\s*\n\s+needs: build\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(workflow, /publish:\s*\n\s+needs: \[build, submit-amo\]/);
+  assert.match(workflow, /Publish privacy policy text on AMO\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true'/);
   assert.match(workflow, /node scripts\/amo-sync-policy\.mjs/);
   assert.match(workflow, /gh release create/);
   assert.match(workflow, /docs\/releases\/\$\{TAG\}\.md/);
-  assert.match(workflow, /cf-analytics-next-\$\{VERSION\}-source\.zip/);
+  assert.match(workflow, /cf-analytics-next-\$\{RELEASE_VERSION\}-source\.zip/);
+  assert.match(workflow, /cf-analytics-next-\$\{RELEASE_VERSION\}\.zip/);
   assert.match(workflow, /GITHUB_REF_NAME/);
+});
+
+test('release candidates publish a GitHub prerelease without store uploads', () => {
+  const workflow = read('.github/workflows/release.yml');
+  assert.match(workflow, /v\$\{VERSION\}-rc\./);
+  assert.match(workflow, /IS_RC=true/);
+  const buildSection = workflow.slice(workflow.indexOf('  build:'), workflow.indexOf('  submit-amo:'));
+  assert.doesNotMatch(buildSection, /AMO_API_KEY|AMO_API_SECRET|secrets\.AMO|web-ext@.*sign/);
+  assert.match(workflow, /if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(workflow, /needs\.build\.outputs\.is_rc == 'true' \|\| needs\.submit-amo\.result == 'success'/);
+  assert.match(workflow, /EXTRA_ARGS\+=\(--prerelease\)/);
+  assert.match(workflow, /"\$\{EXTRA_ARGS\[@\]\}"/);
+  const policyIndex = workflow.indexOf('Publish privacy policy text on AMO');
+  const policyWindow = workflow.slice(policyIndex, policyIndex + 250);
+  assert.match(policyWindow, /if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(workflow, /AMO submission and privacy policy sync were skipped/);
 });
 
 test('AMO policy sync creates a signed HS256 JWT and locale payload', () => {
@@ -148,7 +178,7 @@ test('branding is renamed across runtime files and export filenames', () => {
   assert.match(policy, /Codeforces Analytics Next does not collect/);
   const currentFiles = [
     'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
-    'content.js', 'popup.js', 'src/analytics.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
+    'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
     'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {
