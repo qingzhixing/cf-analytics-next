@@ -1,7 +1,7 @@
 # Flat Colorful Style + Dark Mode Design
 
 - Date: 2026-12-17
-- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71); pie-legend follow-up verified and committed in 6ed28a7
+- Status: Implemented and committed (9e6959d, a047e0a, eb9472d, 7e1d7fe, 81d3a71, adf3acd); pie-legend follow-up verified and recorded below
 - Related: [Firefox adaptation](../specs/2026-12-17-firefox-adaptation-design.md), [README](../../README.md)
 
 ## Background
