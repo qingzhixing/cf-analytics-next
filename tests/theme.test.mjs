@@ -12,22 +12,31 @@ test('theme module exposes the flat Material 400 palette in reference order', ()
   assert.deepEqual(theme.FLAT_COLORS, expectedPalette);
 });
 
-test('pie colors spread the palette so adjacent slices stay distinct', () => {
-  const expectedOrder = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7];
-  assert.deepEqual(theme.pieColors(16), expectedOrder.map(index => expectedPalette[index]));
-  assert.deepEqual(theme.pieColors(4), [0, 8, 4, 12].map(index => expectedPalette[index]));
-
+test('pie colors follow the palette gradient with spacing scaled by category count', () => {
   const paletteIndex = color => expectedPalette.indexOf(color);
-  for (const count of [2, 3, 4, 5, 8, 16, 39]) {
-    const colors = theme.pieColors(count);
-    assert.equal(colors.length, count);
-    for (const color of colors) assert.ok(paletteIndex(color) >= 0);
-    for (let i = 1; i < colors.length; i += 1) {
-      const delta = (paletteIndex(colors[i]) - paletteIndex(colors[i - 1]) + 16) % 16;
-      const distance = Math.min(delta, 16 - delta);
-      assert.ok(distance >= 3, `count ${count}: positions ${i - 1} and ${i} are too close in the palette`);
+  assert.deepEqual(theme.pieColors(2), [0, 8].map(index => expectedPalette[index]));
+  assert.deepEqual(theme.pieColors(4), [0, 4, 8, 12].map(index => expectedPalette[index]));
+  assert.deepEqual(theme.pieColors(8), [0, 2, 4, 6, 8, 10, 12, 14].map(index => expectedPalette[index]));
+  assert.deepEqual(theme.pieColors(16), expectedPalette);
+
+  for (let count = 1; count <= 16; count += 1) {
+    const indices = theme.pieColors(count).map(paletteIndex);
+    assert.equal(indices.length, count);
+    assert.equal(new Set(indices).size, count, `count ${count}: colors must be unique`);
+    assert.equal(indices[0], 0);
+    for (let i = 1; i < indices.length; i += 1) {
+      assert.ok(indices[i] > indices[i - 1], `count ${count}: palette indices must advance`);
     }
   }
+
+  const firstGap = count => {
+    const indices = theme.pieColors(count).map(paletteIndex);
+    return indices[1] - indices[0];
+  };
+  assert.deepEqual([2, 4, 8, 16].map(firstGap), [8, 4, 2, 1]);
+
+  assert.deepEqual(theme.pieColors(17).map(paletteIndex), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0]);
+  assert.deepEqual(theme.pieColors(39), Array.from({ length: 39 }, (_, index) => expectedPalette[index % expectedPalette.length]));
   assert.deepEqual(theme.pieColors(0), []);
   assert.deepEqual(theme.pieColors(-3), []);
   assert.deepEqual(theme.pieColors('nope'), []);

@@ -14,14 +14,16 @@
         '#ffff8b', '#fffd61', '#ffd95b', '#ffa270'
     ];
 
-    // Spread consecutive slices across the palette so neighboring slices never
-    // use adjacent colors; small pie charts start with well-separated colors.
-    const PIE_COLOR_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 15, 7];
-
+    // Follow the palette's hue progression: small pie charts sample evenly
+    // spaced stops (well separated colors), while 16+ slices walk the palette
+    // in order and repeat the cycle so neighboring slices stay close.
     function pieColors(count) {
         const size = Math.max(0, Math.floor(Number(count) || 0));
         return Array.from({ length: size }, (_, index) => {
-            return FLAT_COLORS[PIE_COLOR_ORDER[index % PIE_COLOR_ORDER.length]];
+            const position = size >= FLAT_COLORS.length
+                ? index
+                : Math.round(index * FLAT_COLORS.length / size);
+            return FLAT_COLORS[position % FLAT_COLORS.length];
         });
     }
 
