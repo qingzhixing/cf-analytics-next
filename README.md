@@ -13,7 +13,7 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
 
 ## 🧩 Fork Status
 
-> This repository is a fork of **Codeforces Analytics (Pro Max)**, originally created by Wentao Tong and released under the MIT License. The upstream repository is archived and unmaintained; this fork is maintained independently and adds Firefox support while keeping the original Chrome/Edge functionality intact.
+> This repository is a fork of **Codeforces Analytics (Pro Max)**, originally created by Wentao Tong and released under the MIT License. The upstream repository is archived and unmaintained; this fork is maintained independently and adds Firefox support, a flat colorful dashboard style, and a browser-following dark mode while keeping the original Chrome/Edge functionality intact.
 
 ---
 
@@ -29,6 +29,8 @@ An intuitive, powerful browser extension for Chrome, Edge, and Firefox that enri
   - Unsolved problems tracker
   - Rating / timeline / moving-average / time-of-day / tag-weakness / difficulty dashboards
 - **High-Resolution Export**: Export complete, beautifully rendered analytics cards into a long image with one click (powered by `html2canvas`, with a small Firefox content-script compatibility patch).
+- **Flat Colorful Style**: Material Design 400 flat colors with left-aligned bold titles and right-side legends showing values (`name : value`) — no gradient-heavy styling, glows, or blurred glass.
+- **Dark Mode**: Optionally follows the browser/OS `prefers-color-scheme` setting automatically, with a persistent Auto / Light / Dark override in the chart settings; exported PNGs match the active theme.
 - **Interactive Charts**: Responsive and modern chart interactions powered by `Apache ECharts`.
 - **Bilingual Localization**: Native support for both English (`en`) and Simplified Chinese (`zh_CN`).
 - **Zero Configuration**: Built with pure vanilla JavaScript and Manifest V3 — no build steps required. Node.js is only needed for the optional tests and lint commands.
@@ -74,7 +76,7 @@ node --check content.js && node --check popup.js
 npx --yes web-ext lint --source-dir .
 ```
 
-Node.js 18+ is required for the built-in test runner. The test suite covers analytics aggregation, chart catalog/ordering, download helpers, and Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export).
+Node.js 18+ is required for the built-in test runner. The test suite covers analytics aggregation, chart catalog/ordering, flat theme tokens and dark-mode wiring (`tests/theme.test.mjs`), download helpers, and Firefox portability (manifest metadata, popup namespace fallback, html2canvas patch, Blob export).
 
 ---
 
@@ -87,6 +89,7 @@ cf-analytics-next/
 ├── src/                  # Shared, testable modules loaded before content.js
 │   ├── analytics.js      # Submission aggregation & streak calculations
 │   ├── chart-catalog.js  # Declarative chart list/order/width/settings metadata
+│   ├── theme.js          # Flat palette, light/dark theme tokens and resolver
 │   └── download.js       # Download helpers (Blob URL / data URL triggering)
 ├── popup.html            # Extension popup UI
 ├── popup.js              # Popup localization script (browser ?? chrome namespace)
@@ -113,6 +116,7 @@ cf-analytics-next/
 - [Firefox adaptation notes (Chinese)](docs/firefox-adaptation.md) — platform rules, html2canvas patch, verification record, known limitations, Tampermonkey feasibility.
 - [AMO release checklist (Chinese)](docs/amo-release.md) — packaging, signing/submission, reviewer notes, post-release checks.
 - [Firefox adaptation design (Chinese)](docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md).
+- [Flat theme & dark mode design (Chinese)](docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md) and its [implementation plan](docs/superpowers/plans/2026-12-17-flat-theme-dark-mode.md).
 
 ---
 
