@@ -1,0 +1,236 @@
+# Firefox 适配知识库
+
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
+> 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
+> AMO 发布清单：`docs/amo-release.md`
+
+## 1. 结论
+
+本扩展是纯 Manifest V3 的 content script + popup：
+
+- 没有 background / service worker；
+- `content.js` 没有调用任何 `chrome.*` 扩展 API；
+- 只有 `popup.js` 使用 i18n API；
+- 页面数据请求是 `codeforces.com` 同源请求。
+
+Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.js` 改用 `browser ?? chrome` 命名空间、把图片导出从 `data:` URL 改为 `canvas.toBlob` + Blob URL（实现抽到 `src/download.js`），并修补 `lib/html2canvas.min.js` 在 Firefox content script 下访问 about:blank iframe 触发的 `SecurityError`（见 3.8）。另外按用户要求完成了零构建重构：统计逻辑、图表目录、下载工具分别在 `src/analytics.js`、`src/chart-catalog.js`、`src/download.js`，测试在 `tests/`（Node 内置测试运行器）。
+
+## 2. 本项目现状核查（2026-12-17，已实施）
+
+| 位置 | 现状 | 处理 / Firefox 影响 |
+|---|---|---|
+| `manifest.json:8-18` | `browser_specific_settings.gecko`：id、strict_min_version 140.0、data_collection_permissions required none | 已加入（方案 A） |
+| `manifest.json:33-48` | content script 仅匹配 `*://codeforces.com/profile/*`；js 顺序：lib/echarts.min.js、lib/html2canvas.min.js、src/analytics.js、src/chart-catalog.js、src/download.js、content.js | 已加入重构模块；无 host_permissions |
+| `popup.js:5-6` | `const ext = globalThis.browser ?? globalThis.chrome;` 后调用 `ext.i18n.getMessage` | 已兼容 Firefox / Chrome |
+| `content.js:927-961` | init：同源 fetch `https://codeforces.com/api/user.status?handle=<profile>`；`status == "OK"` 才 `drawCharts`；`FAILED` 时静默结束；异常时 console.error + alert | 保持不改 |
+| `content.js:191-262` | 设置弹窗 + `localStorage` 键 `cf_analytics_settings` | 保持不改；Firefox content script 可用 |
+| `content.js:265-357` | 导出：标题追加 `@handle`、wrapper 临时 1200px、隐藏头部按钮、html2canvas、`canvas.toBlob` + `downloadBlob`、finally 恢复 | 已改为 Blob 导出，不依赖 data URL |
+| `src/download.js` | `CFDownload`：`triggerDownload`、`downloadDataUrl`、`downloadBlob`（Blob URL + 挂载 `<a>` 后点击 + 1000ms revoke，支持注入 URL/timer/document 便于测试） | 新增；Firefox 导出走 `downloadBlob` |
+| `lib/html2canvas.min.js` | 1.4.1；在 `toIFrame()` 中单处修补 `o.open()` 为 `(o.wrappedJSObject||o).open()` | 已修补，见 3.8；Chrome 回退原行为 |
+| `lib/echarts.min.js` | 5.4.3；压缩包存在 1 处 Function 构造器关键字（lint：`DANGEROUS_EVAL`） | 实机渲染与导出均正常，未观察到 CSP/eval 报错 |
+| `_locales/` | `en` + `zh_CN`，`default_locale: en` | 不改；popup 文案已在 Firefox / Chrome 实机核对 |
+| `content.js:157-182` | 容器挂载依赖页面已有 `document.getElementById("pageContent")` | 真实 CF profile 页面需含该节点（已在 mock 页面验证） |
+
+## 3. Firefox MV3 关键规则（与本扩展相关）
+
+### 3.1 主机权限与 content script
+
+- Firefox MV3 中 content script 只有在扩展获得对应主机权限后才会执行。
+- Firefox 127+ 会在安装提示中列出 `host_permissions` 和 `content_scripts` 里的域名，并在安装时授予；用户之后可随时撤销。
+- 本扩展的 manifest 没有显式 `host_permissions`；`content_scripts.matches` 已表达需要的站点范围。除非测试发现同源 API 请求被拦，否则不需要额外申请更大的主机权限。
+
+### 3.2 CORS / fetch
+
+- Firefox 101+ 的 MV3 content script 与页面遵循相同 CORS 规则；只有后台脚本具有跨域特权。
+- 本项目 fetch 目标与页面同为 `codeforces.com`，属于同源请求，因此无需迁移到 background 代发请求。
+
+### 3.3 background
+
+- Firefox MV3 使用 background event page，而不是 Chrome 的 service worker。
+- 本扩展没有 background，不涉及该差异。
+
+### 3.4 i18n
+
+- Firefox 提供 `browser.i18n`；`chrome.i18n` 在 Firefox 中通常也以兼容形式存在，但不应依赖。
+- 已采用写法：`const ext = globalThis.browser ?? globalThis.chrome; ext.i18n.getMessage(...)`。
+
+### 3.5 CSP / eval
+
+- MV3 扩展上下文禁止 `eval` / `new Function`（MDN Content scripts 文档明确说明 content script 中不可用）。
+- Firefox 162.0.1 实机加载后 ECharts 5.4.3 图表渲染、设置、导出均正常，未出现 CSP/eval 报错；web-ext lint 仍对 `lib/echarts.min.js:45` 报 1 条 `DANGEROUS_EVAL` warning（Function 构造器），属于未触发的 vendor 分支，已在 AMO reviewer notes 说明。
+- 若未来升级 ECharts 后出现 CSP 错误，记录完整报错定位到具体 vendor 调用，再决定更换版本或处理 load 策略。
+
+### 3.6 持久化
+
+- `localStorage` 属于 Codeforces 页面源，与 Chrome 行为一致；无需改用 `storage.local`。
+- 如果用 `storage.local` 替代，会影响现有用户设置数据的读取位置，属于非必要改动。
+
+### 3.7 图标
+
+- 现有 16/48/128 图标 Firefox 可接受；可额外补 32/96 以改善高分屏显示，但非适配必需。
+
+### 3.8 html2canvas 在 Firefox content script 中的 SecurityError（本项目特有问题）
+
+- 症状：Firefox 中点击导出后弹出失败提示；catch 捕获到 `SecurityError: The operation is insecure.`，栈顶指向 `lib/html2canvas.min.js` 的 `toIFrame()`。
+- 原因：`toIFrame()` 创建 about:blank `<iframe>` 后调用 `o.open(); o.write(...)`；在 Firefox content script 的 Xray/sandbox 环境中，访问该 iframe 的 document 被视为跨源，`o.open()` 抛 SecurityError。参见 Mozilla bug 1613779 与 html2canvas issue #1184。
+- 修复：把压缩包内唯一一处 `return o.open(),o.write(` 替换为 `return (o.wrappedJSObject||o).open(),o.write(`。Chrome 中 `wrappedJSObject` 为 `undefined`，回退到原来的 `o.open()`；不影响 Chrome 行为。文件从 198,689 B 变为 198,710 B。
+- 回归保护：`tests/firefox-port.test.mjs` 断言 `(o.wrappedJSObject||o).open()` 存在且旧的 `return o.open(),o.write(` 不存在。
+- 维护提示：升级 html2canvas 时需重新检查并应用该补丁，并在 `docs/amo-release.md` 的 reviewer notes 说明本地修改。
+- 参考：https://bugzilla.mozilla.org/show_bug.cgi?id=1613779 ；https://github.com/niklasvh/html2canvas/issues/1184
+
+## 4. manifest 目标字段（已采用）
+
+```json
+"browser_specific_settings": {
+  "gecko": {
+    "id": "cf-analytics-pro-max@qingzhixing.dev",
+    "strict_min_version": "140.0",
+    "data_collection_permissions": {
+      "required": ["none"]
+    }
+  }
+}
+```
+
+说明：
+
+- `gecko.id`：MV3 签名必需，AMO 不会自动分配；现已确定采用 `cf-analytics-pro-max@qingzhixing.dev`，首次提交前如需更换应尽快决定，发布后保持稳定。
+- `strict_min_version: "140.0"`：`data_collection_permissions` 从 Firefox 140 起支持；同时避开 Firefox 109–126 的 MV3 主机权限授予行为。本机 Firefox 为 162.0.1。
+- `data_collection_permissions.required: ["none"]`：2025-11-03 起，新扩展提交 AMO 必须声明数据收集；本扩展不向开发者或分析服务发送个人数据。向 `codeforces.com` 发起的同源 API 请求是页面公开数据，不构成对开发者的数据收集。若审核有不同理解，再按 AMO 反馈调整。
+- Chrome 会忽略/警告不认识的 `browser_specific_settings` 键；Chrome 158 加载、渲染、导出和 popup 回归均已通过（未单独核对 chrome://extensions 是否显示未知键提示）。若要求 Chrome 完全无警告，改用双 manifest 构建方案。
+
+## 5. 本地加载与调试
+
+### 临时安装（不需要签名）
+
+1. Firefox 地址栏打开 `about:debugging#/runtime/this-firefox`。
+2. 点击 "Load Temporary Add-on…"。
+3. 选择仓库根目录的 `manifest.json`。
+4. 打开 `https://codeforces.com/profile/<handle>`，用 DevTools Console 查看输出。
+5. 修改文件后，在 `about:debugging` 里点击 Reload。
+
+### 使用 web-ext（可选）
+
+本机 Node 25.8.2 / npm 11.21.0 / Python 3.13.7；Firefox 162.0.1 位于 `C:/Program Files/Mozilla Firefox/firefox.exe`；`web-ext` 未全局安装，可用 `npx`（首次会下载 web-ext 10.x）：
+
+```bash
+node --test tests/*.test.mjs
+node --check content.js && node --check popup.js
+npx --yes web-ext lint --source-dir . --output json > "$TEMP/cf-lint.json"
+npx --yes web-ext run --source-dir . --firefox "/c/Program Files/Mozilla Firefox/firefox.exe"
+npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overwrite-dest --ignore-files "docs" "docs/**" "tests" "tests/**" "assets" "assets/**" "README.md" "LICENSE" "privacy-policy.md" ".git" ".git/**" "web-ext-artifacts" "web-ext-artifacts/**"
+```
+
+注意：`node --test tests` 在 Node 25 下可能报 MODULE_NOT_FOUND，请使用通配 `tests/*.test.mjs`。`web-ext build` 默认打包仓库内所有文件，必须用 `--ignore-files` 排除 `docs`/`docs/**`、`tests`/`tests/**`、`assets`/`assets/**`、`README.md`、`LICENSE`、`privacy-policy.md`、`.git`/`.git/**`、`web-ext-artifacts`/`web-ext-artifacts/**`（只写 `docs/**` 会残留空目录条目；已在 2026-12-17 验证同时写目录名与通配后 zip 只剩 20 个扩展文件）；若参数不生效，按 `docs/amo-release.md` 的 staging 目录方案。不要在仓库内生成 lint 报告或构建产物（产物放 `web-ext-artifacts/` 且不要提交，lint 输出放临时目录）。
+
+## 6. 验证清单
+
+- [x] `npx web-ext lint` 0 error / 0 notice / 19 warnings（warning 逐条记录见 11.1，均可解释）
+- [x] Firefox 临时加载成功（Marionette `Addon:Install` 临时安装仓库目录，无 manifest 错误）
+- [x] 图表渲染：本地 mock profile 页面 + 真实 `user.status` 数据下 15 个 canvas、17 个 dashboard 节点、宽度/布局与标题正确（真实 codeforces.com 页面被本机网络 Cloudflare 拦，列入手动待办）
+- [x] 加载遮罩在渲染完成后消失；不存在的 handle（API FAILED）无 wrapper、无遮罩、无图表、无未捕获错误
+- [x] API 异常（网络/限流）分支未在浏览器中触发；代码路径保留原有 alert + console.error + finally hideLoading（手动验收可断网重试）
+- [x] 设置弹窗 17 个 checkbox（16 图表 + liteMode）；关闭 `tagsChart` 后重绘为 14 canvas 并写入 localStorage，恢复后 15 canvas
+- [x] 中英文切换：标题、统计摘要、未解决题列表与按钮/chart 标题切换正常，再切回英文正常
+- [x] 导出图片成功下载 `CF_Stats_tourist.png`，大图（2400×9902，约 3.09 MB）内容完整、PNG 签名正确；导出后标题/头部/宽度/按钮状态/15 canvas 全部恢复
+- [x] Popup 在 Firefox 实机打开：标题、中文文案、两个链接正确；Chrome 同样通过
+- [x] Chrome 加载同一份 manifest 与代码，渲染/中文/设置/导出/popup/未知 handle 全部回归通过，`ERROR_EVENTS(0)`
+- [x] 渲染/导出过程中未观察到 CSP/eval 报错（lint 仍有 ECharts `DANGEROUS_EVAL` warning）
+- [ ] 在真实 `https://codeforces.com/profile/<handle>` 页面（通过 about:debugging 或已签名包）完成手工烟雾测试
+- [ ] 在 `about:addons` 手工核对权限列表（应仅 codeforces.com）并测试撤销后页面行为
+- [ ] Microsoft Edge 实机回归
+
+## 7. AMO 发布与签名
+
+永久安装（普通 Release Firefox）需要 Mozilla 签名；`about:debugging` 临时加载不需要签名。可执行的发布步骤、打包命令、reviewer notes 模板、发布后检查与回滚见 `docs/amo-release.md`。要点：
+
+1. **扩展 ID**：已采用 `cf-analytics-pro-max@qingzhixing.dev`（MV3 必需，首次提交后保持稳定）。
+2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
+3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
+4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.3，Apache-2.0）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 需说明版本、官方来源、许可证与补丁内容。
+5. **版本号**：每次重新签名/提交需递增 `manifest.json` 的 `version`；当前 2.4.1。
+6. **隐私政策**：`privacy-policy.md` 声明不收集个人数据、仅在本地处理；提交前部署为公开 URL 并补全占位联系信息。
+7. **README**：已补 Firefox 安装方式与文档链接；AMO 上架后再补商店链接。
+
+## 8. 常见问题
+
+- **Content script 完全不执行**：确认 URL 匹配 `*://codeforces.com/profile/*`；检查 Firefox 版本 ≥ 140；在 `about:addons` 中检查该扩展的主机权限是否被允许。
+- **Popup 文案为空/报错**：检查 `browser`/`chrome` 命名空间访问；`popup.js` 已使用 `globalThis.browser ?? globalThis.chrome`。
+- **导出失败**：若 console 报 `SecurityError: The operation is insecure.`，确认 `lib/html2canvas.min.js` 中含有 `(o.wrappedJSObject||o).open()`（见 3.8）；若为 Blob 下载问题，检查 `src/download.js` 的 `URL.createObjectURL/revokeObjectURL` 与 `<a>` 是否挂载后点击。
+- **web-ext 未安装**：使用 `npx --yes web-ext ...`，首次运行需要网络下载。
+- **ECharts 报 CSP 错误**：记录完整报错定位到具体 vendor 调用，再决定更换 ECharts 构建或调整加载策略。
+
+## 9. Tampermonkey / Violentmonkey 油猴脚本可行性
+
+结论：**可以**，而且 `content.js` 几乎可以直接复用。
+
+- `content.js` 是自包含 IIFE，没有 `chrome.*` / `browser.*` 调用、没有 `import/export`、没有依赖扩展页面的资源。
+- 数据请求是同源 `fetch`，设置用页面 `localStorage`；在油猴脚本 `@grant none` 下与普通页面脚本行为一致。
+- 图表设置、语言切换、图片导出都在 `content.js` 内，不依赖扩展 popup；popup 只提供 i18n 文案和两个链接，油猴版可以省略（或后续补一个悬浮入口）。
+- 需要额外准备的内容只有：
+  1. UserScript 元数据头（`@match https://codeforces.com/profile/*`、`@run-at document-end`、`@grant none`）；
+  2. 前置加载 ECharts、html2canvas 与 `src/*.js`：用固定版本的 `@require`（需要联网）或直接拼接进 `.user.js`（离线可用；当前两个库 + content.js + src 约 1.28 MB）。注意 `src/*.js` 依赖 `globalThis.CFAnalytics/CFChartCatalog/CFDownload`。
+- 建议后续用一个独立打包脚本从同一份源码生成 `.user.js`，避免维护两份逻辑；它属于独立交付物，不混入本次 Firefox manifest 适配。
+- 注意事项：Tampermonkey/Violentmonkey 的执行环境与扩展 content script 不完全相同，仍需实机验证图表渲染、图片导出和 Codeforces 页面 CSP；油猴脚本不需要 AMO 签名。
+
+## 10. 参考资料
+
+- MDN：browser_specific_settings（含 `gecko.id`、`strict_min_version`、`data_collection_permissions`）：https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings
+- MDN：Content scripts（主机权限、MV3 CORS、eval 限制）：https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts
+- Extension Workshop：Manifest V3 migration guide（Firefox 127+ 主机权限授予行为）：https://extensionworkshop.com/documentation/develop/manifest-v3-migration-guide/
+- Extension Workshop：Firefox built-in consent for data collection and transmission（Firefox 140+）：https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/
+- Mozilla Add-ons Blog：data collection consent changes（2025-11-03 起新提交要求）：https://blog.mozilla.org/addons/2025/10/23/data-collection-consent-changes-for-new-firefox-extensions/
+- Mozilla Bugzilla 1613779（content script iframe document access）：https://bugzilla.mozilla.org/show_bug.cgi?id=1613779
+- html2canvas issue #1184（Firefox content script SecurityError / wrappedJSObject 修复）：https://github.com/niklasvh/html2canvas/issues/1184
+
+## 11. 验证记录（2026-12-17）
+
+环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
+
+### 11.1 自动化
+
+- `node --test tests/*.test.mjs`：15/15 通过（tests/analytics.test.mjs 4、tests/chart-catalog.test.mjs 4、tests/download.test.mjs 3、tests/firefox-port.test.mjs 4）。
+- `node --check content.js && node --check popup.js` 及 `node --check src/*.js`：通过。
+- `manifest.json` JSON 解析通过。
+- `npx --yes web-ext lint --source-dir . --output json > <temp>/cf-lint.json`：0 errors / 0 notices / 19 warnings（`--output-file`/`--output-dir` 不是 web-ext 10 的 lint 参数，JSON 走 stdout）。warning 原文摘要：
+  - 1 条 `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`（manifest.json）：`data_collection_permissions` 需要 Firefox for Android 142，而 `strict_min_version` 为 140；仅影响 Android，桌面 Firefox 不受影响。
+  - 17 条 `UNSAFE_VAR_ASSIGNMENT`：content.js 166:9、200:21、212:17、224:17、364:9、833:9、852:9、896:9（`innerHTML` / `insertAdjacentHTML` 组装静态模板与已由本地数据生成的 HTML）；lib/html2canvas.min.js 20:132666；lib/echarts.min.js 45:200928、751679（document.write）、756219、757810、758873、758890、774616、774812。
+  - 1 条 `DANGEROUS_EVAL`：lib/echarts.min.js 45:441553，"The Function constructor is eval."。运行时未触发（Firefox 与 Chrome 图表均正常渲染）。
+- `git diff --check`：通过（最终收尾时执行）。
+
+### 11.2 Firefox 162.0.1（headless Marionette + 本地 mock）
+
+本机直接访问真实 `https://codeforces.com/profile/...` 会返回 Cloudflare 验证页（title "请稍候…"），content script 不会执行。因此用本地测试夹具：
+
+- 本地 HTTP 代理监听 `127.0.0.1:8888`，Firefox 设置 `network.proxy.type=1`；`http://codeforces.com/profile/tourist` 返回含 `#pageContent` 的 mock 页面；HTTPS `CONNECT codeforces.com:443` 原样隧道到真实 Codeforces，API 走真实网络并使用真实 `user.status` fixture（缓存于临时目录 `tourist.json`）。
+- 通过 Marionette `Addon:Install` 临时安装仓库根目录；页面 URL 为 `http://codeforces.com/profile/tourist`（`*://` 匹配、同源 API fetch）。
+- 结果：15 个 canvas、17 个 dashboard 节点（15 图表 + 统计摘要 + 未解决题）；1440 视口下 100% 图表宽 1160px、49% 图表宽 568px；统计摘要 Total Submissions 5529 / Solved 3068 / Max Streak 97 / Points 3438420 / AC Rate 61.3% / Highest Rating 3500；未解决题 Total 107；标题与中文切换（h2 "CF 解题数据可视化"、统计摘要/总提交数/未解决题目）正常；设置弹窗 17 个 checkbox，关闭 tagsChart 后 14 canvas，恢复 15；导出 `CF_Stats_tourist.png` 3,089,664 B、2400×9902、PNG 签名正确，导出后按钮/标题/宽度/头部恢复、15 canvas；全页截图（1440×5103）与导出图人工查看布局完整。
+- 未知 handle（`nouser_cf_smoke_xyz`，API 返回 FAILED）：wrapper=false、mask=false、canvases=0、页面正常显示 mock profile 标题。
+- Popup：headless 下用 `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` 启动 Firefox，Marionette `Marionette:SetContext` 切到 chrome 上下文，`gBrowser.addTab(moz-extension://<uuid>/popup.html, {triggeringPrincipal: systemPrincipal})` 打开并读取：title "CF Analytics"，h3 "CF 分析助手 Pro Max"（系统中文 locale），中文 desc，两个链接正确，body 310×226；截图保存在临时目录。
+- html2canvas 首次导出失败：catch 捕获 `SecurityError: The operation is insecure.`，按 3.8 修补后 clean 与 after-settings 两次导出均成功；`tests/firefox-port.test.mjs` 增加断言。
+
+### 11.3 Chrome 158.0.8127.108（headless + 本地 HTTPS mock）
+
+- 本地 HTTPS server 监听 `127.0.0.1:443`（自签证书 CN=codeforces.com），Chrome 参数 `--headless=new --ignore-certificate-errors --host-resolver-rules=MAP codeforces.com 127.0.0.1 --enable-unsafe-extension-debugging --remote-debugging-port=...`；真实 `user.status` fixture；通过 CDP `Extensions.loadUnpacked` 加载仓库目录（返回扩展 id，无加载错误）。
+- 结果：`https://codeforces.com/profile/tourist` 下 wrapper、15 canvas、17 节点、100%=1160px / 49%=568px、统计摘要数值同上、未解决 107；中文切换完整渲染（15 canvas + 中文统计摘要）；设置 17 checkbox、关 tagsChart→14 canvas（localStorage 写入）、恢复→15；导出 `CF_Stats_tourist.png` 3,944,142 B、2400×9884、PNG 签名正确，导出后全部状态恢复；Popup 中文标题/描述/链接正确（310×218）；未知 handle API FAILED 时 wrapper=false、mask=false、0 canvas；`ERROR_EVENTS(0)`。
+- 初次尝试用 HTTP 代理时 Chrome 因 HSTS 将请求升级为 HTTPS 并命中 Cloudflare 挑战，改用上述 HTTPS mock 后通过；这不是扩展缺陷。
+
+### 11.4 验证局限与未完成项
+
+- 真实 `codeforces.com/profile/*` 页面（Cloudflare 挑战）未能在本机自动化中直接验证；mock 页面只提供 `#pageContent` 与 profile 标题，真实 CF 页面 DOM 需人工复核（尤其是 `#pageContent` 是否存在、布局/高度、滚动表现）。
+- API 网络异常/限流触发的 alert 分支、进度条动画未单独自动化断言；代码路径保持原实现。
+- Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
+- `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
+- Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
+- AMO 账号登录、密钥生成、签名、提交审核与上架未执行；浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式发布前应按 `docs/amo-release.md` 复测。
+
+## 12. 后续手动验收步骤（建议）
+
+1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、15 个图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
+3. 打开设置关闭任意图表并刷新页面，确认设置持久化；切换中英文；执行导出并用看图工具确认长图完整。
+4. 点击工具栏 popup，确认文案与链接。
+5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
+6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
+7. 按 `docs/amo-release.md` 构建并提交 AMO。

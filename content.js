@@ -1,6 +1,10 @@
 (function () {
     'use strict';
 
+    const { processSubmissions } = globalThis.CFAnalytics;
+    const chartCatalog = globalThis.CFChartCatalog;
+    const { downloadBlob } = globalThis.CFDownload;
+
     // --- 国际化 (i18n) 配置 ---
     let currentLang = 'en';
     const i18n = {
@@ -53,7 +57,8 @@
             settingsTitle: 'Chart Display Settings',
             settingsSave: 'Save',
             settingsCancel: 'Cancel',
-            liteMode: 'Lite Mode (Disable heavy graphics/filters)'
+            liteMode: 'Lite Mode (Disable heavy graphics/filters)',
+            statsSummary: 'Statistics Summary'
         },
         zh: {
             loading: '正在加载分析数据 (Pro Max)...',
@@ -104,7 +109,8 @@
             settingsTitle: '图表显示设置',
             settingsSave: '保存',
             settingsCancel: '取消',
-            liteMode: '低配模式 (禁用重度图效/滤镜)'
+            liteMode: '低配模式 (禁用重度图效/滤镜)',
+            statsSummary: '统计摘要'
         }
     };
 
@@ -160,7 +166,7 @@
         container.innerHTML = `
             <div id="cf-header-bar" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 15px;">
                 <h2 style="margin: 0; color: #3b5998; font-weight: bold;">${t('titleText')}</h2>
-                <div style="display: flex; gap: 10px;">
+                <div id="cf-header-actions" style="display: flex; gap: 10px;">
                     <button id="cf-settings-btn" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #17a2b8; background: #17a2b8; color: white; font-weight: bold; transition: background 0.2s;">
                         ${t('btnSettings')}
                     </button>
@@ -186,29 +192,12 @@
             let modal = document.getElementById('cf-settings-modal');
             const populateList = (list) => {
                 list.innerHTML = '';
-                const chartKeys = [
-                    { id: 'timelineChart', label: t('timeline') },
-                    { id: 'ratingChart', label: t('ratings') },
-                    { id: 'tagsChart', label: t('tags') },
-                    { id: 'langChart', label: t('lang') },
-                    { id: 'verdictChart', label: t('verdict') },
-                    { id: 'attemptsChart', label: t('attempts') },
-                    { id: 'participantChart', label: t('participant') },
-                    { id: 'performanceChart', label: t('performance') },
-                    { id: 'memoryChart', label: t('memoryPerf') },
-                    { id: 'speedChart', label: t('speed') },
-                    { id: 'maChart', label: t('maRating') },
-                    { id: 'timeOfDayChart', label: t('timeOfDay') },
-                    { id: 'weaknessChart', label: t('weakness') },
-                    { id: 'langDiffChart', label: t('langDiff') },
-                    { id: 'errorDiagChart', label: t('errorDiag') },
-                    { id: 'unsolvedChart', label: t('unsolved', {n: '?'}) }
-                ];
-                chartKeys.forEach(item => {
+                chartCatalog.filter(item => !item.always).forEach(item => {
                     const label = document.createElement('label');
                     label.style.cssText = 'display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;';
                     const checked = userSettings[item.id] !== false ? 'checked' : '';
-                    label.innerHTML = `<input type="checkbox" data-id="${item.id}" ${checked}> <span>${item.label}</span>`;
+                    const labelText = t(item.labelKey, item.settingsParams || {});
+                    label.innerHTML = `<input type="checkbox" data-id="${item.id}" ${checked}> <span>${labelText}</span>`;
                     list.appendChild(label);
                 });
 
@@ -280,37 +269,28 @@
             btn.disabled = true;
             btn.style.opacity = '0.7';
 
-            try {
-                const wrapper = document.getElementById('cf-analytics-wrapper');
-                const handle = window.location.pathname.split('/').pop();
+            const wrapper = document.getElementById('cf-analytics-wrapper');
+            const handle = window.location.pathname.split('/').pop();
+            const headerBtns = wrapper ? wrapper.querySelector('#cf-header-actions') : null;
+            const titleEl = wrapper ? wrapper.querySelector('h2') : null;
+            const originalTitle = titleEl ? titleEl.innerText : '';
+            const originalWidth = wrapper ? wrapper.style.width : '';
+            const originalMaxWidth = wrapper ? wrapper.style.maxWidth : '';
+            let legendModified = false;
 
-                // 隐藏按钮
-                const headerBtns = wrapper.querySelector('div[style*="gap: 10px"]');
-                if (headerBtns) headerBtns.style.display = 'none';
-
-                // 修改标题加入用户名
-                const titleEl = wrapper.querySelector('h2');
-                const originalTitle = titleEl.innerText;
-                titleEl.innerText = `${originalTitle} @${handle}`;
-
-                // 强制宽度
-                const originalWidth = wrapper.style.width;
-                const originalMaxWidth = wrapper.style.maxWidth;
-                wrapper.style.width = '1200px';
-                wrapper.style.maxWidth = '1200px';
-
-                // 为截图修改图表样式：将数值放入图例
+            const setPieLegendExportMode = (enabled) => {
                 chartInstances.forEach(chart => {
-                    if (chart) {
-                        const option = chart.getOption();
-                        if (option.series && option.series[0] && option.series[0].type === 'pie') {
+                    if (!chart) return;
+                    const option = chart.getOption();
+                    if (option.series && option.series[0] && option.series[0].type === 'pie') {
+                        if (enabled) {
                             const data = option.series[0].data;
                             chart.setOption({
                                 legend: {
                                     // 自定义图例文字，格式：名字: 数量
                                     formatter: function (name) {
                                         const item = data.find(d => d.name === name);
-                                        return item ? `${name}: ${item.value}` : name;
+                                        return item ? name + ': ' + item.value : name;
                                     },
                                     textStyle: {
                                         width: 150, // 稍微拉宽防止数字被省略号截断
@@ -319,10 +299,33 @@
                                 },
                                 series: [{ label: { show: false } }] // 确保外面的蜘蛛网线关闭
                             });
+                            legendModified = true;
+                        } else {
+                            chart.setOption({
+                                legend: {
+                                    formatter: '{name}', // 恢复默认图例只显示名字
+                                    textStyle: { width: 100, overflow: 'truncate' }
+                                }
+                            });
                         }
-                        chart.resize();
                     }
+                    chart.resize();
                 });
+            };
+
+            try {
+                if (!wrapper || !titleEl) throw new Error('Dashboard container not found');
+
+                if (headerBtns) headerBtns.style.display = 'none';
+
+                titleEl.innerText = originalTitle + ' @' + handle;
+
+                // 强制宽度
+                wrapper.style.width = '1200px';
+                wrapper.style.maxWidth = '1200px';
+
+                // 为截图修改图表样式：将数值放入图例
+                setPieLegendExportMode(true);
 
                 await new Promise(r => setTimeout(r, 800));
 
@@ -333,38 +336,20 @@
                     width: 1200
                 });
 
-                // 恢复原状
-                wrapper.style.width = originalWidth;
-                wrapper.style.maxWidth = originalMaxWidth;
-                titleEl.innerText = originalTitle;
-                if (headerBtns) headerBtns.style.display = 'flex';
-
-                chartInstances.forEach(chart => {
-                    if (chart) {
-                        const option = chart.getOption();
-                        if (option.series && option.series[0] && option.series[0].type === 'pie') {
-                            chart.setOption({
-                                legend: {
-                                    formatter: '{name}', // 恢复默认图例只显示名字
-                                    textStyle: { width: 100, overflow: 'truncate' }
-                                }
-                            });
-                        }
-                        chart.resize();
-                    }
-                });
-
-                // 触发下载
-                const imgData = canvas.toDataURL('image/png');
-                const a = document.createElement('a');
-                a.href = imgData;
-                a.download = `CF_Stats_${handle}.png`;
-                a.click();
-
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('Failed to generate PNG blob');
+                downloadBlob(blob, 'CF_Stats_' + handle + '.png');
             } catch (err) {
                 console.error(t('genErrorConsole'), err);
                 alert(t('genErrorAlert'));
             } finally {
+                if (wrapper) {
+                    wrapper.style.width = originalWidth;
+                    wrapper.style.maxWidth = originalMaxWidth;
+                }
+                if (titleEl) titleEl.innerText = originalTitle;
+                if (headerBtns) headerBtns.style.display = 'flex';
+                if (legendModified) setPieLegendExportMode(false);
                 btn.innerText = originalText;
                 btn.disabled = false;
                 btn.style.opacity = '1';
@@ -385,115 +370,58 @@
         initDashboardContainer(res);
 
         const yieldToMain = () => new Promise(r => setTimeout(r, 0));
+        const localizeData = (dataObj) => {
+            const localized = {};
+            for (const [key, value] of Object.entries(dataObj || {})) {
+                localized[t(key)] = value;
+            }
+            return localized;
+        };
 
-        if (isChartEnabled('timelineChart')) {
-            updateProgress(t('loadingDraw', { chart: t('timeline') }), 1);
-            await yieldToMain();
-            drawTimelineChart('timelineChart', t('timeline'), res.timeline, '100%');
-        }
-        
-        if (isChartEnabled('ratingChart')) {
-            updateProgress(t('loadingDraw', { chart: t('ratings') }), 1);
-            await yieldToMain();
-            drawBarChart('ratingChart', t('ratings'), res.rating, '100%');
-        }
+        for (const spec of chartCatalog) {
+            if (!spec.always && !isChartEnabled(spec.id)) continue;
 
-        const localizedAttempts = {};
-        for (const [key, value] of Object.entries(res.attempts)) {
-            localizedAttempts[t(key)] = value;
-        }
+            const params = spec.kind === 'unsolved' ? { n: Object.keys(res.unsolved || {}).length } : {};
+            const title = t(spec.labelKey, params);
+            updateProgress(t('loadingDraw', { chart: title }), 1);
+            await yieldToMain();
 
-        if (isChartEnabled('tagsChart')) {
-            updateProgress(t('loadingDraw', { chart: t('tags') }), 1);
-            await yieldToMain();
-            drawPieChart('tagsChart', t('tags'), res.tags);
-        }
-        
-        if (isChartEnabled('langChart')) {
-            updateProgress(t('loadingDraw', { chart: t('lang') }), 1);
-            await yieldToMain();
-            drawPieChart('langChart', t('lang'), res.lang);
-        }
-        
-        if (isChartEnabled('verdictChart')) {
-            updateProgress(t('loadingDraw', { chart: t('verdict') }), 1);
-            await yieldToMain();
-            drawPieChart('verdictChart', t('verdict'), res.verdicts);
-        }
-        
-        if (isChartEnabled('attemptsChart')) {
-            updateProgress(t('loadingDraw', { chart: t('attempts') }), 1);
-            await yieldToMain();
-            drawPieChart('attemptsChart', t('attempts'), localizedAttempts);
-        }
-        
-        if (isChartEnabled('participantChart')) {
-            updateProgress(t('loadingDraw', { chart: t('participant') }), 1);
-            await yieldToMain();
-            drawPieChart('participantChart', t('participant'), res.participantType);
-        }
-        
-        if (isChartEnabled('performanceChart')) {
-            updateProgress(t('loadingDraw', { chart: t('performance') }), 1);
-            await yieldToMain();
-            drawScatterChart('performanceChart', t('performance'), res.performance, 'time');
-        }
-        
-        if (isChartEnabled('memoryChart')) {
-            updateProgress(t('loadingDraw', { chart: t('memoryPerf') }), 1);
-            await yieldToMain();
-            drawScatterChart('memoryChart', t('memoryPerf'), res.memoryPerformance, 'memory');
-        }
-        
-        if (isChartEnabled('speedChart')) {
-            updateProgress(t('loadingDraw', { chart: t('speed') }), 1);
-            await yieldToMain();
-            drawSpeedChart('speedChart', t('speed'), res.speedAnalysis, '49%');
-        }
-        
-        if (isChartEnabled('maChart')) {
-            updateProgress(t('loadingDraw', { chart: t('maRating') }), 1);
-            await yieldToMain();
-            drawMACurveChart('maChart', t('maRating'), res.movingAverage, '100%');
-        }
-        
-        if (isChartEnabled('timeOfDayChart')) {
-            updateProgress(t('loadingDraw', { chart: t('timeOfDay') }), 1);
-            await yieldToMain();
-            drawTimeOfDayChart('timeOfDayChart', t('timeOfDay'), res.timeOfDay, '100%');
-        }
-        
-        if (isChartEnabled('weaknessChart')) {
-            updateProgress(t('loadingDraw', { chart: t('weakness') }), 1);
-            await yieldToMain();
-            drawTagWeaknessChart('weaknessChart', t('weakness'), res.tagAttemptsAvg, '100%');
-        }
-        
-        if (isChartEnabled('langDiffChart')) {
-            updateProgress(t('loadingDraw', { chart: t('langDiff') }), 1);
-            await yieldToMain();
-            drawBarChart('langDiffChart', t('langDiff'), res.langDifficulty, '49%');
-        }
-        
-        const localizedErrorDiag = {};
-        for (const [key, value] of Object.entries(res.errorDiagnosis)) {
-            localizedErrorDiag[t(key)] = value;
-        }
-        
-        if (isChartEnabled('errorDiagChart')) {
-            updateProgress(t('loadingDraw', { chart: t('errorDiag') }), 1);
-            await yieldToMain();
-            drawPieChart('errorDiagChart', t('errorDiag'), localizedErrorDiag);
-        }
+            const data = spec.localizeKeys ? localizeData(res[spec.dataKey]) : res[spec.dataKey];
 
-        updateProgress(t('loadingDraw', { chart: currentLang === 'zh' ? '统计摘要' : 'Statistics Summary' }), 1);
-        await yieldToMain();
-        drawStatsSummary(res.stats);
-        
-        if (isChartEnabled('unsolvedChart')) {
-            updateProgress(t('loadingDraw', { chart: t('unsolved', { n: res.unsolved.length }) }), 1);
-            await yieldToMain();
-            drawUnsolvedChart(res.unsolved);
+            switch (spec.kind) {
+                case 'timeline':
+                    drawTimelineChart(spec.id, title, data, spec.width);
+                    break;
+                case 'bar':
+                    drawBarChart(spec.id, title, data, spec.width);
+                    break;
+                case 'pie':
+                    drawPieChart(spec.id, title, data, spec.width);
+                    break;
+                case 'scatter':
+                    drawScatterChart(spec.id, title, data, spec.metric, spec.width);
+                    break;
+                case 'speed':
+                    drawSpeedChart(spec.id, title, data, spec.width);
+                    break;
+                case 'ma':
+                    drawMACurveChart(spec.id, title, data, spec.width);
+                    break;
+                case 'timeOfDay':
+                    drawTimeOfDayChart(spec.id, title, data, spec.width);
+                    break;
+                case 'weakness':
+                    drawTagWeaknessChart(spec.id, title, data, spec.width);
+                    break;
+                case 'summary':
+                    drawStatsSummary(res.stats);
+                    break;
+                case 'unsolved':
+                    drawUnsolvedChart(data);
+                    break;
+                default:
+                    console.warn('Unknown chart kind:', spec.kind);
+            }
         }
     }
 
@@ -556,9 +484,9 @@
         });
     }
 
-    function drawPieChart(id, titleText, dataObj) {
+    function drawPieChart(id, titleText, dataObj, width = '49%') {
         if (Object.keys(dataObj).length === 0) return;
-        const chartDom = createChartContainer(id, '49%');
+        const chartDom = createChartContainer(id, width);
         const myChart = echarts.init(chartDom);
         chartInstances.push(myChart);
 
@@ -692,9 +620,9 @@
         });
     }
 
-    function drawScatterChart(id, titleText, dataArr, metric) {
+    function drawScatterChart(id, titleText, dataArr, metric, width = '49%') {
         if (dataArr.length === 0) return;
-        const chartDom = createChartContainer(id, '49%');
+        const chartDom = createChartContainer(id, width);
         const myChart = echarts.init(chartDom);
         chartInstances.push(myChart);
 
@@ -874,7 +802,7 @@
         
         const div = `
             <div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" style="width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box;">
-                <h4 style="font-size: 1.2em; color: #333; font-weight: bold; margin-bottom: 1em;">📊 ${currentLang === 'zh' ? '统计摘要' : 'Statistics Summary'}</h4>
+                <h4 style="font-size: 1.2em; color: #333; font-weight: bold; margin-bottom: 1em;">📊 ${t('statsSummary')}</h4>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
                     <div style="background: #ffffff; padding: 15px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-left: 4px solid #0073e6; transition: all 0.3s; cursor: default;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(0,0,0,0.1)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.05)';">
                         <div style="font-size: 0.9em; color: #666; margin-bottom: 5px;">${currentLang === 'zh' ? '总提交数' : 'Total Submissions'}</div>
@@ -922,231 +850,6 @@
                 </div>
             </div>`;
         document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
-    }
-
-    // --- 数据处理逻辑 ---
-    function processSubmissions(submissions) {
-        submissions.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
-
-        const res = { 
-            rating: {}, 
-            tags: {}, 
-            lang: {}, 
-            unsolved: {}, 
-            verdicts: {}, 
-            participantType: {}, 
-            attempts: {}, 
-            timeline: {}, 
-            performance: [],
-            memoryPerformance: [],
-            speedAnalysis: {},
-            movingAverage: [],
-            tagAttemptsAvg: {},
-            timeOfDay: new Array(24).fill(0),
-            errorDiagnosis: {},
-            langDifficulty: {},
-            stats: {
-                totalSubmissions: 0,
-                solvedProblems: 0,
-                maxStreak: 0,
-                totalPoints: 0,
-                acRate: 0,
-                highestRating: 0
-            }
-        };
-        const acRatingsTimeline = [];
-        const tagTriesAgg = {};
-        const langRatingAgg = {};
-        const problemState = new Map();
-        const solvedProblems = new Map();
-        const dailySubmissions = new Map();
-        let totalAC = 0;
-        let totalSubmissions = submissions.length;
-
-        submissions.forEach(sub => {
-            const problem = sub.problem;
-            if (!problem || !problem.contestId) return;
-            const problemId = `${problem.contestId}${problem.index}`;
-
-            // Count total submissions
-            res.stats.totalSubmissions++;
-
-            let v = sub.verdict;
-            if (v) {
-                if (v === 'WRONG_ANSWER') v = 'WA';
-                else if (v === 'TIME_LIMIT_EXCEEDED') v = 'TLE';
-                else if (v === 'MEMORY_LIMIT_EXCEEDED') v = 'MLE';
-                else if (v === 'COMPILATION_ERROR') v = 'CE';
-                else if (v === 'RUNTIME_ERROR') v = 'RE';
-                else if (v === 'OK') {
-                    v = 'AC';
-                    totalAC++;
-                }
-                else if (v === 'PASSED_PRETESTS') v = 'Pretest OK';
-                res.verdicts[v] = (res.verdicts[v] || 0) + 1;
-            }
-
-            if (sub.author && sub.author.participantType) {
-                res.participantType[sub.author.participantType] = (res.participantType[sub.author.participantType] || 0) + 1;
-            }
-
-            // Timeline data (monthly)
-            const date = new Date(sub.creationTimeSeconds * 1000);
-            const monthStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-            res.timeline[monthStr] = (res.timeline[monthStr] || 0) + 1;
-            
-            // Time of day
-            res.timeOfDay[date.getHours()]++;
-            
-            // Error diagnosis
-            if (sub.verdict === 'WRONG_ANSWER' || sub.verdict === 'TIME_LIMIT_EXCEEDED') {
-                const passed = sub.passedTestCount || 0;
-                let bucket = 'test1_2';
-                if (passed >= 2 && passed < 10) bucket = 'test3_10';
-                else if (passed >= 10 && passed < 50) bucket = 'test11_50';
-                else if (passed >= 50) bucket = 'test50plus';
-                res.errorDiagnosis[bucket] = (res.errorDiagnosis[bucket] || 0) + 1;
-            }
-
-            // Contest speed analysis
-            if (sub.relativeTimeSeconds && sub.relativeTimeSeconds < 2147483647) {
-                const minutes = sub.relativeTimeSeconds / 60;
-                let speedCategory;
-                if (minutes <= 10) speedCategory = '0-10min';
-                else if (minutes <= 30) speedCategory = '10-30min';
-                else if (minutes <= 60) speedCategory = '30-60min';
-                else if (minutes <= 120) speedCategory = '1-2h';
-                else if (minutes <= 240) speedCategory = '2-4h';
-                else speedCategory = '>4h';
-                res.speedAnalysis[speedCategory] = (res.speedAnalysis[speedCategory] || 0) + 1;
-            }
-
-            if (!problemState.has(problemId)) problemState.set(problemId, { ac: false, tries: 0 });
-            const pState = problemState.get(problemId);
-
-            if (!pState.ac) {
-                pState.tries++;
-                if (sub.verdict === 'OK') {
-                    pState.ac = true;
-                    let tryKey = pState.tries === 1 ? 'try1' : pState.tries === 2 ? 'try2' : pState.tries <= 5 ? 'try3_5' : 'tryMore';
-                    res.attempts[tryKey] = (res.attempts[tryKey] || 0) + 1;
-
-                    // Performance data
-                    if (problem.rating && sub.timeConsumedMillis !== undefined) {
-                        res.performance.push([sub.timeConsumedMillis, problem.rating, problem.name]);
-                    }
-                    
-                    // Memory performance data
-                    if (problem.rating && sub.memoryConsumedBytes !== undefined) {
-                        const memoryKB = Math.round(sub.memoryConsumedBytes / 1024);
-                        res.memoryPerformance.push([memoryKB, problem.rating, problem.name]);
-                    }
-
-                    // Points tracking
-                    if (problem.points) {
-                        res.stats.totalPoints += problem.points;
-                    }
-
-                    // Track highest rating
-                    if (problem.rating && problem.rating > res.stats.highestRating) {
-                        res.stats.highestRating = problem.rating;
-                    }
-                    
-                    // Moving Average
-                    if (problem.rating) {
-                        acRatingsTimeline.push({ date: date, rating: problem.rating });
-                    }
-                    
-                    // Tag weakness analysis
-                    if (problem.tags) {
-                        problem.tags.forEach(tag => {
-                            if (!tagTriesAgg[tag]) tagTriesAgg[tag] = { tries: 0, ac: 0 };
-                            tagTriesAgg[tag].tries += pState.tries;
-                            tagTriesAgg[tag].ac += 1;
-                        });
-                    }
-                    
-                    // Language difficulty
-                    if (problem.rating && sub.programmingLanguage) {
-                        if (!langRatingAgg[sub.programmingLanguage]) langRatingAgg[sub.programmingLanguage] = { sum: 0, count: 0 };
-                        langRatingAgg[sub.programmingLanguage].sum += problem.rating;
-                        langRatingAgg[sub.programmingLanguage].count += 1;
-                    }
-
-                    solvedProblems.set(problemId, sub);
-                    if (res.unsolved[problemId]) delete res.unsolved[problemId];
-                } else {
-                    res.unsolved[problemId] = { contestId: problem.contestId, problemIndex: problem.index };
-                }
-            }
-        });
-
-        // Process solved problems
-        solvedProblems.forEach(sub => {
-            const { rating, tags } = sub.problem;
-            const lang = sub.programmingLanguage;
-            if (rating) res.rating[rating] = (res.rating[rating] || 0) + 1;
-            if (lang) res.lang[lang] = (res.lang[lang] || 0) + 1;
-            if (tags && tags.length > 0) tags.forEach(tag => { res.tags[tag] = (res.tags[tag] || 0) + 1; });
-        });
-
-        // Post-process new analytics
-        const windowSize = 20;
-        let sum = 0;
-        for (let i = 0; i < acRatingsTimeline.length; i++) {
-            sum += acRatingsTimeline[i].rating;
-            if (i >= windowSize) {
-                sum -= acRatingsTimeline[i - windowSize].rating;
-            }
-            const count = Math.min(i + 1, windowSize);
-            const dateStr = acRatingsTimeline[i].date.toISOString().split('T')[0];
-            res.movingAverage.push([dateStr, Math.round(sum / count)]);
-        }
-        
-        for (const [tag, agg] of Object.entries(tagTriesAgg)) {
-            if (agg.ac > 0) res.tagAttemptsAvg[tag] = agg.tries / agg.ac;
-        }
-        
-        for (const [lang, agg] of Object.entries(langRatingAgg)) {
-            if (agg.count > 0) {
-                res.langDifficulty[lang] = Math.round(agg.sum / agg.count);
-            }
-        }
-
-        // Calculate stats
-        res.stats.solvedProblems = solvedProblems.size;
-        res.stats.acRate = totalSubmissions > 0 ? (totalAC / totalSubmissions * 100) : 0;
-
-        // Calculate max streak using monthly timeline data
-        res.stats.maxStreak = calculateMaxStreakFromTimeline(res.timeline);
-
-        return res;
-    }
-
-    function calculateMaxStreakFromTimeline(timelineData) {
-        if (Object.keys(timelineData).length === 0) return 0;
-        
-        const months = Object.keys(timelineData).sort();
-        let maxStreak = 1;
-        let currentStreak = 1;
-
-        for (let i = 1; i < months.length; i++) {
-            const prevMonth = new Date(months[i - 1] + '-01');
-            const currMonth = new Date(months[i] + '-01');
-            
-            // Check if months are consecutive
-            const diffMonths = (currMonth.getFullYear() - prevMonth.getFullYear()) * 12 + 
-                              (currMonth.getMonth() - prevMonth.getMonth());
-
-            if (diffMonths === 1) {
-                currentStreak++;
-                maxStreak = Math.max(maxStreak, currentStreak);
-            } else {
-                currentStreak = 1;
-            }
-        }
-
-        return maxStreak;
     }
 
     // --- 加载状态管理 ---
@@ -1226,19 +929,10 @@
         const handle = pathname.substring(pathname.lastIndexOf('/') + 1);
         if (!handle) return;
 
-        // Calculate total steps dynamically
-        const charts = [
-            'timelineChart', 'ratingChart', 'tagsChart', 'langChart', 'verdictChart',
-            'attemptsChart', 'participantChart', 'performanceChart', 'memoryChart',
-            'speedChart', 'maChart', 'timeOfDayChart', 'weaknessChart', 'langDiffChart',
-            'errorDiagChart', 'unsolvedChart'
-        ];
-        let enabledCount = 0;
-        for (const chart of charts) {
-            if (isChartEnabled(chart)) enabledCount++;
-        }
-        // totalSteps = 1 (fetch) + 1 (process) + enabledCount + 1 (statsSummary)
-        totalSteps = 2 + enabledCount + 1;
+        // Calculate total steps dynamically from the chart catalog
+        const renderCount = chartCatalog.filter(spec => spec.always || isChartEnabled(spec.id)).length;
+        // totalSteps = 1 (fetch) + 1 (process) + renderCount (all rendered charts)
+        totalSteps = 2 + renderCount;
         currentStep = 0;
 
         showLoading();
