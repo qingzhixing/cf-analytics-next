@@ -73,7 +73,6 @@
             verdict: 'Verdicts',
             attempts: 'Attempts per Solved Problem',
             participant: 'Participant Type',
-            attemptsParticipant: 'Attempts & Participant Type',
             chartBar: 'Bar',
             chartPie: 'Pie',
             chartHBar: 'Horizontal',
@@ -253,7 +252,6 @@
             verdict: '提交结果分布',
             attempts: '每题尝试次数',
             participant: '参赛类型分布',
-            attemptsParticipant: '每题尝试次数与参赛类型分布',
             chartBar: '柱状图',
             chartPie: '饼图',
             chartHBar: '横向',
@@ -579,7 +577,7 @@
         if (spec.kind === 'contestTrajectory') return '500px';
         if (spec.kind === 'cumulative') return '360px';
         if (spec.kind === 'contestAbility') return '580px';
-        if (spec.kind === 'categorical' || spec.kind === 'categoricalPair') return '400px';
+        if (spec.kind === 'categorical') return '400px';
         if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';
         if (spec.kind === 'unsolved') return '200px';
         return '400px';
@@ -1076,24 +1074,6 @@
                 chip.textContent = code;
                 chip.style.cssText = 'padding: 2px 7px; font-size: 0.78em; border: 1px solid ' + tokens.unsolvedBorder + '; background: ' + tokens.unsolvedBg + '; color: ' + tokens.unsolvedLink + ';';
                 host.appendChild(chip);
-            });
-            return;
-        }
-        if (spec.kind === 'categoricalPair') {
-            const pair = document.createElement('div');
-            pair.style.cssText = 'display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; width: 100%; height: 100%;';
-            host.appendChild(pair);
-            const parts = [
-                Object.assign({}, spec, { kind: 'categorical', dataKey: 'attempts' }),
-                Object.assign({}, spec, { kind: 'categorical', dataKey: 'participantType' })
-            ];
-            parts.forEach(function (part) {
-                const cell = document.createElement('div');
-                cell.style.cssText = 'min-width: 0; height: 100%;';
-                pair.appendChild(cell);
-                const chart = echarts.init(cell);
-                chart.setOption(buildWidgetPreviewOption(part, tokens));
-                libraryPreviewCharts.push(chart);
             });
             return;
         }
@@ -2398,6 +2378,7 @@
     function buildCategoricalEntries(spec, raw) {
         if (spec.dataKey === 'speedAnalysis') return buildSpeedEntries(raw || {});
         if (spec.dataKey === 'attempts') return buildAttemptEntries(raw || {});
+        if (spec.dataKey === 'participantType') return buildParticipantEntries(raw || {});
         if (spec.dataKey === 'verdicts') return buildSortedCountEntries(raw || {}, function (key) { return t(key); });
         if (spec.dataKey === 'errorDiagnosis') {
             const localized = spec.localizeKeys ? localizeData(raw) : raw;
@@ -2496,105 +2477,6 @@
                 })
             }]
         });
-    }
-
-    function drawPairSubchart(host, titleText, entries, view, compact, height, axisName) {
-        const tokens = getTheme();
-        host.style.height = height + 'px';
-        host.style.width = '100%';
-        host.style.minWidth = '0';
-        if (!entries.length) {
-            const empty = document.createElement('div');
-            empty.style.cssText = 'height: 100%; display: flex; align-items: center; justify-content: center; color: ' + tokens.muted + '; font-size: 0.9em;';
-            empty.textContent = t('noData');
-            host.appendChild(empty);
-            return;
-        }
-        if (view === 'pie') {
-            host.style.display = 'flex';
-            host.style.flexDirection = 'column';
-            host.style.minHeight = '0';
-            renderPieBody(host, titleText, entries);
-            return;
-        }
-        const myChart = initChartOn(host);
-        if (!myChart) return;
-        const tooltip = categoricalBarTooltip(tokens, entries, axisName);
-        if (view === 'hBar') {
-            myChart.setOption({
-                animation: false,
-                title: getTitleStyle(titleText, tokens),
-                tooltip: tooltip,
-                grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 24, top: 42, bottom: 36, containLabel: false },
-                xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
-                yAxis: Object.assign({}, categoryAxis(tokens), {
-                    inverse: true,
-                    data: entries.map(function (entry) { return entry.label; }),
-                    axisLabel: { color: tokens.axis, width: getLabelColumnWidth('categorical', compact), overflow: 'truncate' }
-                }),
-                series: [{
-                    name: axisName,
-                    type: 'bar',
-                    barMaxWidth: 14,
-                    data: entries.map(function (entry, index) {
-                        return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
-                    })
-                }]
-            });
-            return;
-        }
-        myChart.setOption({
-            animation: false,
-            title: getTitleStyle(titleText, tokens),
-            tooltip: tooltip,
-            grid: Object.assign({}, chartGrid, { top: 42, bottom: 38 }),
-            xAxis: Object.assign({}, categoryAxis(tokens), {
-                data: entries.map(function (entry) { return entry.label; }),
-                axisLabel: categoricalVBarLabel(tokens, entries, compact)
-            }),
-            yAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
-            series: [{
-                name: axisName,
-                type: 'bar',
-                barMaxWidth: 28,
-                data: entries.map(function (entry, index) {
-                    return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
-                })
-            }]
-        });
-    }
-
-    function drawCategoricalPairChart(spec, analytics, width) {
-        const tokens = getTheme();
-        const titleText = getSpecTitle(spec);
-        const view = spec.view;
-        const attempts = buildAttemptEntries(analytics ? analytics.attempts : {});
-        const participants = buildParticipantEntries(analytics ? analytics.participantType : {});
-        if (attempts.length === 0 && participants.length === 0) {
-            showEmptyChart(spec.id, titleText, width, '400px');
-            return;
-        }
-        const compact = getEffectiveViewportWidth() < 800;
-        const attemptsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + attempts.length * 26) : (compact ? 240 : 300);
-        const participantsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + participants.length * 26) : (compact ? 240 : 300);
-        const bodyHeight = compact ? attemptsHeight + participantsHeight : (view === 'hBar' ? Math.max(attemptsHeight, participantsHeight) : attemptsHeight);
-        const cardHeight = 80 + bodyHeight;
-        const card = createChartContainer(spec.id, width, cardHeight + 'px');
-        if (!card) return;
-        resetCard(card);
-        const heading = document.createElement('div');
-        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 8px;';
-        heading.textContent = titleText;
-        card.appendChild(heading);
-        const body = document.createElement('div');
-        body.style.cssText = 'display: grid; grid-template-columns: ' + (compact ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr)') + '; gap: 16px; align-items: start; width: 100%;';
-        const attemptsHost = document.createElement('div');
-        const participantsHost = document.createElement('div');
-        body.appendChild(attemptsHost);
-        body.appendChild(participantsHost);
-        card.appendChild(body);
-        drawPairSubchart(attemptsHost, t('attempts'), attempts, view, compact, attemptsHeight, t('count'));
-        drawPairSubchart(participantsHost, t('participant'), participants, view, compact, participantsHeight, t('count'));
     }
 
     function drawScatterChart(id, titleText, dataArr, metric, width) {
@@ -4059,9 +3941,6 @@
                 break;
             case 'categorical':
                 drawCategoricalChart(spec, analytics, width);
-                break;
-            case 'categoricalPair':
-                drawCategoricalPairChart(spec, analytics, width);
                 break;
             case 'scatter':
                 drawScatterChart(spec.id, title, data, spec.metric || 'time', width);

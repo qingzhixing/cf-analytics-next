@@ -14,7 +14,8 @@ const expectedIds = [
     'contestTrajectory', 'cumulativeChart', 'langChart',
     'verdictChartPie', 'verdictChartHBar', 'verdictChartVBar',
     'speedChartPie', 'speedChartHBar', 'speedChartVBar',
-    'attemptsParticipantChartPie', 'attemptsParticipantChartHBar', 'attemptsParticipantChartVBar',
+    'attemptsChartPie', 'attemptsChartHBar', 'attemptsChartVBar',
+    'participantChartPie', 'participantChartHBar', 'participantChartVBar',
     'errorDiagChartPie', 'errorDiagChartHBar', 'errorDiagChartVBar',
     'performanceChart', 'memoryChart', 'timeOfDayChart', 'unsolvedChart',
 ];
@@ -35,14 +36,15 @@ const viewItems = [
     ['weaknessChartBar', 'bar', 'chartBar'], ['weaknessChartPie', 'pie', 'chartPie'],
     ['verdictChartPie', 'pie', 'chartPie'], ['verdictChartHBar', 'hBar', 'chartHBar'], ['verdictChartVBar', 'vBar', 'chartVBar'],
     ['speedChartPie', 'pie', 'chartPie'], ['speedChartHBar', 'hBar', 'chartHBar'], ['speedChartVBar', 'vBar', 'chartVBar'],
-    ['attemptsParticipantChartPie', 'pie', 'chartPie'], ['attemptsParticipantChartHBar', 'hBar', 'chartHBar'], ['attemptsParticipantChartVBar', 'vBar', 'chartVBar'],
+    ['attemptsChartPie', 'pie', 'chartPie'], ['attemptsChartHBar', 'hBar', 'chartHBar'], ['attemptsChartVBar', 'vBar', 'chartVBar'],
+    ['participantChartPie', 'pie', 'chartPie'], ['participantChartHBar', 'hBar', 'chartHBar'], ['participantChartVBar', 'vBar', 'chartVBar'],
     ['errorDiagChartPie', 'pie', 'chartPie'], ['errorDiagChartHBar', 'hBar', 'chartHBar'], ['errorDiagChartVBar', 'vBar', 'chartVBar'],
 ];
 
 test('chart catalog lists independent widgets in display order', () => {
-    assert.equal(catalog.length, 30);
+    assert.equal(catalog.length, 33);
     assert.deepEqual(catalog.map(item => item.id), expectedIds);
-    assert.equal(new Set(catalog.map(item => item.id)).size, 30);
+    assert.equal(new Set(catalog.map(item => item.id)).size, 33);
 
     for (const item of catalog) {
         assert.ok(item.id);
@@ -75,8 +77,20 @@ test('chart catalog lists independent widgets in display order', () => {
     assert.equal(catalog.find(item => item.id === 'ratingChartPie').kind, 'rating');
     assert.equal(catalog.find(item => item.id === 'langChart').kind, 'langStats');
     assert.equal(catalog.find(item => item.id === 'verdictChartPie').kind, 'categorical');
-    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChartPie').kind, 'categoricalPair');
-    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChartHBar').labelKey, 'attemptsParticipant');
+    for (const id of ['attemptsChartPie', 'attemptsChartHBar', 'attemptsChartVBar']) {
+        const spec = catalog.find(item => item.id === id);
+        assert.equal(spec.kind, 'categorical');
+        assert.equal(spec.labelKey, 'attempts');
+        assert.equal(spec.dataKey, 'attempts');
+    }
+    for (const id of ['participantChartPie', 'participantChartHBar', 'participantChartVBar']) {
+        const spec = catalog.find(item => item.id === id);
+        assert.equal(spec.kind, 'categorical');
+        assert.equal(spec.labelKey, 'participant');
+        assert.equal(spec.dataKey, 'participantType');
+    }
+    assert.equal(catalog.find(item => item.kind === 'categoricalPair'), undefined);
+    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChartPie'), undefined);
     for (const [id, view, key] of viewItems) {
         const spec = catalog.find(item => item.id === id);
         assert.equal(spec.view, view, `${id} view`);
@@ -117,6 +131,17 @@ test('width presets and persisted layout normalization are deterministic', () =>
     ]);
     assert.deepEqual(catalog.normalizeWidgetLayout([{ id: 'growthChart', width: 'half' }]), [
         { id: 'growthVolumeChart', width: 'half' },
+    ]);
+    assert.deepEqual(catalog.normalizeWidgetLayout([{ id: 'attemptsParticipantChartPie', width: 'half' }]), [
+        { id: 'attemptsChartPie', width: 'half' },
+        { id: 'participantChartPie', width: 'half' },
+    ]);
+    assert.deepEqual(catalog.normalizeWidgetLayout([
+        { id: 'attemptsParticipantChartHBar', width: 'full' },
+        { id: 'participantChartHBar', width: 'third' },
+    ]), [
+        { id: 'attemptsChartHBar', width: 'full' },
+        { id: 'participantChartHBar', width: 'full' },
     ]);
     assert.deepEqual(catalog.normalizeWidgetLayout([
         { id: 'growthChart', width: 'full' },

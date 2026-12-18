@@ -36,9 +36,12 @@
         { id: 'speedChartPie', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
         { id: 'speedChartHBar', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
         { id: 'speedChartVBar', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
-        { id: 'attemptsParticipantChartPie', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
-        { id: 'attemptsParticipantChartHBar', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
-        { id: 'attemptsParticipantChartVBar', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
+        { id: 'attemptsChartPie', labelKey: 'attempts', kind: 'categorical', dataKey: 'attempts', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
+        { id: 'attemptsChartHBar', labelKey: 'attempts', kind: 'categorical', dataKey: 'attempts', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
+        { id: 'attemptsChartVBar', labelKey: 'attempts', kind: 'categorical', dataKey: 'attempts', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
+        { id: 'participantChartPie', labelKey: 'participant', kind: 'categorical', dataKey: 'participantType', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
+        { id: 'participantChartHBar', labelKey: 'participant', kind: 'categorical', dataKey: 'participantType', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
+        { id: 'participantChartVBar', labelKey: 'participant', kind: 'categorical', dataKey: 'participantType', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
         { id: 'errorDiagChartPie', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full', localizeKeys: true },
         { id: 'errorDiagChartHBar', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full', localizeKeys: true },
         { id: 'errorDiagChartVBar', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full', localizeKeys: true },
@@ -54,7 +57,10 @@
     });
 
     const legacyWidgetIds = {
-        growthChart: 'growthVolumeChart'
+        growthChart: 'growthVolumeChart',
+        attemptsParticipantChartPie: ['attemptsChartPie', 'participantChartPie'],
+        attemptsParticipantChartHBar: ['attemptsChartHBar', 'participantChartHBar'],
+        attemptsParticipantChartVBar: ['attemptsChartVBar', 'participantChartVBar']
     };
 
     const defaultWidgetLayout = [
@@ -78,14 +84,20 @@
         const entries = [];
         raw.forEach(function (item) {
             if (!item || typeof item !== 'object') return;
-            let id = String(item.id || '');
-            if (!byId[id] && legacyWidgetIds[id]) id = legacyWidgetIds[id];
-            const spec = byId[id];
-            if (!spec || seen.has(id)) return;
-            seen.add(id);
-            entries.push({
-                id: id,
-                width: widthKeys.includes(item.width) ? item.width : spec.defaultWidth
+            const requestedId = String(item.id || '');
+            let ids = [requestedId];
+            if (!byId[requestedId] && legacyWidgetIds[requestedId]) {
+                const mapped = legacyWidgetIds[requestedId];
+                ids = Array.isArray(mapped) ? mapped : [mapped];
+            }
+            ids.forEach(function (id) {
+                const spec = byId[id];
+                if (!spec || seen.has(id)) return;
+                seen.add(id);
+                entries.push({
+                    id: id,
+                    width: widthKeys.includes(item.width) ? item.width : spec.defaultWidth
+                });
             });
         });
         return entries;
