@@ -312,6 +312,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 小窗口：Windows 上 Firefox 窗口最小宽度为 500px（`SetWindowRect(420)` 被钳制为 innerWidth 500），成长 2 卡 / 画像 14 卡（11 canvas / 2 分段条）卡片宽 438px、wrapper 480px、无横向溢出（`scrollWidth - innerWidth = 0`）。
   - 临时截图已用于本地目视核对（成长、暗色成长、画像、赛时、能力、导出后、小窗口成长/画像），未纳入仓库。
 - 验证局限：真实 `https://codeforces.com/profile/*` 页面在本机仍被 Cloudflare 挑战拦截，双浏览器均通过本地 mock 页面验证真实 Codeforces API 与扩展渲染；真实 CF 页面的 DOM 结构、侧边栏/页脚关系仍需正式发布前/后人工复核。Firefox 内容脚本运行在隔离世界，页面脚本无法读取 ECharts option，图表 option、点击周期/VP 点、brush 框选等交互由 Chrome 冒烟覆盖；Firefox 覆盖 DOM/canvas/导出/缓存/响应式。
+- 发布记录（2026-12-18）：提交 `40f5ce4ddea92918921a2562a3b0725d9ba6c8d3` 已打 `v1.2.0-rc.1`（tag 对象 `a8849b9167948e1368f7b0b3f8299ada0ee5a143`，未移动历史 tag）；Actions run `50209334695` 成功（build 28s、publish 7s、`submit-amo` skipped、隐私政策 PATCH skipped，AMO 与 Chrome/Edge 均未收到上传）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.1 ，资产 `cf-analytics-next-1.2.0-rc.1.zip`（441,246 B，SHA-256 `c70fa9353c0c56d151a619aba997de0a89f3f0247530223957df21ed320417d6`）、`cf-analytics-next-1.2.0-rc.1-source.zip`（804,017 B，SHA-256 `192a778fdda7377fd59e1873a07bf485fc68e5e1ae42b6dead611bd50480dc02`）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO 版本 6877813 与历史 tag 未动，稳定 `v1.2.0` 尚未发布。
 
 ## 12. 后续手动验收步骤（建议）
 

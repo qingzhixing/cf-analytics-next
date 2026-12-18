@@ -169,6 +169,8 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 
 2026-12-17 发布结果：`v1.1.0-rc.2`（run `50080550994`，prerelease，无商店上传）与稳定 `v1.1.0`（run `50080803247`，AMO 版本 `6877813` 已提交待审核，隐私政策同步 HTTP 200，GitHub Release 已创建）均成功；详见 `docs/firefox-adaptation.md` 11.10。
 
+2026-12-18 发布结果：`v1.2.0-rc.1`（run `50209334695`，prerelease，无商店上传）成功（build 28s、publish 7s、`submit-amo` skipped、隐私政策 PATCH skipped）；tag 指向提交 `40f5ce4ddea92918921a2562a3b0725d9ba6c8d3`，GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.1 资产 `cf-analytics-next-1.2.0-rc.1.zip`（441,246 B）、`cf-analytics-next-1.2.0-rc.1-source.zip`（804,017 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO、Chrome/Edge 未收到上传，历史 tag 与 AMO 版本 6877813 未动；详见 `docs/firefox-adaptation.md` 11.11。
+
 ### RC 预发布（如 `v1.2.0-rc.1`）
 
 - [ ] Actions 中 `build` 与 `publish` 成功，`submit-amo` 为 skipped；日志中没有 `web-ext sign` 或 AMO 的隐私政策 PATCH。
