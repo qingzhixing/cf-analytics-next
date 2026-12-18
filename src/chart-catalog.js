@@ -7,52 +7,86 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    const widthKeys = ['third', 'half', 'twoThirds', 'full'];
+    const widthStyles = {
+        third: 'calc(33.333% - 8px)',
+        half: 'calc(50% - 6px)',
+        twoThirds: 'calc(66.666% - 4px)',
+        full: '100%'
+    };
+
     const catalog = [
-        { id: 'growthChart', labelKey: 'growthTrend', kind: 'growth', dataKey: 'periods', width: '100%', tab: 'growth' },
-        { id: 'contestAbility', labelKey: 'contestAbility', kind: 'contestAbility', dataKey: 'contest', width: '100%', tab: 'growth' },
-        { id: 'ratingChart', labelKey: 'ratings', kind: 'bar', dataKey: 'rating', width: '100%', tab: 'profile' },
-        { id: 'tagsChart', labelKey: 'tags', kind: 'tagsBar', dataKey: 'tags', width: '100%', tab: 'profile' },
-        { id: 'weaknessChart', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagStats', width: '100%', tab: 'profile' },
-        { id: 'contestTrajectory', labelKey: 'contestTrajectory', kind: 'contestTrajectory', dataKey: 'contest', width: '100%', tab: 'profile' },
-        { id: 'cumulativeChart', labelKey: 'cumulativeSolved', kind: 'cumulative', dataKey: 'periods', width: '100%', tab: 'profile' },
-        { id: 'langChart', labelKey: 'lang', kind: 'langStats', dataKey: 'lang', width: '49%', tab: 'profile' },
-        { id: 'verdictChart', labelKey: 'verdict', kind: 'categorical', dataKey: 'verdicts', width: '49%', tab: 'profile' },
-        { id: 'speedChart', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', width: '100%', tab: 'profile' },
-        { id: 'attemptsParticipantChart', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', width: '100%', tab: 'profile' },
-        { id: 'errorDiagChart', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', width: '100%', localizeKeys: true, tab: 'profile' },
-        { id: 'performanceChart', labelKey: 'performance', kind: 'scatter', dataKey: 'performance', width: '49%', metric: 'time', tab: 'profile' },
-        { id: 'memoryChart', labelKey: 'memoryPerf', kind: 'scatter', dataKey: 'memoryPerformance', width: '49%', metric: 'memory', tab: 'profile' },
-        { id: 'timeOfDayChart', labelKey: 'timeOfDay', kind: 'timeOfDay', dataKey: 'timeOfDay', width: '100%', tab: 'profile' },
-        { id: 'unsolvedChart', labelKey: 'unsolved', kind: 'unsolved', dataKey: 'unsolved', width: '100%', settingsParams: { n: '?' }, tab: 'profile' },
+        { id: 'growthChart', labelKey: 'growthTrend', kind: 'growth', dataKey: 'periods', defaultWidth: 'full' },
+        { id: 'contestAbility', labelKey: 'contestAbility', kind: 'contestAbility', dataKey: 'contest', defaultWidth: 'full' },
+        { id: 'ratingChartBar', labelKey: 'ratings', kind: 'rating', dataKey: 'rating', view: 'bar', viewLabelKey: 'chartBar', defaultWidth: 'half' },
+        { id: 'ratingChartPie', labelKey: 'ratings', kind: 'rating', dataKey: 'rating', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'half' },
+        { id: 'tagsChartBar', labelKey: 'tags', kind: 'tagsBar', dataKey: 'tags', view: 'bar', viewLabelKey: 'chartBar', defaultWidth: 'half' },
+        { id: 'tagsChartPie', labelKey: 'tags', kind: 'tagsBar', dataKey: 'tags', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'half' },
+        { id: 'weaknessChartBar', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagStats', view: 'bar', viewLabelKey: 'chartBar', defaultWidth: 'half' },
+        { id: 'weaknessChartPie', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagStats', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'half' },
+        { id: 'contestTrajectory', labelKey: 'contestTrajectory', kind: 'contestTrajectory', dataKey: 'contest', defaultWidth: 'full' },
+        { id: 'cumulativeChart', labelKey: 'cumulativeSolved', kind: 'cumulative', dataKey: 'periods', defaultWidth: 'full' },
+        { id: 'langChart', labelKey: 'lang', kind: 'langStats', dataKey: 'lang', defaultWidth: 'half' },
+        { id: 'verdictChartPie', labelKey: 'verdict', kind: 'categorical', dataKey: 'verdicts', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'half' },
+        { id: 'verdictChartHBar', labelKey: 'verdict', kind: 'categorical', dataKey: 'verdicts', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'half' },
+        { id: 'verdictChartVBar', labelKey: 'verdict', kind: 'categorical', dataKey: 'verdicts', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'half' },
+        { id: 'speedChartPie', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
+        { id: 'speedChartHBar', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
+        { id: 'speedChartVBar', labelKey: 'speed', kind: 'categorical', dataKey: 'speedAnalysis', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
+        { id: 'attemptsParticipantChartPie', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full' },
+        { id: 'attemptsParticipantChartHBar', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full' },
+        { id: 'attemptsParticipantChartVBar', labelKey: 'attemptsParticipant', kind: 'categoricalPair', dataKey: 'attempts', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full' },
+        { id: 'errorDiagChartPie', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'full', localizeKeys: true },
+        { id: 'errorDiagChartHBar', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'hBar', viewLabelKey: 'chartHBar', defaultWidth: 'full', localizeKeys: true },
+        { id: 'errorDiagChartVBar', labelKey: 'errorDiag', kind: 'categorical', dataKey: 'errorDiagnosis', view: 'vBar', viewLabelKey: 'chartVBar', defaultWidth: 'full', localizeKeys: true },
+        { id: 'performanceChart', labelKey: 'performance', kind: 'scatter', dataKey: 'performance', defaultWidth: 'half', metric: 'time' },
+        { id: 'memoryChart', labelKey: 'memoryPerf', kind: 'scatter', dataKey: 'memoryPerformance', defaultWidth: 'half', metric: 'memory' },
+        { id: 'timeOfDayChart', labelKey: 'timeOfDay', kind: 'timeOfDay', dataKey: 'timeOfDay', defaultWidth: 'full' },
+        { id: 'unsolvedChart', labelKey: 'unsolved', kind: 'unsolved', dataKey: 'unsolved', defaultWidth: 'full', settingsParams: { n: '?' } },
     ];
 
-    function resolveEffectiveWidths(specs) {
-        const list = Array.isArray(specs) ? specs : [];
-        const widths = new Map();
-        let index = 0;
-        while (index < list.length) {
-            const spec = list[index];
-            if (!spec || !spec.id) {
-                index += 1;
-                continue;
-            }
-            if (spec.width !== '49%') {
-                widths.set(spec.id, spec.width);
-                index += 1;
-                continue;
-            }
-            let end = index;
-            while (end < list.length && list[end] && list[end].width === '49%') end += 1;
-            const run = list.slice(index, end).filter(item => item && item.id);
-            run.forEach(function (item, runIndex) {
-                const promoted = run.length % 2 === 1 && runIndex === run.length - 1;
-                widths.set(item.id, promoted ? '100%' : '49%');
-            });
-            index = end;
-        }
-        return widths;
+    const byId = {};
+    catalog.forEach(function (item) {
+        byId[item.id] = item;
+    });
+
+    const defaultWidgetLayout = [
+        { id: 'growthChart', width: 'full' },
+        { id: 'ratingChartBar', width: 'half' },
+        { id: 'tagsChartBar', width: 'half' },
+        { id: 'cumulativeChart', width: 'full' },
+        { id: 'timeOfDayChart', width: 'full' },
+        { id: 'performanceChart', width: 'half' },
+        { id: 'memoryChart', width: 'half' },
+    ];
+
+    function widgetWidthStyle(widthKey, compact) {
+        if (compact) return '100%';
+        return widthStyles[widthKey] || '100%';
     }
 
-    catalog.resolveEffectiveWidths = resolveEffectiveWidths;
+    function normalizeWidgetLayout(raw) {
+        if (!Array.isArray(raw)) return null;
+        const seen = new Set();
+        const entries = [];
+        raw.forEach(function (item) {
+            if (!item || typeof item !== 'object') return;
+            const id = String(item.id || '');
+            const spec = byId[id];
+            if (!spec || seen.has(id)) return;
+            seen.add(id);
+            entries.push({
+                id: id,
+                width: widthKeys.includes(item.width) ? item.width : spec.defaultWidth
+            });
+        });
+        return entries;
+    }
+
+    catalog.byId = byId;
+    catalog.widthKeys = widthKeys;
+    catalog.defaultWidgetLayout = defaultWidgetLayout;
+    catalog.widgetWidthStyle = widgetWidthStyle;
+    catalog.normalizeWidgetLayout = normalizeWidgetLayout;
     return catalog;
 });

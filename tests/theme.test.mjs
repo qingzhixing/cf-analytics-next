@@ -120,7 +120,7 @@ test('dashboard mounts inside pageContent and chart cards use symmetric vertical
 
 test('weakness chart ranks weakest tags on a 1-based scale with sample counts', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width) {'));
+  assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width, view) {'));
   assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);'));
   assert.ok(content.includes('eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries)'));
   assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
@@ -157,7 +157,7 @@ test('content.js persists and follows the theme setting', () => {
   assert.doesNotMatch(content, /setPieLegendExportMode/);
 });
 
-test('content.js persists language and dashboard interaction settings and guards the analytics cache version', () => {
+test('content.js persists language, widget layout, and dashboard interaction settings and guards the analytics cache version', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
 
   const expectedText = [
@@ -168,10 +168,19 @@ test('content.js persists language and dashboard interaction settings and guards
     ['collapse', 'Collapse', '收起'],
     ['languageLabel', 'Language', '语言'],
     ['otherSlices', 'Other', '其他'],
+    ['btnEditLayout', 'Edit layout', '编辑布局'],
+    ['btnDoneEditing', 'Done editing', '完成编辑'],
+    ['layoutLibrary', 'Widget library', '控件库'],
+    ['layoutReset', 'Reset layout', '重置布局'],
+    ['widgetMoveUp', 'Move up', '上移'],
+    ['widgetMoveDown', 'Move down', '下移'],
+    ['widgetHide', 'Hide', '隐藏'],
+    ['widgetAdd', 'Add', '添加'],
+    ['libraryEmpty', 'All widgets are on the dashboard.', '所有控件都已显示。'],
   ];
   for (const [key, en, zh] of expectedText) {
-    assert.ok(content.includes(`${key}: '${en}'`), `missing en ${key}`);
-    assert.ok(content.includes(`${key}: '${zh}'`), `missing zh ${key}`);
+    assert.ok(content.includes(key + ": '" + en + "'"), 'missing en ' + key);
+    assert.ok(content.includes(key + ": '" + zh + "'"), 'missing zh ' + key);
   }
   assert.ok(content.includes("weaknessSubtitle: '{shown} tags · ≥{min} solved · first-try AC excluded · scroll to view'"));
   assert.ok(content.includes("weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 不含首次通过 · 滚动查看'"));
@@ -183,18 +192,25 @@ test('content.js persists language and dashboard interaction settings and guards
   assert.match(content, /currentLang = normalizeLanguage\(userSettings\.language\);/);
   assert.match(content, /const growthMetrics = \{ avg: true, max: true, solved: true, acRate: false, contests: false, submissions: true \};/);
   assert.match(content, /!growthMetrics\.submissions/);
-  assert.match(content, /verdictChartView: 'pie'/);
-  assert.match(content, /speedChartView: 'vBar'/);
-  assert.match(content, /attemptsParticipantChartView: 'hBar'/);
-  assert.match(content, /errorDiagChartView: 'pie'/);
-  assert.match(content, /tagsChartShowAll = false/);
-  assert.match(content, /weaknessChartShowAll = false/);
   assert.match(content, /let tagsChartShowAll = userSettings\.tagsChartShowAll;/);
   assert.match(content, /let weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
-  assert.match(content, /let verdictChartView = userSettings\.verdictChartView;/);
-  assert.match(content, /let speedChartView = userSettings\.speedChartView;/);
-  assert.match(content, /let attemptsParticipantChartView = userSettings\.attemptsParticipantChartView;/);
-  assert.match(content, /let errorDiagChartView = userSettings\.errorDiagChartView;/);
+  assert.match(content, /let widgetLayout = chartCatalog\.normalizeWidgetLayout\(userSettings\.widgetLayout\);/);
+  assert.match(content, /widgetLayout = chartCatalog\.defaultWidgetLayout\.filter\(function \(entry\) \{/);
+  assert.match(content, /const LEGACY_WIDGET_FLAGS = \{/);
+  assert.match(content, /userSettings\.widgetLayout = widgetLayout\.map\(function \(entry\) \{ return \{ id: entry\.id, width: entry\.width \}; \}\);/);
+
+  assert.doesNotMatch(content, /const CHART_VIEW_DEFAULTS/);
+  assert.doesNotMatch(content, /const VIEW_MODES/);
+  assert.doesNotMatch(content, /let currentTab/);
+  assert.doesNotMatch(content, /const TABS/);
+  assert.doesNotMatch(content, /verdictChartView: 'pie'/);
+  assert.doesNotMatch(content, /let verdictChartView/);
+  assert.doesNotMatch(content, /let speedChartView/);
+  assert.doesNotMatch(content, /let attemptsParticipantChartView/);
+  assert.doesNotMatch(content, /let errorDiagChartView/);
+  assert.doesNotMatch(content, /let tagsView =/);
+  assert.doesNotMatch(content, /let weaknessView =/);
+  assert.doesNotMatch(content, /function isChartEnabled/);
 
   assert.match(content, /languageSelect\.id = 'cf-language-select';/);
   assert.ok(content.includes("[['en', 'English'], ['zh', '中文']]"));
@@ -202,18 +218,22 @@ test('content.js persists language and dashboard interaction settings and guards
   assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);/);
   assert.match(content, /currentLang = normalizeLanguage\(currentLang === 'en' \? 'zh' : 'en'\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,80}saveUserSettings\(\);/);
   assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,160}saveUserSettings\(\);/);
+  assert.doesNotMatch(content, /data-cf-setting-id/);
 
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });
 
-test('horizontal tag and weakness bars keep fixed label columns and support expand all', () => {
+test('horizontal bar grids keep bottom axis labels visible and tags and weakness support expand all', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /function getLabelColumnWidth\(kind, compact\)/);
   assert.ok(content.includes("if (kind === 'tagsBar') return compact ? 110 : 180;"));
   assert.ok(content.includes("if (kind === 'weakness') return compact ? 96 : 200;"));
   assert.ok(content.includes("if (kind === 'categorical') return compact ? 96 : 140;"));
-  assert.ok(content.includes("grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: '3%', containLabel: false },"));
-  assert.ok(content.includes("grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: false },"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 16, top: 54, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 24, top: 42, bottom: 36, containLabel: false },"));
+  assert.doesNotMatch(content, /bottom: '3%', containLabel: false/);
   assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('tagsBar', compact), overflow: 'truncate' }"));
   assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('weakness', compact), overflow: 'truncate' }"));
   assert.ok(content.includes('function expandedCardHeight(rows) {'));
@@ -221,43 +241,44 @@ test('horizontal tag and weakness bars keep fixed label columns and support expa
   assert.ok(content.includes('function appendShowAllButton(row, showAll, onToggle) {'));
   assert.ok(content.includes("btn.setAttribute('aria-pressed', showAll ? 'true' : 'false');"));
   assert.ok(content.includes("btn.textContent = t(showAll ? 'collapse' : 'showAll');"));
-  assert.ok(content.includes("if (tagsView !== 'pie' && allEntries.length > visibleCount) {"));
-  assert.ok(content.includes("if (weaknessView !== 'pie' && shown.length > visibleCount) {"));
+  assert.match(content, /function drawTagBarChart\(id, titleText, tagsData, width, view\)/);
+  assert.match(content, /function drawTagWeaknessChart\(id, titleText, tagData, width, view\)/);
+  assert.ok(content.includes("if (view !== 'pie' && allEntries.length > visibleCount) {"));
+  assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {"));
   assert.ok(content.includes("const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';"));
   assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
   assert.ok(content.includes("const dataZoom = !tagsChartShowAll && allEntries.length > visibleCount ? ["));
   assert.ok(content.includes("const dataZoom = !weaknessChartShowAll && shown.length > visibleCount ? ["));
+  assert.ok(content.includes('const showAllRow = buildControlsRow();'));
+  assert.ok(content.includes("if (view !== 'pie' && allEntries.length > visibleCount) {\n            appendShowAllButton(showAllRow, tagsChartShowAll, function () {"));
+  assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {\n            appendShowAllButton(showAllRow, weaknessChartShowAll, function () {"));
   assert.ok(content.includes('userSettings.tagsChartShowAll = tagsChartShowAll;'));
   assert.ok(content.includes('userSettings.weaknessChartShowAll = weaknessChartShowAll;'));
-  assert.ok(content.includes("redrawChartCard('tagsChart');"));
-  assert.ok(content.includes("redrawChartCard('weaknessChart');"));
+  assert.ok(content.includes("redrawChartCard('tagsChartBar');"));
+  assert.ok(content.includes("redrawChartCard('weaknessChartBar');"));
+  assert.ok(content.includes("if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';"));
 });
 
-test('three-mode controls use hBar/pie/vBar and segmented bar styles are removed', () => {
-  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.match(content, /const VIEW_MODES = \['hBar', 'pie', 'vBar'\];/);
-  assert.match(content, /function buildThreeModeControls\(currentView, onSelect\)/);
-  assert.ok(content.includes("[[\'hBar\', \'chartHBar\'], [\'pie\', \'chartPie\'], [\'vBar\', \'chartVBar\']]"));
-  assert.match(content, /buildThreeModeControls\(/);
-  assert.doesNotMatch(content, /#cf-analytics-wrapper \.cf-seg-/);
-  assert.doesNotMatch(content, /\.cf-seg-/);
-});
-
-test('categorical charts use three modes, pair card hosts two instances, and old renderers are removed', () => {
+test('split view widgets render independent modes and old in-card view controls are removed', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /const SPEED_BUCKETS = \['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'\];/);
   assert.match(content, /const ATTEMPT_KEYS = \['try1', 'try2', 'try3_5', 'tryMore'\];/);
   assert.match(content, /const PARTICIPANT_PRIORITY = \['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'\];/);
   assert.match(content, /function buildCategoricalEntries\(spec, raw\)/);
+  assert.match(content, /if \(spec\.dataKey === 'speedAnalysis'\) return buildSpeedEntries\(raw \|\| \{\}\);/);
+  assert.match(content, /if \(spec\.dataKey === 'verdicts'\) return buildSortedCountEntries\(raw \|\| \{\}, function \(key\) \{ return t\(key\); \}\);/);
+  assert.match(content, /if \(spec\.dataKey === 'errorDiagnosis'\) \{/);
+  assert.ok(content.includes('const localized = spec.localizeKeys ? localizeData(raw) : raw;'));
   assert.match(content, /function drawCategoricalChart\(spec, analytics, width\)/);
   assert.match(content, /function drawCategoricalPairChart\(spec, analytics, width\)/);
+  assert.match(content, /const view = spec\.view;/);
+  assert.match(content, /const isSpeed = spec\.dataKey === 'speedAnalysis';/);
   assert.match(content, /const axisName = isSpeed \? t\('submissions'\) : t\('count'\);/);
+  assert.match(content, /const titleText = getSpecTitle\(spec\);/);
   assert.match(content, /const pieEntries = entries\.filter\(function \(entry\) \{ return entry\.value > 0; \}\);/);
-  assert.match(content, /if \(pieEntries\.length === 0\) return showEmptyChart\(spec\.id, titleText, width, '400px', controls\);/);
+  assert.ok(content.includes("if (pieEntries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');"));
+  assert.ok(content.includes("if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');"));
   assert.match(content, /if \(!isSpeed\) entries = entries\.filter\(function \(entry\) \{ return entry\.value > 0; \}\);/);
-  assert.match(content, /grid: \{ left: getLabelColumnWidth\('categorical', compact\) \+ 12, right: 16, top: 54, bottom: '3%', containLabel: false \},/);
-  assert.match(content, /grid: \{ left: getLabelColumnWidth\('categorical', compact\) \+ 12, right: 24, top: 42, bottom: '3%', containLabel: false \},/);
-  assert.match(content, /axisLabel: \{ color: tokens\.axis, width: getLabelColumnWidth\('categorical', compact\), overflow: 'truncate' \}/);
   assert.match(content, /const height = view === 'hBar' \? Math\.max\(400, 96 \+ entries\.length \* 26\) \+ 'px' : '400px';/);
   assert.match(content, /function drawPairSubchart\(host, titleText, entries, view, compact, height, axisName\)/);
   assert.match(content, /const attemptsHeight = view === 'hBar' \? Math\.max\(compact \? 180 : 220, 44 \+ attempts\.length \* 26\) : \(compact \? 240 : 300\);/);
@@ -270,14 +291,34 @@ test('categorical charts use three modes, pair card hosts two instances, and old
   assert.match(content, /function drawPairSubchart[\s\S]*?renderPieBody\(host, titleText, entries\)[\s\S]*?initChartOn\(host\)/);
   assert.match(content, /chartInstances\.push\(chart\);/);
   assert.match(content, /return \(b\.value - a\.value\) \|\| \(a\.key < b\.key \? -1 : a\.key > b\.key \? 1 : 0\);/);
-  assert.match(content, /const localized = spec\.localizeKeys \? localizeData\(raw\) : raw;/);
   assert.match(content, /case 'categorical':/);
   assert.match(content, /case 'categoricalPair':/);
-  assert.match(content, /drawCategoricalChart\(spec, analytics, width\);/);
-  assert.match(content, /drawCategoricalPairChart\(spec, analytics, width\);/);
+  assert.match(content, /case 'rating':[\s\S]{0,120}drawRatingChart\(spec, analytics, width\);/);
+  assert.match(content, /function drawRatingChart\(spec, analytics, width\) \{/);
+  assert.match(content, /if \(spec\.view === 'pie'\) \{/);
+  assert.match(content, /drawPieCard\(spec\.id, titleText, ratingPieEntries, width, '400px'\);/);
+  assert.ok(content.includes("return spec.viewLabelKey ? base + ' · ' + t(spec.viewLabelKey) : base;"));
+  assert.match(content, /case 'tagsBar':[\s\S]{0,160}drawTagBarChart\(spec\.id, title, data, width, spec\.view\);/);
+  assert.match(content, /case 'weakness':[\s\S]{0,160}drawTagWeaknessChart\(spec\.id, title, data, width, spec\.view\);/);
   assert.doesNotMatch(content, /case 'pie':/);
   assert.doesNotMatch(content, /case 'speed':/);
   assert.doesNotMatch(content, /case 'segmentedPair':/);
+  assert.doesNotMatch(content, /spec\.id === 'speedChart'/);
+  assert.doesNotMatch(content, /spec\.id === 'attemptsParticipantChart'/);
+  assert.doesNotMatch(content, /spec\.id === 'verdictChart'/);
+  assert.doesNotMatch(content, /spec\.id === 'errorDiagChart'/);
+  assert.doesNotMatch(content, /function getCategoricalView/);
+  assert.doesNotMatch(content, /function setCategoricalView/);
+  assert.doesNotMatch(content, /function buildCategoricalControls/);
+  assert.doesNotMatch(content, /function buildThreeModeControls/);
+  assert.doesNotMatch(content, /function buildViewSwitchControls/);
+  assert.doesNotMatch(content, /function buildTagsViewControls/);
+  assert.doesNotMatch(content, /function buildWeaknessViewControls/);
+  assert.doesNotMatch(content, /buildThreeModeControls\(/);
+  assert.doesNotMatch(content, /tagsView !== 'pie'/);
+  assert.doesNotMatch(content, /tagsView === 'pie'/);
+  assert.doesNotMatch(content, /weaknessView !== 'pie'/);
+  assert.doesNotMatch(content, /weaknessView === 'pie'/);
   assert.doesNotMatch(content, /function drawPieChart\b/);
   assert.doesNotMatch(content, /function drawSpeedChart\b/);
   assert.doesNotMatch(content, /function drawSegmentedPairChart\b/);
@@ -291,12 +332,89 @@ test('categorical charts use three modes, pair card hosts two instances, and old
   assert.doesNotMatch(content, /spec\.kind === 'segmentedPair'/);
 });
 
-test('growth chart adds submissions and shows deltas for every metric, and weakness average uses eligible tags', () => {
+test('dashboard uses one widget grid with edit mode, a widget library, and drag reordering', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(content, /const TABS/);
+  assert.doesNotMatch(content, /currentTab/);
+  assert.doesNotMatch(content, /renderTab\(/);
+  assert.doesNotMatch(content, /switchTab\(/);
+  assert.doesNotMatch(content, /cf-tab-panel/);
+  assert.doesNotMatch(content, /cf-tab-bar/);
+  assert.doesNotMatch(content, /cf-panel-growth/);
+  assert.doesNotMatch(content, /cf-panel-profile/);
+  assert.doesNotMatch(content, /updateTabButtons/);
+  assert.doesNotMatch(content, /applyActivePanelDisplay/);
+  assert.ok(content.includes('<div id="cf-layout-toolbar" class="cf-layout-toolbar" style="display: none;"></div>'));
+  assert.ok(content.includes('<div id="cf-analytics-dashboard" class="cf-widget-grid" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;"></div>'));
+  assert.match(content, /function getDashboardEl\(\) \{/);
+  assert.match(content, /function clearDashboard\(\) \{/);
+  assert.match(content, /function getLayoutSpecs\(\) \{/);
+  assert.ok(content.includes('const spec = chartCatalog.byId[entry.id];'));
+  assert.match(content, /function getSpecTitle\(spec, params\) \{/);
+  assert.match(content, /function getWidgetWidth\(spec\) \{/);
+  assert.match(content, /function createPlaceholder\(spec\)/);
+  assert.match(content, /function renderDashboard\(options\)/);
+  assert.match(content, /function setLayoutEditing\(enabled\)/);
+  assert.match(content, /function renderLayoutToolbar\(\)/);
+  assert.match(content, /function appendCardEditBar\(card, spec\)/);
+  assert.match(content, /function syncCardEditBars\(\)/);
+  assert.match(content, /function moveWidget\(id, delta\)/);
+  assert.match(content, /function removeWidget\(id\)/);
+  assert.match(content, /function setWidgetWidth\(id, width\)/);
+  assert.match(content, /function addWidgetToLayout\(id\)/);
+  assert.match(content, /function resetLayout\(\)/);
+  assert.match(content, /function openLibraryModal\(\)/);
+  assert.match(content, /function initDashboardDragAndDrop\(\)/);
+  assert.ok(content.includes("makeHeaderButton('cf-edit-btn', t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'), function () { setLayoutEditing(!layoutEditing); })"));
+  assert.ok(content.includes('chartCatalog.widthKeys.forEach(function (widthKey) {'));
+  assert.ok(content.includes('if (chartCatalog.widthKeys.indexOf(width) === -1) return;'));
+  assert.ok(content.includes("if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();"));
+  assert.ok(content.includes('if (layoutEntryIndex(spec.id) === -1)'));
+  assert.ok(content.includes('data-cf-base-height'));
+  assert.ok(content.includes('document.body.appendChild(overlay);'));
+  assert.ok(content.includes('data-cf-widget-id'));
+  assert.ok(content.includes('handle.draggable = true;'));
+  assert.ok(content.includes("handle.addEventListener('dragstart'"));
+  assert.ok(content.includes("'dragover'"));
+  assert.ok(content.includes("'drop'"));
+});
+
+test('widget layout is responsive by effective viewport and export forces the desktop layout', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes('let exportViewportWidth = null;'));
+  assert.match(content, /function getEffectiveViewportWidth\(\) \{\s*return exportViewportWidth \|\| window\.innerWidth;\s*\}/);
+  assert.ok(content.includes('function getWidgetWidth(spec) {'));
+  assert.ok(content.includes("return chartCatalog.widgetWidthStyle(spec.widthKey, getEffectiveViewportWidth() < 800);"));
+  assert.ok(content.includes('const width = getWidgetWidth(spec);'));
+  assert.ok(content.includes("const finalWidth = widthStr || '100%';"));
+  assert.ok(content.includes('let resizeBreakpointTimer = null;'));
+  assert.ok(content.includes('let lastCompactViewport = getEffectiveViewportWidth() < 800;'));
+  assert.ok(content.includes('if (compactNow === compactBefore) return;'));
+  assert.ok(content.includes('if (!currentAnalytics || !currentSubmissions || progressActive) return;'));
+  assert.ok(content.includes('}, 150);'));
+  assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
+  assert.ok(content.includes('const previousExportViewportWidth = exportViewportWidth;'));
+  assert.ok(content.includes('exportViewportWidth = 1200;'));
+  assert.ok(content.includes('const wasLayoutEditing = layoutEditing;'));
+  assert.ok(content.includes('exportViewportWidth = previousExportViewportWidth;'));
+  assert.ok(content.includes("if (wasLayoutEditing) wrapper.classList.add('cf-layout-editing');"));
+  assert.ok(content.includes("await renderDashboard({ progress: false, exporting: true });"));
+  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,1500}await redrawCurrent\(\);/);
+  assert.ok(content.includes("if (spec.kind === 'categorical' || spec.kind === 'categoricalPair') return '400px';"));
+  assert.doesNotMatch(content, /window\.innerWidth\s*<\s*800/);
+  assert.doesNotMatch(content, /chartCatalog\.resolveEffectiveWidths/);
+  assert.doesNotMatch(content, /function getEnabledSpecs/);
+  assert.doesNotMatch(content, /spec\.width(?!Key)/);
+  assert.ok(content.includes('chartCatalog.defaultWidgetLayout'));
+  assert.ok((content.match(/getEffectiveViewportWidth\(\) < 800/g) || []).length >= 6);
+});
+
+test('growth chart draws weekly submissions as a line and shows deltas for every metric while weakness uses eligible tags', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.ok(content.includes("['submissions', 'metricSubmissions']"));
   assert.ok(content.includes("if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {"));
-  assert.match(content, /name: t\('metricSubmissions'\)[\s\S]{0,220}type: 'bar'[\s\S]{0,120}yAxisIndex: 1[\s\S]{0,120}barMaxWidth: 18[\s\S]{0,160}opacity: 0\.45/);
-  assert.match(content, /itemStyle: \{ color: '#90a4ae', opacity: 0\.45 \}/);
+  assert.match(content, /name: t\('metricSubmissions'\)[\s\S]{0,160}type: 'line'[\s\S]{0,160}lineStyle: \{ width: 1\.5, color: '#90a4ae' \}[\s\S]{0,120}itemStyle: \{ color: '#90a4ae' \},[\s\S]{0,120}symbol: 'none',/);
+  assert.doesNotMatch(content, /name: t\('metricSubmissions'\)[\s\S]{0,160}type: 'bar'/);
   assert.ok(content.includes("data: buckets.map(function (bucket) { return bucket.submissionCount; })"));
   assert.ok(!content.includes("rows.push(t('kpiTotal') + ': ' + bucket.submissionCount);"));
   assert.ok(content.includes("rows.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));"));
@@ -316,28 +434,25 @@ test('growth chart adds submissions and shows deltas for every metric, and weakn
   assert.ok(content.includes("return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };"));
 });
 
-test('responsive layout follows the effective viewport, resolves widths per tab, and overrides the viewport for export', () => {
+test('layout editing keeps card chart heights stable and settings stays focused on display and language', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.ok(content.includes('let exportViewportWidth = null;'));
-  assert.match(content, /function getEffectiveViewportWidth\(\) \{\s*return exportViewportWidth \|\| window\.innerWidth;\s*\}/);
-  assert.ok(content.includes("const width = getEffectiveViewportWidth() < 800 ? '100%' : spec.width;"));
-  assert.ok(content.includes("const finalWidth = getEffectiveViewportWidth() < 800 ? '100%' : (widthStr || '48%');"));
-  assert.ok(content.includes("const width = getEffectiveViewportWidth() < 800 ? '100%' : (spec.width || '48%');"));
-  assert.doesNotMatch(content, /window\.innerWidth\s*<\s*800/);
-  assert.ok(content.includes('chartCatalog.resolveEffectiveWidths(scoped)'));
-  assert.ok(content.includes('return Object.assign({}, spec, { width: width || spec.width });'));
-  assert.match(content, /function getEnabledSpecs\(\) \{[\s\S]*?chartCatalog\.resolveEffectiveWidths\(scoped\)/);
-  assert.ok(content.includes('let resizeBreakpointTimer = null;'));
-  assert.ok(content.includes('let lastCompactViewport = getEffectiveViewportWidth() < 800;'));
-  assert.ok(content.includes('if (compactNow === compactBefore) return;'));
-  assert.ok(content.includes('if (!currentAnalytics || !currentSubmissions || progressActive) return;'));
-  assert.ok(content.includes('}, 150);'));
-  assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
-  assert.ok(content.includes('const previousExportViewportWidth = exportViewportWidth;'));
-  assert.ok(content.includes('exportViewportWidth = 1200;'));
-  assert.ok(content.includes('exportViewportWidth = previousExportViewportWidth;'));
-  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,1200}await redrawCurrent\(\);/);
-  assert.ok(content.includes("if (spec.kind === 'categorical' || spec.kind === 'categoricalPair') return '400px';"));
-  assert.ok(content.includes("if (pieEntries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px', controls);"));
-  assert.ok((content.match(/getEffectiveViewportWidth\(\) < 800/g) || []).length >= 8);
+  assert.ok(content.includes("const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');"));
+  assert.ok(content.includes("card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';"));
+  assert.ok(content.includes("card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;"));
+  assert.ok(content.includes("settingsTitle: 'Display Settings',"));
+  assert.ok(content.includes("settingsTitle: '显示设置',"));
+  assert.ok(!content.includes('chartTypeLabel:'));
+  assert.ok(!content.includes('tabGrowth:'));
+  assert.ok(!content.includes('tabProfile:'));
+});
+
+test('rating widgets render the analytics rating distribution', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes('const data = analytics ? analytics.rating : {};'));
+  assert.ok(!content.includes('analytics.ratings'));
+});
+
+test('charts initialized directly on cards use a dedicated flex host', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /function initChartOn\(dom\) \{[\s\S]*?if \(dom\.hasAttribute\('data-cf-widget-id'\)\) \{[\s\S]*?dom = createCardChartHost\(dom\);/);
 });
