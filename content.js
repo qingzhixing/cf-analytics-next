@@ -2253,6 +2253,28 @@
             row.appendChild(swatch);
             row.appendChild(text);
             legendList.appendChild(row);
+            if (entry.isOther && Array.isArray(entry.mergedEntries) && entry.mergedEntries.length > 0) {
+                const childrenDom = document.createElement('div');
+                childrenDom.className = 'cf-pie-legend-children';
+                childrenDom.setAttribute('data-cf-pie-other-items', String(entry.mergedEntries.length));
+                childrenDom.style.cssText = 'display: flex; flex-direction: column; gap: 3px; padding-left: 19px; margin-top: -4px;';
+                entry.mergedEntries.forEach(function (mergedEntry) {
+                    const childRow = document.createElement('div');
+                    childRow.setAttribute('data-cf-pie-other-item', mergedEntry.label);
+                    childRow.style.cssText = 'display: flex; align-items: flex-start; gap: 6px; font-size: 0.76em; color: ' + tokens.muted + '; line-height: 1.3;';
+                    const marker = document.createElement('span');
+                    marker.setAttribute('aria-hidden', 'true');
+                    marker.style.cssText = 'flex: 0 0 auto;';
+                    marker.textContent = '–';
+                    const childText = document.createElement('span');
+                    childText.style.cssText = 'min-width: 0; word-break: break-word;';
+                    childText.textContent = options && typeof options.legendFormatter === 'function' ? options.legendFormatter(mergedEntry) : mergedEntry.label + ' : ' + mergedEntry.value;
+                    childRow.appendChild(marker);
+                    childRow.appendChild(childText);
+                    childrenDom.appendChild(childRow);
+                });
+                legendList.appendChild(childrenDom);
+            }
         });
         legendDom.appendChild(legendList);
         bodyDom.appendChild(plotDom);
@@ -3230,10 +3252,25 @@
             animation: false,
             title: getTitleStyle(titleText, tokens, t(contestTrajectoryMode === 'vp' ? 'modeVp' : (contestTrajectoryMode === 'contest' ? 'modeContest' : 'modeAll'))),
             tooltip: Object.assign({}, getTooltipStyle(tokens), {
-                trigger: 'item',
+                trigger: 'axis',
+                axisPointer: { type: 'line', lineStyle: { color: tokens.axisPointer } },
                 formatter: function (params) {
-                    const sessionId = params && params.data && params.data.sessionId;
-                    const session = sessionById.get(sessionId);
+                    const list = Array.isArray(params) ? params : [params];
+                    if (!list.length) return '';
+                    const axisValue = Number(list[0].axisValue);
+                    let session = null;
+                    let bestDistance = Infinity;
+                    list.forEach(function (param) {
+                        const data = param && param.data;
+                        const candidate = data && sessionById.get(data.sessionId);
+                        if (!candidate) return;
+                        const x = Array.isArray(data.value) ? Number(data.value[0]) : NaN;
+                        const distance = Number.isFinite(axisValue) && Number.isFinite(x) ? Math.abs(x - axisValue) : 0;
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            session = candidate;
+                        }
+                    });
                     if (!session) return '';
                     const rows = [];
                     rows.push('<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(session.contestName || ('Contest ' + session.contestId)) + '</div>');

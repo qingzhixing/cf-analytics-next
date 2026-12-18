@@ -31,6 +31,7 @@ test('mergeEntries folds only the smallest tail slices while Other stays within 
   assert.equal(other.isOther, true);
   assert.equal(other.value, 20);
   assert.equal(other.mergedCount, 3);
+  assert.deepEqual(other.mergedEntries.map(entry => [entry.label, entry.value]), [['t2', 10], ['t3', 8], ['t4', 2]]);
   assert.ok(other.value / 555 <= pieMerge.OTHER_SHARE_LIMIT);
 });
 
@@ -63,4 +64,5 @@ test('mergeEntries aggregates weighted tail slices by tries per solve and uses t
   assert.equal(merged[8].tries, 73);
   assert.equal(merged[8].value, 73 / 32);
   assert.equal(merged.some(entry => entry.label === 'w1' || entry.label === 'w2' || entry.label === 'w3'), false);
+  assert.deepEqual(merged[8].mergedEntries.map(entry => [entry.label, entry.value]), [['w1', 3], ['w2', 2], ['w3', 1.5]]);
 });

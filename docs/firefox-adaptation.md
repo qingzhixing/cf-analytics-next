@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -406,10 +406,23 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 截图人工检查：测试页顶部、饼图区域与控件库弹窗均正常；难度饼图图例 14 行由 `.cf-pie-legend` 内部滚动承载（400px 卡片高度下约显示 12 行，其余可滚动查看）。
 - 验证局限：本轮仅执行 Chrome strict smoke（22 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。未创建新 tag 或发布。
 
+### 11.19 Rating 与表现时间轴悬浮与饼图 Other 图例明细（2026-12-18，未发布）
+
+需求（m02682）：需要为 Rating 与表现分增加悬浮信息；合并成 Other 的项应在右侧图例中 Other 之后展开显示。
+
+- `drawContestTrajectoryChart` 的 tooltip 改为 `trigger: 'axis'`，轴指示线使用 `tokens.axisPointer`；formatter 读取 `Number(list[0].axisValue)`，对每个参数用 `data.value[0]` 与轴值距离选出最近场次，通过 `sessionById.get(data.sessionId)` 展示既有场次详情。仅模拟 Rating 的虚拟赛点（折线 `symbol:'none'`）因此在时间轴任意位置可悬停显示。
+- `src/pie-merge.js` 的 Other 增加按值降序的 `mergedEntries`（加权模式保留 `solved`/`tries`）。`content.js` 的 `renderPieBody` 在 Other 图例行后追加 `cf-pie-legend-children` 子列表（`data-cf-pie-other-items`）：每项 `data-cf-pie-other-item`、`–` 前缀、0.76em 弱化文字、左缩进 19px；文本使用 `options.legendFormatter`（弱点按 tries/solved 加权格式）或默认 `label : value`；无 Other 或无 `mergedEntries` 时不显示。
+- 自动化：`node --test tests/*.test.mjs` 84/84 通过（更新 `tests/pie-merge.test.mjs`、`tests/theme.test.mjs`）；`node --check` 覆盖 `content.js`、`popup.js`、`src/*.js`、`scripts/*.mjs`、`dev/*.js`；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108 strict smoke（直接打开离线测试页）18/18 通过，无控制台错误/warning、无异常、无 dialog：
+  - 难度饼图 `Other : 13`，其后 3 个子项 `800 : 6`、`2200 : 5`、`2400 : 2`（合计 13），子项字号 12.16px 小于主行 13.12px；仅有一个 Other 明细容器；图例滚动到底后子项可见。判定饼图同样展开 Other 的 3 个子项（首项 `PARTIAL : 1`）。
+  - `Rating 与单场表现` tooltip 为 `axis` 触发；真实鼠标悬停在仅模拟 Rating 的 Virtual 场次显示“Gallery Virtual Round / 2026/11/25 · Virtual / Official Rating: Unrated / Simulated Rating: 1538 / Session Replay”；悬停官方场次显示 `1530 → 1538`、`Estimated Performance: 2549`、`Simulated Rating: 1538`、`Rank: 909`；沿时间轴移动时切换场次。
+  - 人工查看 1576×901 截图：Other 行后子项缩进、弱化并显示 `–` 前缀，布局正常；图例滚动到底时 Other 与子项完整可见。
+- 验证局限：本轮仅执行 Chrome strict smoke（18 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。未创建新 tag 或发布。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；在测试页悬停 `Rating 与单场表现` 时间轴（含虚拟赛点）确认显示最近场次详情，并检查难度/判定饼图 Other 图例后缩进列出的合并项；DevTools Console 无错误。
 3. 打开设置切换主题并刷新页面确认设置持久化；切换中英文；执行导出并用看图工具确认长图包含当前可见控件且布局恢复。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。

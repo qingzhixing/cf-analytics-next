@@ -47,6 +47,7 @@
         const fixedHead = sumValues(head);
 
         function buildOther(merged) {
+            const mergedEntries = merged.slice();
             if (weighted) {
                 const solved = merged.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
                 const tries = merged.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
@@ -55,6 +56,7 @@
                     value: solved > 0 ? tries / solved : 0,
                     isOther: true,
                     mergedCount: merged.length,
+                    mergedEntries: mergedEntries,
                     solved: solved,
                     tries: tries
                 };
@@ -63,7 +65,8 @@
                 label: options && options.otherLabel !== undefined ? String(options.otherLabel) : 'Other',
                 value: sumValues(merged),
                 isOther: true,
-                mergedCount: merged.length
+                mergedCount: merged.length,
+                mergedEntries: mergedEntries
             };
         }
 

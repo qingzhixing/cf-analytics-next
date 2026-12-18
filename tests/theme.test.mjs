@@ -106,6 +106,23 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /orient: 'vertical'/);
 });
 
+test('pie legend expands merged Other slices and trajectory hover covers the whole timeline', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /if \(entry\.isOther && Array\.isArray\(entry\.mergedEntries\) && entry\.mergedEntries\.length > 0\) \{/);
+  assert.match(content, /childrenDom\.setAttribute\('data-cf-pie-other-items', String\(entry\.mergedEntries\.length\)\);/);
+  assert.match(content, /entry\.mergedEntries\.forEach\(function \(mergedEntry\) \{/);
+  assert.match(content, /childRow\.setAttribute\('data-cf-pie-other-item', mergedEntry\.label\);/);
+  assert.match(content, /padding-left: 19px;/);
+
+  const trajectory = content.slice(content.indexOf('function drawContestTrajectoryChart('), content.indexOf('function drawContestAbilityChart('));
+  assert.match(trajectory, /trigger: 'axis',/);
+  assert.match(trajectory, /axisPointer: \{ type: 'line', lineStyle: \{ color: tokens\.axisPointer \} \},/);
+  assert.match(trajectory, /const axisValue = Number\(list\[0\]\.axisValue\);/);
+  assert.match(trajectory, /Math\.abs\(x - axisValue\)/);
+  assert.ok(trajectory.includes('sessionById.get(data.sessionId)'));
+  assert.doesNotMatch(trajectory, /trigger: 'item'/);
+});
+
 test('dashboard mounts inside pageContent and chart cards use symmetric vertical padding', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /document\.getElementById\('pageContent'\)\.appendChild\(container\);/);
