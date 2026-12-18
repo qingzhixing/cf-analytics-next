@@ -2,14 +2,14 @@
 
 > 状态：截至 2026-12-17，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
 
 ## 0. 发布线与版本注意
 
 - 本 fork 是 **Codeforces Analytics Next**，是 **Codeforces Analytics (Pro Max)** 的独立 fork；上游原作者为 Wentao Tong，当前维护者为 qingzhixing。
-- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.1.0**，稳定标签为 `v1.1.0`；RC 标签（`v1.1.0-rc.N`）只用于 GitHub prerelease，不得上传到商店。
-- 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.1.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，但从未在 Chrome/Edge 上架）。
-- Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.1.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
+- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.2.0**，稳定目标标签为 `v1.2.0`（尚未发布）；RC 标签（`v1.2.0-rc.N`，当前为 `v1.2.0-rc.1`）只用于 GitHub prerelease，不得上传到商店。
+- 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.2.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，v1.1.0 已作为稳定版本发布但从未在 Chrome/Edge 上架）。
+- Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.2.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
 - Firefox AMO 的 Extension ID 固定为 `cf-analytics-next@qingzhixing.dev`（manifest 中已配置）。Chrome/Edge 的扩展 ID 由商店生成，不写入 manifest。
 
 ## 1. 文件与商店素材
@@ -24,7 +24,7 @@
 
 素材说明：
 
-- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前工作树（2026-12-18，尚未发版）又升级为三 Tab/KPI/周期成长/赛时竞技界面，首次上架前必须按最新三 Tab 界面重新截取 1280×800 截图并检查宣传素材。
+- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；1.2.0（含 `v1.2.0-rc.1` 预发布）已升级为三 Tab/KPI/周期成长/赛时竞技界面，首次上架前必须按最新三 Tab 界面重新截取 1280×800 截图并检查宣传素材。
 - Chrome/Edge 使用同一份扩展 zip，不需要分别打包；不要上传源码 zip、`SHA256SUMS.txt` 或 AMO 返回的 XPI。
 - 在替代素材前，先在各自开发者后台核对最新尺寸/格式要求；商店页面可能调整规格。
 
@@ -45,7 +45,7 @@
 
 1. **Chrome Web Store 开发者账号**：使用 Google 账号登录 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，按页面提示注册开发者账号（以 2026-12 页面为准，注册费为一次性费用）、接受开发者协议并填写联系邮箱。
 2. **Microsoft Partner Center 账号**：使用 Microsoft 账号登录 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，注册 Microsoft Edge 程序（免费）并接受协议。
-3. **准备可提交的扩展 zip**：推送稳定 tag `v1.1.0` 并等待 GitHub Release 生成后，下载 `cf-analytics-next-1.1.0.zip`（不要使用 RC 资产）；也可以在本地构建（不触发 AMO 提交）：
+3. **准备可提交的扩展 zip**：推送稳定 tag `v1.2.0` 并等待 GitHub Release 生成后，下载 `cf-analytics-next-1.2.0.zip`（不要使用 RC 资产）；也可以在本地构建（不触发 AMO 提交）：
 
    ```bash
    VERSION=$(node -p "require('./manifest.json').version")
@@ -62,7 +62,7 @@
 
 ## 3. Chrome Web Store 首次上架
 
-1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.1.0.zip`。
+1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.2.0.zip`。
 2. 填写 **Store listing**：
    - 名称：Codeforces Analytics Next。
    - Summary：`amo/metadata.json` 的 `summary.en-US`（或中文）。
@@ -83,7 +83,7 @@
 
 ## 4. Microsoft Edge Add-ons 首次上架
 
-1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.1.0.zip` 并等待包验证完成。
+1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.2.0.zip` 并等待包验证完成。
 2. 填写 **Availability**：Public、Free、所有市场。
 3. 填写 **Properties**：分类（Developer tools 或 Productivity）、支持联系方式、网站、隐私政策 URL 等。
 4. 填写 **Privacy**：
@@ -104,7 +104,7 @@
 
 ## 5. 提交前检查清单
 
-- [ ] `manifest.json` 版本为 `1.1.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
+- [ ] `manifest.json` 版本为 `1.2.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
 - [ ] `node --test tests/*.test.mjs` 全部通过（当前 65/65，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 19 warnings：1 条 Android 提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
@@ -149,5 +149,6 @@
 - [Using the Microsoft Edge Add-ons Update API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)
 - [Partner Center for Microsoft Edge](https://partner.microsoft.com/dashboard/microsoftedge/overview)
 - [AMO 发布指南](amo-release.md)
+- [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md)
 - [v1.1.0 发布说明](releases/v1.1.0.md) / [v1.1.0-rc.2 预发布说明](releases/v1.1.0-rc.2.md) / [v1.1.0-rc.1 预发布说明](releases/v1.1.0-rc.1.md)
 - [v1.0.0 发布说明](releases/v1.0.0.md)

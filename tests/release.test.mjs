@@ -10,15 +10,17 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.version, '1.1.0');
+  assert.equal(manifest.version, '1.2.0');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
   assert.match(notes, /IndexedDB|local cache/i);
   assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
-  assert.match(notes, /v1\.1\.0-rc\.1/);
-  assert.match(notes, /v1\.1\.0-rc\.2/);
+  assert.match(notes, /v1\.2\.0-rc\.1/);
   assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
+  const rc1 = read('docs/releases/v1.2.0-rc.1.md');
+  assert.match(rc1, /预发布|prerelease/i);
+  assert.match(rc1, /v1\.2\.0-rc\.1/);
   const rc2 = read('docs/releases/v1.1.0-rc.2.md');
   assert.match(rc2, /预发布|prerelease/i);
   assert.match(rc2, /v1\.1\.0-rc\.2/);
@@ -38,7 +40,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.equal(metadata.version.license, 'MIT');
   for (const locale of ['en-US', 'zh-CN']) {
     assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
-    assert.match(metadata.version.release_notes[locale], /1\.1\.0/);
+    assert.match(metadata.version.release_notes[locale], /1\.2\.0/);
   }
   const notes = metadata.version.approval_notes;
   assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
@@ -50,7 +52,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
-  assert.match(notes, /cf-analytics-next-1\.1\.0-source\.zip/);
+  assert.match(notes, /cf-analytics-next-1\.2\.0-source\.zip/);
   assert.match(notes, /cf-analytics-next-cache/);
 });
 

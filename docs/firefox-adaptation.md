@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面在 `v1.1.0` 之后的未发版工作树中再次通过双浏览器 smoke（见 11.11）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，再次通过双浏览器 smoke（见 11.11）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -21,7 +21,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 | 位置 | 现状 | 处理 / Firefox 影响 |
 |---|---|---|
 | `manifest.json:8-18` | `browser_specific_settings.gecko`：id、strict_min_version 140.0、data_collection_permissions required none | 已加入（方案 A） |
-| `manifest.json` | content script 仅匹配 `*://codeforces.com/profile/*`；js 顺序：lib/echarts.min.js、lib/html2canvas.min.js、src/analytics.js、src/chart-catalog.js、src/theme.js、src/download.js、content.js | 已加入重构模块；无 host_permissions |
+| `manifest.json` | content script 仅匹配 `*://codeforces.com/profile/*`；js 顺序：lib/echarts.min.js、lib/html2canvas.min.js、src/analytics.js、src/chart-catalog.js、src/theme.js、src/download.js、src/cache.js、src/periods.js、src/mle.js、src/contest.js、content.js | 已加入重构模块；无 host_permissions |
 | `popup.js:5-6` | `const ext = globalThis.browser ?? globalThis.chrome;` 后调用 `ext.i18n.getMessage` | 已兼容 Firefox / Chrome |
 | `content.js:927-961` | init：同源 fetch `https://codeforces.com/api/user.status?handle=<profile>`；`status == "OK"` 才 `drawCharts`；`FAILED` 时静默结束；异常时 console.error + alert | 保持不改 |
 | `content.js:191-262` | 设置弹窗 + `localStorage` 键 `cf_analytics_settings` | 保持不改；Firefox content script 可用 |
@@ -149,7 +149,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
 3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
 4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.2，Apache-2.0，官方 npm 包内置 zrender 5.4.3，未修改）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 与补丁说明维护在 `amo/metadata.json`（`version.approval_notes`）与 `docs/vendor/html2canvas-1.4.1-firefox.patch`，校验方式见发布指南第 3、6 节。
-5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.1.0`。稳定发布 tag 必须为 `v1.1.0`（会提交 AMO）；RC tag 为 `v1.1.0-rc.N`（只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0` 已提交（AMO 版本 6876686）。
+5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.2.0`。稳定发布 tag 必须为 `v1.2.0`（会提交 AMO，尚未发布）；RC tag 为 `v1.2.0-rc.N`（当前 `v1.2.0-rc.1`，只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）与 `v1.1.0`（AMO 版本 6877813）已提交，不可覆盖。
 6. **隐私政策**：`privacy-policy.md` 声明不收集个人数据、仅在本地处理；AMO 表单中的隐私政策是文本而不是公开 URL，已由发布流程的 `scripts/amo-sync-policy.mjs` 同步到 `privacy_policy`（`en-US`），联系邮箱已补全为 `qzsqqmail@qq.com`。
 7. **README**：已补 Firefox 安装方式、版本与发布文档链接；AMO 上架后再补商店链接。
 
@@ -188,7 +188,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11。
 
 ### 11.1 自动化
 
@@ -225,7 +225,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
-- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 为 `1.1.0`；`v1.1.0-rc.1` 与 `v1.1.0-rc.2` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.1.0` 已发布并提交 AMO（版本 6877813，发布结果见 11.10）。`v1.1.0-rc.1` 仍指向原提交，标签不移动；若需再次发布候选，使用 `v1.1.0-rc.3` 等新 tag。
+- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 为 `1.2.0`；`v1.2.0-rc.1` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.2.0` 待候选验证通过后发布并提交 AMO；历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 6877813，发布结果见 11.10）保持不变，标签不移动；若需再次发布候选，使用 `v1.2.0-rc.2` 等新 tag。
 
 ### 11.5 品牌改名与发布准备回归（2026-12-17）
 
@@ -291,9 +291,9 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 正式 `v1.1.0`：tag 对象 `18b3455a0e64b57d094488bf52c322372f4c8f02`；Actions run `50080803247` 成功（build 18s、submit-amo 27s、publish 23s）；`web-ext sign` 提交 listed 版本与源码归档，AMO 版本 `6877813`（https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6877813 ，审批超时 0，不等待审核）；隐私政策同步 HTTP 200；GitHub Release https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.1.0 （非 prerelease），资产 `cf-analytics-next-1.1.0.zip`（414,388 B）、`cf-analytics-next-1.1.0-source.zip`（748,696 B）、`SHA256SUMS.txt`（195 B）。
 - `v1.0.0` tag 与 AMO 版本 `6876686` 未改动；Chrome/Edge 未上传。发布后主分支补充本记录与发布说明链接，不涉及运行时代码；`v1.1.0` tag 仍指发布提交。
 
-### 11.11 三 Tab / 周期成长 / 赛时竞技界面回归（2026-12-18，未发版工作树）
+### 11.11 三 Tab / 周期成长 / 赛时竞技界面回归（2026-12-18，`v1.2.0-rc.1` 预发布）
 
-前置说明：本次改动位于 `v1.1.0` tag 之后的当前工作树中，尚未提升 `manifest.json` 版本、未创建/移动 tag，也未提交 AMO；已公开的 `v1.1.0` tag、GitHub Release 与 AMO 版本 6877813 保持不变。完整功能清单见 `docs/releases/v1.1.0.md` 的“后续工作树升级”一节。
+前置说明：本次改动基于 `v1.1.0` tag 之后的升级，已提升 `manifest.json` 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布（只创建 GitHub prerelease，不提交 AMO 或任何商店）；已公开的 `v1.1.0` tag、GitHub Release 与 AMO 版本 6877813 保持不变。完整功能清单见 `docs/releases/v1.2.0.md` 与 `docs/releases/v1.2.0-rc.1.md`。
 
 - 自动化：`node --test tests/*.test.mjs` 65/65 通过（新增 `tests/periods.test.mjs`、`tests/mle.test.mjs`、`tests/contest.test.mjs`，并更新 `cache`、`chart-catalog`、`theme`、`release` 测试）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings（1 条 Firefox Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；`git diff --check` 通过。
 - Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：
@@ -321,4 +321,4 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前版本为 `1.1.0`：`v1.1.0-rc.1` 与 `v1.1.0-rc.2` 仅作为 GitHub prerelease 发布，不提交任何商店；`v1.1.0-rc.2` 作为最终候选验证通过后，已推送稳定 tag `v1.1.0` 自动提交 AMO（版本 `6877813`，待审核）并创建正式 GitHub Release，详见 11.10。`v1.0.0` tag 与 AMO 版本 6876686 保持不变，不可覆盖。
+7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始候选，仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 尚未发布，待候选验证通过后再推送稳定 tag 自动提交 AMO 并创建正式 GitHub Release。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变，不可覆盖。
