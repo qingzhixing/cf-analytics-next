@@ -7,9 +7,10 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'growthChart', 'contestAbility', 'contestTrajectory',
-    'cumulativeChart', 'ratingChart', 'tagsChart', 'weaknessChart', 'langChart',
-    'verdictChart', 'speedChart', 'attemptsParticipantChart', 'errorDiagChart',
+    'growthChart', 'contestAbility',
+    'ratingChart', 'tagsChart', 'weaknessChart', 'contestTrajectory',
+    'cumulativeChart', 'langChart', 'verdictChart', 'speedChart',
+    'attemptsParticipantChart', 'errorDiagChart',
     'performanceChart', 'memoryChart', 'timeOfDayChart', 'unsolvedChart',
 ];
 
@@ -31,13 +32,17 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'performance').metric, 'time');
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'memoryPerformance').metric, 'memory');
     assert.deepEqual(catalog.find(item => item.id === 'unsolvedChart').settingsParams, { n: '?' });
-    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').kind, 'segmentedPair');
+    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').kind, 'categoricalPair');
     assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').labelKey, 'attemptsParticipant');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').localizeKeys, true);
     assert.equal(catalog.find(item => item.id === 'tagsChart').width, '100%');
-    assert.equal(catalog.find(item => item.id === 'langChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'langChart').width, '49%');
     assert.equal(catalog.find(item => item.id === 'langChart').kind, 'langStats');
+    assert.equal(catalog.find(item => item.id === 'verdictChart').kind, 'categorical');
+    assert.equal(catalog.find(item => item.id === 'speedChart').kind, 'categorical');
+    assert.equal(catalog.find(item => item.id === 'speedChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'errorDiagChart').kind, 'categorical');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'growthChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'tagsChart').kind, 'tagsBar');
@@ -63,6 +68,35 @@ test('half-width charts pair up without leaving an orphan row', () => {
         }
     }
     assert.equal(run % 2, 0, 'half-width row at end is unpaired');
+});
+
+test('resolveEffectiveWidths promotes odd half-width runs and respects disabled items', () => {
+    const byId = Object.fromEntries(catalog.map(item => [item.id, item]));
+    const full = catalog.resolveEffectiveWidths(catalog.filter(item => item.tab === 'profile'));
+    assert.equal(full.get('langChart'), '49%');
+    assert.equal(full.get('verdictChart'), '49%');
+    assert.equal(full.get('performanceChart'), '49%');
+    assert.equal(full.get('memoryChart'), '49%');
+    assert.equal(full.get('speedChart'), '100%');
+    assert.equal(full.get('ratingChart'), '100%');
+
+    const langOnly = catalog.resolveEffectiveWidths([byId.langChart]);
+    assert.equal(langOnly.get('langChart'), '100%');
+
+    const langVerdict = catalog.resolveEffectiveWidths([byId.langChart, byId.verdictChart]);
+    assert.equal(langVerdict.get('langChart'), '49%');
+    assert.equal(langVerdict.get('verdictChart'), '49%');
+
+    const odd = catalog.resolveEffectiveWidths([byId.langChart, byId.verdictChart, byId.performanceChart]);
+    assert.equal(odd.get('langChart'), '49%');
+    assert.equal(odd.get('verdictChart'), '49%');
+    assert.equal(odd.get('performanceChart'), '100%');
+
+    const disabledVerdict = catalog.resolveEffectiveWidths([byId.langChart, byId.speedChart, byId.performanceChart, byId.memoryChart]);
+    assert.equal(disabledVerdict.get('langChart'), '100%');
+    assert.equal(disabledVerdict.get('speedChart'), '100%');
+    assert.equal(disabledVerdict.get('performanceChart'), '49%');
+    assert.equal(disabledVerdict.get('memoryChart'), '49%');
 });
 
 test('every chart is configurable and optional', () => {
