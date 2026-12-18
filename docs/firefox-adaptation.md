@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布候选（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20），Firefox 对当前单页界面的回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -149,7 +149,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
 3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
 4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.2，Apache-2.0，官方 npm 包内置 zrender 5.4.3，未修改）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 与补丁说明维护在 `amo/metadata.json`（`version.approval_notes`）与 `docs/vendor/html2canvas-1.4.1-firefox.patch`，校验方式见发布指南第 3、6 节。
-5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.2.0`。稳定发布 tag 必须为 `v1.2.0`（会提交 AMO，尚未发布）；RC tag 为 `v1.2.0-rc.N`（当前 `v1.2.0-rc.1`，只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）与 `v1.1.0`（AMO 版本 6877813）已提交，不可覆盖。
+5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.2.0`。稳定发布 tag 必须为 `v1.2.0`（会提交 AMO，尚未发布）；RC tag 为 `v1.2.0-rc.N`（`v1.2.0-rc.1` 为初始三 Tab 候选，当前 `v1.2.0-rc.2` 为单页控件仪表盘候选，均只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）与 `v1.1.0`（AMO 版本 6877813）已提交，不可覆盖。
 6. **隐私政策**：`privacy-policy.md` 声明不收集个人数据、仅在本地处理；AMO 表单中的隐私政策是文本而不是公开 URL，已由发布流程的 `scripts/amo-sync-policy.mjs` 同步到 `privacy_policy`（`en-US`），联系邮箱已补全为 `qzsqqmail@qq.com`。
 7. **README**：已补 Firefox 安装方式、版本与发布文档链接；AMO 上架后再补商店链接。
 
@@ -188,7 +188,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11；两 Tab 布局与图表交互调整（未发布）的 Chrome 回归见 11.12；最新交互调整（未发布）的 Chrome 回归见 11.13；单页控件仪表盘、控件库与编辑布局（未发布）的 Chrome strict smoke 见 11.14。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11；两 Tab 布局与图表交互调整（未发布）的 Chrome 回归见 11.12；最新交互调整（未发布）的 Chrome 回归见 11.13；单页控件仪表盘、控件库与编辑布局的 Chrome strict smoke 见 11.14；周期成长拆分、同行等高与控件库预览、尝试/参赛类型拆分、离线测试页与饼图尾部合并、Rating 与表现悬浮及 Other 图例明细见 11.15–11.19；`v1.2.0-rc.2` 候选的基线与发布结果见 11.20。
 
 ### 11.1 自动化
 
@@ -225,7 +225,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Microsoft Edge 未实机运行；Chrome 与 Edge 同源 Chromium，理论上与 Chrome 结果一致，但未验证。
 - `about:addons` 权限面板、拒绝/撤销主机权限后的表现未手工测试；Firefox 安装临时扩展不弹权限面板，需正式签名包或 about:addons 查看。
 - Chrome 对 `browser_specific_settings` 未知键的界面提示未单独检查（功能回归通过）。
-- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 为 `1.2.0`；`v1.2.0-rc.1` 只创建 GitHub prerelease（不提交任何商店），稳定 `v1.2.0` 待候选验证通过后发布并提交 AMO；历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 6877813，发布结果见 11.10）保持不变，标签不移动；若需再次发布候选，使用 `v1.2.0-rc.2` 等新 tag。
+- AMO 账号登录、API 密钥与 GitHub Secrets 已由维护者配置；v1.0.0 首次签名提交已完成（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准，见 `docs/amo-release.md` 第 2、4 节）。浏览器自动下载落盘、临时扩展安装均属测试环境行为，正式上架后按发布指南第 7 节复测。当前 `manifest.json` 为 `1.2.0`；`v1.2.0-rc.1`（初始三 Tab）与 `v1.2.0-rc.2`（当前单页控件仪表盘）均只创建 GitHub prerelease（不提交任何商店），稳定 `v1.2.0` 待候选验证通过后发布并提交 AMO；历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 6877813，发布结果见 11.10）保持不变，标签不移动；若需再次发布候选，使用 `v1.2.0-rc.3` 等新 tag。
 
 ### 11.5 品牌改名与发布准备回归（2026-12-17）
 
@@ -339,7 +339,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 标签图 39 个标签全显示，柱状图 X 轴固定 0..962；弱点图 37 个 eligible 标签全显示，柱状图 X 轴固定 1..1.8；两图滚动时滚轮平移 `dataZoom`（标签 range [0,38.4615]→[1.9231,40.3846]，弱点 [0,40.5405]→[2.0270,42.5676]），X 轴刻度不变；均可切换为全量滚动图例饼图（标签 39 行、弱点 37 行，弱点图例显示平均尝试倍数如 “string suffix structures : 1.78×”）；切片与图例色块为 2px 边框 #b0b0b0，判定/错误诊断饼图同样 2px。
 - 验证局限：本轮仅执行 Chrome 当前交互冒烟（46 项）；Firefox 回归待补。11.12 已覆盖的设置 16 项、导出（2,400×12,714）、900px 重载与 420px 响应式未在当前交互调整上重跑，下一候选发布前需连同 Firefox 一并回归。
 
-### 11.14 单页控件仪表盘、控件库与编辑布局（2026-12-18，未发布）
+### 11.14 单页控件仪表盘、控件库与编辑布局（2026-12-18，纳入 v1.2.0-rc.2）
 
 前置说明：在 11.13 的两 Tab 构建之上改为单页控件仪表盘；仍未创建新 tag，历史 `v1.2.0-rc.1`、`v1.1.0`、`v1.0.0` 未移动。
 
@@ -353,7 +353,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 窄视口（600px）所有控件整宽；有效视口跨 800px 时 150ms 防抖重绘；导出在有效视口 1200px 下重绘当前布局（PNG 宽 2400px），隐藏编辑控件并在结束后恢复布局与编辑模式。
 - 验证局限：本轮仅执行 Chrome strict smoke（50 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
-### 11.15 周成长控件拆分（2026-12-18，未发布）
+### 11.15 周成长控件拆分（2026-12-18，纳入 v1.2.0-rc.2）
 
 前置说明：在 11.14 的单页控件仪表盘上继续拆分周成长图；仍未创建新 tag，历史 `v1.2.0-rc.1`、`v1.1.0`、`v1.0.0` 未移动。
 
@@ -364,7 +364,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 周期粒度胶囊仍为全局状态，切换后通过 `redrawGrowthWidgets` 重绘所有 growth/cumulative 控件；原卡片内指标开关已移除。
 - 验证局限：本轮仅执行 Chrome strict smoke（54 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
-### 11.16 同行控件等高与控件库例图预览（2026-12-18，未发布）
+### 11.16 同行控件等高与控件库例图预览（2026-12-18，纳入 v1.2.0-rc.2）
 
 前置说明：在 11.15 的 30 控件单页仪表盘上调整卡片等高与控件库窗口；仍未创建新 tag，历史 `v1.2.0-rc.1`、`v1.1.0`、`v1.0.0` 未移动。
 
@@ -377,7 +377,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 人工查看 1440×901 截图：弹窗居中、4 列网格、预览与名称/按钮清晰，弹窗高度适配视口且内部滚动正常；新弹窗保持零圆角与平面主题。
 - 验证局限：本轮仅执行 Chrome strict smoke（59 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
-### 11.17 拆开每题尝试次数与参赛类型分布（2026-12-18，未发布）
+### 11.17 拆开每题尝试次数与参赛类型分布（2026-12-18，纳入 v1.2.0-rc.2）
 
 前置说明：在 11.16 的 30 控件单页仪表盘上，将原先 3 个合并的 `attemptsParticipantChart{Pie,HBar,VBar}` 拆为 6 个独立控件；总计 33 个控件（默认仍 7 个），未创建新 tag。
 
@@ -390,7 +390,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 旧布局 `attemptsParticipantChartPie(half)` + `attemptsParticipantChartHBar(full)` + `participantChartHBar(full)` 迁移为 `attemptsChartPie`、`participantChartPie`、`attemptsChartHBar`、`participantChartHBar`（保留 half/full 宽度并去重），横向两个控件标题分别为 `Attempts per Solved Problem · Horizontal` 与 `Participant Type · Horizontal`，各只有一个图表实例；旧 `growthChart`→`growthVolumeChart` 同时验证。
 - 验证局限：本轮仅执行 Chrome strict smoke（60 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
-### 11.18 离线控件测试页与饼图尾部合并（2026-12-18，未发布）
+### 11.18 离线控件测试页与饼图尾部合并（2026-12-18，纳入 v1.2.0-rc.2）
 
 需求（m02356）：提供测试页面一次性验收所有控件；饼图合并后的余项过大，要求只合并最稀疏的尾部，让余项只占很小比例。
 
@@ -406,7 +406,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 截图人工检查：测试页顶部、饼图区域与控件库弹窗均正常；难度饼图图例 14 行由 `.cf-pie-legend` 内部滚动承载（400px 卡片高度下约显示 12 行，其余可滚动查看）。
 - 验证局限：本轮仅执行 Chrome strict smoke（22 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。未创建新 tag 或发布。
 
-### 11.19 Rating 与表现时间轴悬浮与饼图 Other 图例明细（2026-12-18，未发布）
+### 11.19 Rating 与表现时间轴悬浮与饼图 Other 图例明细（2026-12-18，纳入 v1.2.0-rc.2）
 
 需求（m02682）：需要为 Rating 与表现分增加悬浮信息；合并成 Other 的项应在右侧图例中 Other 之后展开显示。
 
@@ -419,6 +419,13 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 人工查看 1576×901 截图：Other 行后子项缩进、弱化并显示 `–` 前缀，布局正常；图例滚动到底时 Other 与子项完整可见。
 - 验证局限：本轮仅执行 Chrome strict smoke（18 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。未创建新 tag 或发布。
 
+### 11.20 v1.2.0-rc.2 发布候选与验证（2026-12-19）
+
+- 本候选（manifest 保持 `1.2.0`，tag `v1.2.0-rc.2`）打包 11.14–11.19 的单页控件仪表盘功能：默认 7 个/共 33 个控件、带实时例图的 1120×840 控件库、布局编辑与同行等高、四个周期成长控件、拆分后的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮；`v1.2.0-rc.1` 的初始三 Tab 构建保留为历史候选。
+- 自动化：`node --test tests/*.test.mjs` 84/84 通过（补充 v1.2.0-rc.2 发布说明断言）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- 浏览器：沿用 11.14–11.19 在当前代码上的 Chrome 158 strict smoke 记录（50/50、54/54、59/59、60/60、22/22、18/18，均无控制台错误/warning/异常/dialog）；离线测试页 33 个控件、32 个 ECharts canvas、14 个未解决题 DOM 标签，难度饼图 16 桶输出 14 片、Other=13/410=3.17% 并在图例展开 3 项，标签饼图不生成 Other。
+- 验证局限：Firefox 162.0.1 的 11.11 记录针对 `v1.2.0-rc.1` 三 Tab 构建；当前单页控件界面的 Firefox 与真实 Edge 回归仍待补，稳定 `v1.2.0` 发布前需完成 Firefox 回归。本候选只发布 GitHub prerelease，不提交 AMO、Chrome Web Store 或 Microsoft Edge Add-ons。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
@@ -427,4 +434,4 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，仅作为 GitHub prerelease 发布，不提交任何商店；主分支当前单页控件仪表盘与最新交互调整尚未发布新候选，待补齐 Firefox 等验证后再发布下一 RC/稳定版。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变，不可覆盖。
+7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2` 是当前单页控件仪表盘候选，均仅作为 GitHub prerelease 发布，不提交任何商店；当前单页界面待补齐 Firefox 等回归后再决定是否发布稳定版。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变，不可覆盖。

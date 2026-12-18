@@ -17,10 +17,14 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /IndexedDB|local cache/i);
   assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
   assert.match(notes, /v1\.2\.0-rc\.1/);
+  assert.match(notes, /v1\.2\.0-rc\.2/);
   assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
   const rc1 = read('docs/releases/v1.2.0-rc.1.md');
   assert.match(rc1, /预发布|prerelease/i);
   assert.match(rc1, /v1\.2\.0-rc\.1/);
+  const rc2Next = read('docs/releases/v1.2.0-rc.2.md');
+  assert.match(rc2Next, /预发布|prerelease/i);
+  assert.match(rc2Next, /v1\.2\.0-rc\.2/);
   const rc2 = read('docs/releases/v1.1.0-rc.2.md');
   assert.match(rc2, /预发布|prerelease/i);
   assert.match(rc2, /v1\.1\.0-rc\.2/);
