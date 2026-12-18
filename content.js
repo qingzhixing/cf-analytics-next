@@ -538,7 +538,7 @@
         if (spec.kind === 'contestTrajectory') return '500px';
         if (spec.kind === 'cumulative') return '360px';
         if (spec.kind === 'contestAbility') return '580px';
-        if (spec.kind === 'segmentedPair') return '300px';
+        if (spec.kind === 'categorical' || spec.kind === 'categoricalPair') return '400px';
         if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';
         if (spec.kind === 'unsolved') return '200px';
         return '400px';
@@ -1756,12 +1756,285 @@
         renderPieBody(card, titleText, entries, options);
     }
 
-    function drawPieChart(id, titleText, dataObj, width) {
-        const entries = Object.entries(dataObj || {}).map(function (entry) {
-            return { label: entry[0], value: Number(entry[1]) || 0 };
-        }).filter(function (entry) { return entry.value > 0; }).sort(function (a, b) { return b.value - a.value; });
-        if (entries.length === 0) return showEmptyChart(id, titleText, width, '400px');
-        drawPieCard(id, titleText, entries, width, '400px');
+    const SPEED_BUCKETS = ['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'];
+    const ATTEMPT_KEYS = ['try1', 'try2', 'try3_5', 'tryMore'];
+    const PARTICIPANT_PRIORITY = ['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'];
+
+    function buildOrderedEntries(data, keys, labelFor) {
+        const source = data || {};
+        const ordered = [];
+        (keys || []).forEach(function (key) { ordered.push(key); });
+        Object.keys(source).forEach(function (key) {
+            if (ordered.indexOf(key) === -1) ordered.push(key);
+        });
+        return ordered.map(function (key) {
+            return { key: key, label: labelFor(key), value: Number(source[key]) || 0 };
+        });
+    }
+
+    function buildSpeedEntries(data) {
+        return SPEED_BUCKETS.map(function (key) {
+            return { key: key, label: key, value: Number(data && data[key]) || 0 };
+        });
+    }
+
+    function buildAttemptEntries(data) {
+        return buildOrderedEntries(data, ATTEMPT_KEYS, function (key) { return t(key); })
+            .filter(function (entry) { return entry.value > 0; });
+    }
+
+    function buildParticipantEntries(data) {
+        return buildOrderedEntries(data, PARTICIPANT_PRIORITY, typeLabel)
+            .filter(function (entry) { return entry.value > 0; });
+    }
+
+    function buildSortedCountEntries(data, labelFor) {
+        return Object.keys(data || {}).map(function (key) {
+            return { key: key, label: labelFor ? labelFor(key) : key, value: Number(data[key]) || 0 };
+        }).filter(function (entry) { return entry.value > 0; }).sort(function (a, b) {
+            return (b.value - a.value) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+        });
+    }
+
+    function buildCategoricalEntries(spec, raw) {
+        if (spec.id === 'speedChart') return buildSpeedEntries(raw || {});
+        if (spec.id === 'attemptsParticipantChart') return buildAttemptEntries(raw || {});
+        if (spec.id === 'verdictChart') return buildSortedCountEntries(raw || {}, function (key) { return t(key); });
+        if (spec.id === 'errorDiagChart') {
+            const localized = spec.localizeKeys ? localizeData(raw) : raw;
+            return buildSortedCountEntries(localized || {});
+        }
+        return [];
+    }
+
+    function getCategoricalView(specId) {
+        if (specId === 'verdictChart') return verdictChartView;
+        if (specId === 'speedChart') return speedChartView;
+        if (specId === 'attemptsParticipantChart') return attemptsParticipantChartView;
+        if (specId === 'errorDiagChart') return errorDiagChartView;
+        return 'pie';
+    }
+
+    function setCategoricalView(specId, view) {
+        if (VIEW_MODES.indexOf(view) === -1) return;
+        if (specId === 'verdictChart') {
+            verdictChartView = view;
+            userSettings.verdictChartView = view;
+        } else if (specId === 'speedChart') {
+            speedChartView = view;
+            userSettings.speedChartView = view;
+        } else if (specId === 'attemptsParticipantChart') {
+            attemptsParticipantChartView = view;
+            userSettings.attemptsParticipantChartView = view;
+        } else if (specId === 'errorDiagChart') {
+            errorDiagChartView = view;
+            userSettings.errorDiagChartView = view;
+        } else {
+            return;
+        }
+        saveUserSettings();
+    }
+
+    function buildCategoricalControls(specId) {
+        return buildThreeModeControls(getCategoricalView(specId), function (view) {
+            setCategoricalView(specId, view);
+            redrawChartCard(specId);
+        });
+    }
+
+    function categoricalVBarLabel(tokens, entries, compact) {
+        const maxLength = entries.reduce(function (max, entry) { return Math.max(max, String(entry.label).length); }, 0);
+        const rotate = entries.length > 6 || maxLength > 8 ? 28 : 0;
+        return { color: tokens.axis, interval: entries.length <= 6 ? 0 : 'auto', rotate: rotate, width: compact ? 80 : 110, overflow: 'truncate', fontSize: compact ? 10 : 11 };
+    }
+
+    function categoricalBarTooltip(tokens, entries, axisName) {
+        const total = entries.reduce(function (sum, entry) { return sum + entry.value; }, 0);
+        return Object.assign({}, getTooltipStyle(tokens), {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
+            formatter: function (params) {
+                const first = Array.isArray(params) ? params[0] : params;
+                if (!first) return '';
+                const entry = entries[first.dataIndex];
+                if (!entry) return '';
+                const pct = total > 0 ? (entry.value / total * 100).toFixed(1) : '0.0';
+                return '<b>' + escapeHtml(entry.label) + '</b><br/>' + axisName + ': ' + entry.value + ' (' + pct + '%)';
+            }
+        });
+    }
+
+    function drawCategoricalChart(spec, analytics, width) {
+        const tokens = getTheme();
+        const titleText = t(spec.labelKey, spec.settingsParams || {});
+        const view = getCategoricalView(spec.id);
+        const controls = [buildCategoricalControls(spec.id)];
+        const raw = analytics ? analytics[spec.dataKey] : undefined;
+        const isSpeed = spec.id === 'speedChart';
+        let entries = buildCategoricalEntries(spec, raw);
+        if (view === 'pie') {
+            const pieEntries = entries.filter(function (entry) { return entry.value > 0; });
+            if (pieEntries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px', controls);
+            drawPieCard(spec.id, titleText, pieEntries, width, '400px', controls);
+            return;
+        }
+        if (!isSpeed) entries = entries.filter(function (entry) { return entry.value > 0; });
+        if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px', controls);
+        const compact = window.innerWidth < 800;
+        const axisName = isSpeed ? t('submissions') : t('count');
+        const height = view === 'hBar' ? Math.max(400, 96 + entries.length * 26) + 'px' : '400px';
+        const chartDom = createChartContainer(spec.id, width, height);
+        if (!chartDom) return;
+        resetCard(chartDom);
+        appendCardControls(chartDom, controls);
+        const host = createCardChartHost(chartDom);
+        const myChart = initChartOn(host);
+        if (!myChart) return;
+        const tooltip = categoricalBarTooltip(tokens, entries, axisName);
+        if (view === 'hBar') {
+            myChart.setOption({
+                animation: false,
+                title: getTitleStyle(titleText, tokens),
+                tooltip: tooltip,
+                grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 16, top: 54, bottom: '3%', containLabel: false },
+                xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
+                yAxis: Object.assign({}, categoryAxis(tokens), {
+                    inverse: true,
+                    data: entries.map(function (entry) { return entry.label; }),
+                    axisLabel: { color: tokens.axis, width: getLabelColumnWidth('categorical', compact), overflow: 'truncate' }
+                }),
+                series: [{
+                    name: axisName,
+                    type: 'bar',
+                    barMaxWidth: 18,
+                    label: { show: true, position: 'right', color: tokens.text, fontWeight: 'bold' },
+                    data: entries.map(function (entry, index) {
+                        return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                    })
+                }]
+            });
+            return;
+        }
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens),
+            tooltip: tooltip,
+            grid: Object.assign({}, chartGrid, { top: 54, bottom: 42 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), {
+                data: entries.map(function (entry) { return entry.label; }),
+                axisLabel: categoricalVBarLabel(tokens, entries, compact)
+            }),
+            yAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
+            series: [{
+                name: axisName,
+                type: 'bar',
+                barMaxWidth: 36,
+                data: entries.map(function (entry, index) {
+                    return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                })
+            }]
+        });
+    }
+
+    function drawPairSubchart(host, titleText, entries, view, compact, height, axisName) {
+        const tokens = getTheme();
+        host.style.height = height + 'px';
+        host.style.width = '100%';
+        host.style.minWidth = '0';
+        if (!entries.length) {
+            const empty = document.createElement('div');
+            empty.style.cssText = 'height: 100%; display: flex; align-items: center; justify-content: center; color: ' + tokens.muted + '; font-size: 0.9em;';
+            empty.textContent = t('noData');
+            host.appendChild(empty);
+            return;
+        }
+        if (view === 'pie') {
+            host.style.display = 'flex';
+            host.style.flexDirection = 'column';
+            host.style.minHeight = '0';
+            renderPieBody(host, titleText, entries);
+            return;
+        }
+        const myChart = initChartOn(host);
+        if (!myChart) return;
+        const tooltip = categoricalBarTooltip(tokens, entries, axisName);
+        if (view === 'hBar') {
+            myChart.setOption({
+                animation: false,
+                title: getTitleStyle(titleText, tokens),
+                tooltip: tooltip,
+                grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 24, top: 42, bottom: '3%', containLabel: false },
+                xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
+                yAxis: Object.assign({}, categoryAxis(tokens), {
+                    inverse: true,
+                    data: entries.map(function (entry) { return entry.label; }),
+                    axisLabel: { color: tokens.axis, width: getLabelColumnWidth('categorical', compact), overflow: 'truncate' }
+                }),
+                series: [{
+                    name: axisName,
+                    type: 'bar',
+                    barMaxWidth: 14,
+                    data: entries.map(function (entry, index) {
+                        return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                    })
+                }]
+            });
+            return;
+        }
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens),
+            tooltip: tooltip,
+            grid: Object.assign({}, chartGrid, { top: 42, bottom: 38 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), {
+                data: entries.map(function (entry) { return entry.label; }),
+                axisLabel: categoricalVBarLabel(tokens, entries, compact)
+            }),
+            yAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
+            series: [{
+                name: axisName,
+                type: 'bar',
+                barMaxWidth: 28,
+                data: entries.map(function (entry, index) {
+                    return { value: entry.value, itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                })
+            }]
+        });
+    }
+
+    function drawCategoricalPairChart(spec, analytics, width) {
+        const tokens = getTheme();
+        const titleText = t(spec.labelKey, spec.settingsParams || {});
+        const view = getCategoricalView(spec.id);
+        const controls = [buildCategoricalControls(spec.id)];
+        const attempts = buildAttemptEntries(analytics ? analytics.attempts : {});
+        const participants = buildParticipantEntries(analytics ? analytics.participantType : {});
+        if (attempts.length === 0 && participants.length === 0) {
+            showEmptyChart(spec.id, titleText, width, '400px', controls);
+            return;
+        }
+        const compact = window.innerWidth < 800;
+        const attemptsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + attempts.length * 26) : (compact ? 240 : 300);
+        const participantsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + participants.length * 26) : (compact ? 240 : 300);
+        const bodyHeight = compact ? attemptsHeight + participantsHeight : (view === 'hBar' ? Math.max(attemptsHeight, participantsHeight) : attemptsHeight);
+        const cardHeight = 80 + bodyHeight;
+        const card = createChartContainer(spec.id, width, cardHeight + 'px');
+        if (!card) return;
+        resetCard(card);
+        appendCardControls(card, controls);
+        const heading = document.createElement('div');
+        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 8px;';
+        heading.textContent = titleText;
+        card.appendChild(heading);
+        const body = document.createElement('div');
+        body.style.cssText = 'display: grid; grid-template-columns: ' + (compact ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr)') + '; gap: 16px; align-items: start; width: 100%;';
+        const attemptsHost = document.createElement('div');
+        const participantsHost = document.createElement('div');
+        body.appendChild(attemptsHost);
+        body.appendChild(participantsHost);
+        card.appendChild(body);
+        drawPairSubchart(attemptsHost, t('attempts'), attempts, view, compact, attemptsHeight, t('count'));
+        drawPairSubchart(participantsHost, t('participant'), participants, view, compact, participantsHeight, t('count'));
     }
 
     function drawScatterChart(id, titleText, dataArr, metric, width) {
@@ -1796,24 +2069,7 @@
         });
     }
 
-    function drawSpeedChart(id, titleText, speedData, width) {
-        const tokens = getTheme();
-        const categories = ['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'];
-        const data = categories.map(function (key) { return Number(speedData && speedData[key]) || 0; });
-        if (data.every(function (value) { return value === 0; })) return showEmptyChart(id, titleText, width, '400px');
-        const chartDom = createChartContainer(id, width, '400px');
-        const myChart = initChartOn(chartDom);
-        if (!myChart) return;
-        myChart.setOption({
-            animation: false,
-            title: getTitleStyle(titleText, tokens),
-            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } }),
-            grid: Object.assign({}, chartGrid, { top: 48 }),
-            xAxis: Object.assign({}, categoryAxis(tokens), { data: categories }),
-            yAxis: Object.assign({}, valueAxis(tokens), { name: t('submissions'), nameTextStyle: { color: tokens.muted } }),
-            series: [{ name: t('submissions'), type: 'bar', data: data, itemStyle: { color: '#64d8cb' } }]
-        });
-    }
+
 
     function drawTimeOfDayChart(id, titleText, timeArr, width) {
         const tokens = getTheme();
@@ -1834,75 +2090,9 @@
         });
     }
 
-    function appendSegmentedColumn(container, titleText, dataObj, labelFor) {
-        const tokens = getTheme();
-        const entries = Object.entries(dataObj || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return b[1] - a[1]; });
-        const col = document.createElement('div');
-        col.className = 'cf-seg-col';
-        const heading = document.createElement('div');
-        heading.className = 'cf-seg-col-title';
-        heading.textContent = titleText;
-        col.appendChild(heading);
-        if (entries.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'cf-muted';
-            empty.style.cssText = 'font-size: 0.88em;';
-            empty.textContent = t('noData');
-            col.appendChild(empty);
-            container.appendChild(col);
-            return;
-        }
-        const total = entries.reduce(function (sum, entry) { return sum + (Number(entry[1]) || 0); }, 0);
-        const colors = pieColors(entries.length);
-        const bar = document.createElement('div');
-        bar.className = 'cf-seg-bar';
-        entries.forEach(function (entry, index) {
-            const value = Number(entry[1]) || 0;
-            const pct = total > 0 ? (value / total) * 100 : 0;
-            const seg = document.createElement('div');
-            seg.style.cssText = 'width: ' + pct.toFixed(2) + '%; height: 100%; background: ' + colors[index] + ';';
-            seg.title = labelFor(entry[0]) + ': ' + value + ' (' + pct.toFixed(1) + '%)';
-            bar.appendChild(seg);
-        });
-        col.appendChild(bar);
-        const legend = document.createElement('div');
-        legend.className = 'cf-seg-legend';
-        entries.forEach(function (entry, index) {
-            const value = Number(entry[1]) || 0;
-            const pct = total > 0 ? (value / total) * 100 : 0;
-            const item = document.createElement('div');
-            item.className = 'cf-seg-legend-item';
-            const swatch = document.createElement('span');
-            swatch.className = 'cf-seg-swatch';
-            swatch.style.background = colors[index];
-            const text = document.createElement('span');
-            text.textContent = labelFor(entry[0]) + ' : ' + value + ' (' + pct.toFixed(1) + '%)';
-            item.appendChild(swatch);
-            item.appendChild(text);
-            legend.appendChild(item);
-        });
-        col.appendChild(legend);
-        container.appendChild(col);
-    }
 
-    function drawSegmentedPairChart(id, titleText, attemptsData, participantData, width) {
-        const attempts = Object.entries(attemptsData || {}).filter(function (entry) { return Number(entry[1]) > 0; });
-        const participants = Object.entries(participantData || {}).filter(function (entry) { return Number(entry[1]) > 0; });
-        if (attempts.length === 0 && participants.length === 0) return showEmptyChart(id, titleText, width, '300px');
-        const tokens = getTheme();
-        const card = createChartContainer(id, width, '300px');
-        if (!card) return;
-        resetCard(card);
-        const heading = document.createElement('div');
-        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;';
-        heading.textContent = titleText;
-        card.appendChild(heading);
-        const body = document.createElement('div');
-        body.className = 'cf-seg-pair';
-        appendSegmentedColumn(body, t('attempts'), attemptsData, function (key) { return t(key); });
-        appendSegmentedColumn(body, t('participant'), participantData, function (key) { return typeLabel(key); });
-        card.appendChild(body);
-    }
+
+
 
     function drawTagBarChart(id, titleText, tagsData, width) {
         const tokens = getTheme();
@@ -3278,17 +3468,14 @@
             case 'tagsBar':
                 drawTagBarChart(spec.id, title, data, width);
                 break;
-            case 'pie':
-                drawPieChart(spec.id, title, data, width);
-                break;
             case 'langStats':
                 drawLangStatsChart(spec.id, title, analytics ? analytics.lang : {}, analytics ? analytics.langDifficulty : {}, width);
                 break;
-            case 'segmentedPair':
-                drawSegmentedPairChart(spec.id, title, analytics ? analytics.attempts : {}, analytics ? analytics.participantType : {}, width);
+            case 'categorical':
+                drawCategoricalChart(spec, analytics, width);
                 break;
-            case 'speed':
-                drawSpeedChart(spec.id, title, data, width);
+            case 'categoricalPair':
+                drawCategoricalPairChart(spec, analytics, width);
                 break;
             case 'scatter':
                 drawScatterChart(spec.id, title, data, spec.metric || 'time', width);
