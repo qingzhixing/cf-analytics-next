@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const { processSubmissions } = globalThis.CFAnalytics;
+    const { processSubmissions, ANALYTICS_VERSION } = globalThis.CFAnalytics;
     const chartCatalog = globalThis.CFChartCatalog;
     const { downloadBlob } = globalThis.CFDownload;
     const { FLAT_COLORS, pieColors } = globalThis.CFTheme;
@@ -78,6 +78,8 @@
             chartTypeLabel: 'View',
             chartBar: 'Bar',
             chartPie: 'Pie',
+            chartHBar: 'Horizontal',
+            chartVBar: 'Vertical',
             avgDifficulty: 'Avg Difficulty',
             performance: 'Solve Time vs Rating',
             memoryPerf: 'Memory vs Rating',
@@ -100,13 +102,16 @@
             genErrorAlert: 'Failed to generate image. Please try again.',
             maRating: 'Moving Avg Rating (20)',
             weakness: 'Weakness Analysis (Average Tries per Tag)',
-            weaknessSubtitle: 'All {shown} tags · ≥{min} solved · 1.0 = first-try AC · scroll to view',
+            weaknessSubtitle: '{shown} tags · ≥{min} solved · first-try AC excluded · scroll to view',
             weaknessSolvedShort: 'solved',
             weaknessAvg: 'Average tries',
             weaknessSolved: 'Solved problems',
             weaknessTries: 'Total attempts',
             weaknessExtra: 'Extra attempts',
             weaknessRef: 'Overall avg {value}×',
+            otherSlices: 'Other',
+            showAll: 'Show all',
+            collapse: 'Collapse',
             timeOfDay: 'Submission Time of Day',
             errorDiag: 'Error Diagnosis',
             langDiff: 'Language Difficulty',
@@ -119,6 +124,7 @@
             settingsSave: 'Save',
             settingsCancel: 'Cancel',
             themeLabel: 'Theme',
+            languageLabel: 'Language',
             themeAuto: 'Auto',
             themeLight: 'Light',
             themeDark: 'Dark',
@@ -140,6 +146,7 @@
             metricSolved: 'Solved',
             metricAcRate: 'AC Rate',
             metricContests: 'Contests',
+            metricSubmissions: 'Submissions',
             kpiTotal: 'Total Submissions',
             kpiSolved: 'Solved',
             kpiContests: 'Contests',
@@ -238,6 +245,8 @@
             chartTypeLabel: '视图',
             chartBar: '柱状图',
             chartPie: '饼图',
+            chartHBar: '横向',
+            chartVBar: '纵向',
             avgDifficulty: '平均难度',
             performance: '解题用时与难度',
             memoryPerf: '内存消耗与难度',
@@ -260,13 +269,16 @@
             genErrorAlert: '生成图片失败，请重试。',
             maRating: '20题移动平均 Rating',
             weakness: '弱点分析 (各标签平均尝试次数)',
-            weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 1.0 = 首次通过 · 滚动查看',
+            weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 不含首次通过 · 滚动查看',
             weaknessSolvedShort: '题',
             weaknessAvg: '平均尝试次数',
             weaknessSolved: '已解决题目',
             weaknessTries: '总尝试次数',
             weaknessExtra: '额外尝试',
             weaknessRef: '整体平均 {value}×',
+            otherSlices: '其他',
+            showAll: '全部展开',
+            collapse: '收起',
             timeOfDay: '提交时段分布',
             errorDiag: '错误类型诊断',
             langDiff: '各语言题目通过测试数分布',
@@ -279,6 +291,7 @@
             settingsSave: '保存',
             settingsCancel: '取消',
             themeLabel: '主题',
+            languageLabel: '语言',
             themeAuto: '跟随系统',
             themeLight: '浅色',
             themeDark: '深色',
@@ -300,6 +313,7 @@
             metricSolved: '题量',
             metricAcRate: 'AC 率',
             metricContests: '参赛数',
+            metricSubmissions: '提交数',
             kpiTotal: '总提交',
             kpiSolved: '已解决',
             kpiContests: '参赛场次',
@@ -418,8 +432,26 @@
         try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
     }
 
+    function normalizeLanguage(value) {
+        return value === 'zh' ? 'zh' : 'en';
+    }
+
     const chartInstances = [];
     let userSettings = loadSettings();
+    currentLang = normalizeLanguage(userSettings.language);
+    userSettings.language = currentLang;
+    if (typeof userSettings.tagsChartShowAll !== 'boolean') userSettings.tagsChartShowAll = false;
+    if (typeof userSettings.weaknessChartShowAll !== 'boolean') userSettings.weaknessChartShowAll = false;
+    const CHART_VIEW_DEFAULTS = {
+        verdictChartView: 'pie',
+        speedChartView: 'vBar',
+        attemptsParticipantChartView: 'hBar',
+        errorDiagChartView: 'pie',
+    };
+    const CHART_VIEW_MODES = ['hBar', 'pie', 'vBar'];
+    Object.keys(CHART_VIEW_DEFAULTS).forEach(function (key) {
+        if (CHART_VIEW_MODES.indexOf(userSettings[key]) === -1) userSettings[key] = CHART_VIEW_DEFAULTS[key];
+    });
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
@@ -431,19 +463,30 @@
     const ABILITY_METRIC_OPTIONS = ['ratings', 'speed', 'oneShot', 'liveUpsolve'];
     let currentTab = TABS.indexOf(userSettings.activeTab) !== -1 ? userSettings.activeTab : 'growth';
     let growthGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.growthGranularity) !== -1 ? userSettings.growthGranularity : 'month';
-    const growthMetrics = { avg: true, max: true, solved: true, acRate: false, contests: false };
+    const growthMetrics = { avg: true, max: true, solved: true, acRate: false, contests: false, submissions: true };
     if (userSettings.growthMetrics && typeof userSettings.growthMetrics === 'object') {
         Object.keys(growthMetrics).forEach(function (key) {
             if (typeof userSettings.growthMetrics[key] === 'boolean') growthMetrics[key] = userSettings.growthMetrics[key];
         });
     }
-    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests) growthMetrics.avg = true;
+    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {
+        growthMetrics.avg = true;
+        growthMetrics.max = true;
+        growthMetrics.solved = true;
+        growthMetrics.submissions = true;
+    }
     let contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestAbilityMode) !== -1 ? userSettings.contestAbilityMode : 'all';
     let contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.contestAbilityGranularity) !== -1 ? userSettings.contestAbilityGranularity : 'month';
     let contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(userSettings.contestAbilityMetric) !== -1 ? userSettings.contestAbilityMetric : 'ratings';
     let contestTrajectoryMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestTrajectoryMode) !== -1 ? userSettings.contestTrajectoryMode : 'all';
     let tagsView = userSettings.tagsChartView === 'pie' ? 'pie' : 'bar';
     let weaknessView = userSettings.weaknessChartView === 'pie' ? 'pie' : 'bar';
+    let tagsChartShowAll = userSettings.tagsChartShowAll;
+    let weaknessChartShowAll = userSettings.weaknessChartShowAll;
+    let verdictChartView = userSettings.verdictChartView;
+    let speedChartView = userSettings.speedChartView;
+    let attemptsParticipantChartView = userSettings.attemptsParticipantChartView;
+    let errorDiagChartView = userSettings.errorDiagChartView;
     let timeFilter = null;
     let selectedPeriodKey = null;
     let selectedSessionId = null;
@@ -663,7 +706,9 @@
             actions.appendChild(makeHeaderButton('cf-share-btn', t('btnShare'), function () { exportDashboardImage(); }));
             actions.appendChild(makeHeaderButton('cf-lang-toggle', t('btnSwitch'), function () {
                 if (progressActive) return;
-                currentLang = currentLang === 'en' ? 'zh' : 'en';
+                currentLang = normalizeLanguage(currentLang === 'en' ? 'zh' : 'en');
+                userSettings.language = currentLang;
+                saveUserSettings();
                 redrawCurrent();
             }));
 
@@ -734,6 +779,24 @@
         themeRow.appendChild(select);
         modal.appendChild(themeRow);
 
+        const languageRow = document.createElement('label');
+        languageRow.style.cssText = 'display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.9em;';
+        const languageLabel = document.createElement('span');
+        languageLabel.textContent = t('languageLabel');
+        const languageSelect = document.createElement('select');
+        languageSelect.id = 'cf-language-select';
+        languageSelect.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
+        [['en', 'English'], ['zh', '中文']].forEach(function (item) {
+            const option = document.createElement('option');
+            option.value = item[0];
+            option.textContent = item[1];
+            languageSelect.appendChild(option);
+        });
+        languageSelect.value = currentLang;
+        languageRow.appendChild(languageLabel);
+        languageRow.appendChild(languageSelect);
+        modal.appendChild(languageRow);
+
         const footer = document.createElement('div');
         footer.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;';
         const cancelBtn = document.createElement('button');
@@ -751,6 +814,8 @@
                 userSettings[checkbox.getAttribute('data-cf-setting-id')] = checkbox.checked;
             });
             userSettings.theme = select.value;
+            currentLang = normalizeLanguage(languageSelect.value);
+            userSettings.language = currentLang;
             saveUserSettings();
             overlay.remove();
             redrawCurrent();
@@ -3507,7 +3572,7 @@
             currentSubmissions = cached.submissions;
             currentRatings = cachedRatings;
             resetViewState();
-            if (!cachedAnalytics.tagStats) {
+            if (!cachedAnalytics.tagStats || cachedAnalytics.analyticsVersion !== ANALYTICS_VERSION) {
                 cachedAnalytics = processSubmissions(cached.submissions);
                 currentAnalytics = cachedAnalytics;
                 await saveCache(handle, cached.submissions, cachedAnalytics);

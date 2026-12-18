@@ -124,7 +124,7 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes('label: { show: false },'));
   assert.ok(!content.includes('dataZoom: [{ ...sliderDataZoom(tokens), yAxisIndex: 0'));
   assert.ok(content.includes("if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';"));
-  assert.ok(content.includes('if (!cachedAnalytics.tagStats)'));
+  assert.ok(content.includes('if (!cachedAnalytics.tagStats || cachedAnalytics.analyticsVersion !== ANALYTICS_VERSION)'));
   assert.ok(!content.includes('cached.analytics = cachedAnalytics'));
   assert.ok(content.includes('const cacheEntry = {'));
 });
@@ -143,4 +143,53 @@ test('content.js persists and follows the theme setting', () => {
   assert.match(content, /backgroundColor:\s*getTheme\(\)\.background/);
   assert.doesNotMatch(content, /liteMode/);
   assert.doesNotMatch(content, /setPieLegendExportMode/);
+});
+
+test('content.js persists language and dashboard interaction settings and guards the analytics cache version', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+
+  const expectedText = [
+    ['metricSubmissions', 'Submissions', '提交数'],
+    ['chartHBar', 'Horizontal', '横向'],
+    ['chartVBar', 'Vertical', '纵向'],
+    ['showAll', 'Show all', '全部展开'],
+    ['collapse', 'Collapse', '收起'],
+    ['languageLabel', 'Language', '语言'],
+    ['otherSlices', 'Other', '其他'],
+  ];
+  for (const [key, en, zh] of expectedText) {
+    assert.ok(content.includes(`${key}: '${en}'`), `missing en ${key}`);
+    assert.ok(content.includes(`${key}: '${zh}'`), `missing zh ${key}`);
+  }
+  assert.ok(content.includes("weaknessSubtitle: '{shown} tags · ≥{min} solved · first-try AC excluded · scroll to view'"));
+  assert.ok(content.includes("weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 不含首次通过 · 滚动查看'"));
+  assert.ok(!content.includes('1.0 = first-try AC'));
+  assert.ok(!content.includes('1.0 = 首次通过'));
+
+  assert.match(content, /const \{ processSubmissions, ANALYTICS_VERSION \} = globalThis\.CFAnalytics;/);
+  assert.match(content, /function normalizeLanguage\(value\)/);
+  assert.match(content, /currentLang = normalizeLanguage\(userSettings\.language\);/);
+  assert.match(content, /const growthMetrics = \{ avg: true, max: true, solved: true, acRate: false, contests: false, submissions: true \};/);
+  assert.match(content, /!growthMetrics\.submissions/);
+  assert.match(content, /verdictChartView: 'pie'/);
+  assert.match(content, /speedChartView: 'vBar'/);
+  assert.match(content, /attemptsParticipantChartView: 'hBar'/);
+  assert.match(content, /errorDiagChartView: 'pie'/);
+  assert.match(content, /tagsChartShowAll = false/);
+  assert.match(content, /weaknessChartShowAll = false/);
+  assert.match(content, /let tagsChartShowAll = userSettings\.tagsChartShowAll;/);
+  assert.match(content, /let weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
+  assert.match(content, /let verdictChartView = userSettings\.verdictChartView;/);
+  assert.match(content, /let speedChartView = userSettings\.speedChartView;/);
+  assert.match(content, /let attemptsParticipantChartView = userSettings\.attemptsParticipantChartView;/);
+  assert.match(content, /let errorDiagChartView = userSettings\.errorDiagChartView;/);
+
+  assert.match(content, /languageSelect\.id = 'cf-language-select';/);
+  assert.ok(content.includes("[['en', 'English'], ['zh', '中文']]"));
+  assert.match(content, /modal\.appendChild\(languageRow\);/);
+  assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);/);
+  assert.match(content, /currentLang = normalizeLanguage\(currentLang === 'en' \? 'zh' : 'en'\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,80}saveUserSettings\(\);/);
+  assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,160}saveUserSettings\(\);/);
+
+  assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });
