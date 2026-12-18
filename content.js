@@ -448,9 +448,9 @@
         attemptsParticipantChartView: 'hBar',
         errorDiagChartView: 'pie',
     };
-    const CHART_VIEW_MODES = ['hBar', 'pie', 'vBar'];
+    const VIEW_MODES = ['hBar', 'pie', 'vBar'];
     Object.keys(CHART_VIEW_DEFAULTS).forEach(function (key) {
-        if (CHART_VIEW_MODES.indexOf(userSettings[key]) === -1) userSettings[key] = CHART_VIEW_DEFAULTS[key];
+        if (VIEW_MODES.indexOf(userSettings[key]) === -1) userSettings[key] = CHART_VIEW_DEFAULTS[key];
     });
     let lastRenderedData = null;
     let currentAnalytics = null;
@@ -605,13 +605,6 @@
             '#cf-analytics-wrapper .cf-section-label { margin: 10px 0 4px; font-weight: bold; color: var(--cf-title); font-size: 0.95em; }',
             '#cf-analytics-wrapper .cf-muted { color: var(--cf-muted); }',
             '#cf-analytics-wrapper .cf-meta-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; color: var(--cf-muted); font-size: 0.9em; margin-bottom: 4px; }',
-            '#cf-analytics-wrapper .cf-seg-bar { display: flex; width: 100%; height: 28px; border-radius: 4px; overflow: hidden; border: 1px solid var(--cf-border); background: var(--cf-bg); }',
-            '#cf-analytics-wrapper .cf-seg-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }',
-            '#cf-analytics-wrapper .cf-seg-legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.9em; color: var(--cf-text); }',
-            '#cf-analytics-wrapper .cf-seg-swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }',
-            '#cf-analytics-wrapper .cf-seg-pair { display: flex; flex-wrap: wrap; flex: 1 1 0; min-height: 0; width: 100%; gap: 14px 24px; align-items: center; }',
-            '#cf-analytics-wrapper .cf-seg-col { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }',
-            '#cf-analytics-wrapper .cf-seg-col-title { font-size: 0.92em; font-weight: bold; color: var(--cf-title); }',
         ].join('\n');
     }
 
@@ -1511,6 +1504,44 @@
         });
     }
 
+    function getLabelColumnWidth(kind, compact) {
+        if (kind === 'tagsBar') return compact ? 110 : 180;
+        if (kind === 'weakness') return compact ? 96 : 200;
+        if (kind === 'categorical') return compact ? 96 : 140;
+        return compact ? 96 : 140;
+    }
+
+    function expandedCardHeight(rows) {
+        return Math.max(480, 96 + rows * 26) + 'px';
+    }
+
+    function appendShowAllButton(row, showAll, onToggle) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cf-chip-btn' + (showAll ? ' cf-chip-active' : '');
+        btn.textContent = t(showAll ? 'collapse' : 'showAll');
+        btn.setAttribute('aria-pressed', showAll ? 'true' : 'false');
+        btn.addEventListener('click', function () {
+            if (typeof onToggle === 'function') onToggle();
+        });
+        row.appendChild(btn);
+    }
+
+    function buildThreeModeControls(currentView, onSelect) {
+        const row = buildControlsRow();
+        appendChipGroup(row, t('chartTypeLabel'), [['hBar', 'chartHBar'], ['pie', 'chartPie'], ['vBar', 'chartVBar']].map(function (pair) {
+            return {
+                label: t(pair[1]),
+                active: currentView === pair[0],
+                onClick: function () {
+                    if (currentView === pair[0]) return;
+                    onSelect(pair[0]);
+                }
+            };
+        }));
+        return row;
+    }
+
     // --- 基础图表 ---
     function drawBarChart(id, titleText, dataObj, width) {
         const tokens = getTheme();
@@ -1614,12 +1645,52 @@
         });
     }
 
-    function drawPieCard(id, titleText, entries, width, height, extraControls, options) {
+    const PIE_TOP_N = 8;
+
+    function mergePieEntries(entries) {
+        const normalized = (Array.isArray(entries) ? entries : []).map(function (entry) {
+            if (Array.isArray(entry)) {
+                return { label: String(entry[0] === undefined ? '' : entry[0]), value: Number(entry[1]) || 0 };
+            }
+            if (!entry || typeof entry !== 'object') return null;
+            const copy = Object.assign({}, entry);
+            if (copy.label === undefined && copy[0] !== undefined) copy.label = copy[0];
+            if (copy.value === undefined && copy[1] !== undefined) copy.value = copy[1];
+            copy.label = String(copy.label === undefined ? '' : copy.label);
+            copy.value = Number(copy.value) || 0;
+            return copy;
+        }).filter(function (entry) { return entry && entry.value > 0; });
+        normalized.sort(function (a, b) { return b.value - a.value; });
+        if (normalized.length <= PIE_TOP_N) return normalized;
+        const head = normalized.slice(0, PIE_TOP_N);
+        const tail = normalized.slice(PIE_TOP_N);
+        const weighted = tail.every(function (entry) { return typeof entry.solved === 'number' && typeof entry.tries === 'number'; });
+        if (weighted) {
+            const solved = tail.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
+            const tries = tail.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
+            head.push({
+                label: t('otherSlices'),
+                value: solved > 0 ? tries / solved : 0,
+                isOther: true,
+                mergedCount: tail.length,
+                solved: solved,
+                tries: tries
+            });
+        } else {
+            const value = tail.reduce(function (sum, entry) { return sum + entry.value; }, 0);
+            head.push({
+                label: t('otherSlices'),
+                value: value,
+                isOther: true,
+                mergedCount: tail.length
+            });
+        }
+        return head;
+    }
+
+    function renderPieBody(host, titleText, entries, options) {
         const tokens = getTheme();
-        const card = createChartContainer(id, width, height);
-        if (!card) return;
-        resetCard(card);
-        if (extraControls && extraControls.length) appendCardControls(card, extraControls);
+        const mergedEntries = mergePieEntries(entries);
         const bodyDom = document.createElement('div');
         bodyDom.style.cssText = 'flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; align-items: stretch; gap: 8px; width: 100%;';
         const plotDom = document.createElement('div');
@@ -1629,15 +1700,15 @@
         legendDom.style.height = '100%';
         const legendList = document.createElement('div');
         legendList.style.cssText = 'display: flex; flex-direction: column; gap: 7px;';
-        const sliceColors = pieColors(entries.length);
-        entries.forEach(function (entry, index) {
+        const sliceColors = pieColors(mergedEntries.length);
+        mergedEntries.forEach(function (entry, index) {
             const row = document.createElement('div');
             row.style.cssText = 'display: flex; align-items: flex-start; gap: 7px; font-size: 0.82em; color: ' + tokens.text + '; line-height: 1.35;';
             const swatch = document.createElement('span');
-            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; border: 2px solid ' + tokens.axis + '; box-sizing: border-box;';
+            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; box-sizing: border-box;';
             const text = document.createElement('span');
             text.style.cssText = 'min-width: 0; word-break: break-word;';
-            text.textContent = options && typeof options.legendFormatter === 'function' ? options.legendFormatter(entry) : entry[0] + ' : ' + entry[1];
+            text.textContent = options && typeof options.legendFormatter === 'function' ? options.legendFormatter(entry) : entry.label + ' : ' + entry.value;
             row.appendChild(swatch);
             row.appendChild(text);
             legendList.appendChild(row);
@@ -1645,14 +1716,21 @@
         legendDom.appendChild(legendList);
         bodyDom.appendChild(plotDom);
         bodyDom.appendChild(legendDom);
-        card.appendChild(bodyDom);
+        host.appendChild(bodyDom);
         const myChart = initChartOn(plotDom);
-        if (!myChart) return;
+        if (!myChart) return null;
         myChart.setOption({
             animation: false,
             color: sliceColors,
             title: getTitleStyle(titleText, tokens),
-            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'item', formatter: options && typeof options.tooltipFormatter === 'function' ? options.tooltipFormatter : '{b} : {c} ({d}%)' }),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'item',
+                formatter: function (params) {
+                    const entry = mergedEntries[params && typeof params.dataIndex === 'number' ? params.dataIndex : -1];
+                    if (options && typeof options.tooltipFormatter === 'function') return options.tooltipFormatter(params, entry);
+                    return escapeHtml(params.name) + ' : ' + params.value + ' (' + params.percent + '%)';
+                }
+            }),
             legend: { show: false },
             series: [{
                 name: titleText,
@@ -1660,17 +1738,28 @@
                 radius: ['42%', '70%'],
                 center: ['50%', '56%'],
                 avoidLabelOverlap: true,
-                itemStyle: { borderWidth: 2, borderColor: tokens.axis },
+                itemStyle: { borderWidth: 2, borderColor: tokens.card },
                 label: { show: false },
                 labelLine: { show: false },
                 emphasis: { scale: false },
-                data: entries.map(function (entry) { return { name: entry[0], value: entry[1] }; })
+                data: mergedEntries.map(function (entry) { return { name: entry.label, value: entry.value }; })
             }]
         });
+        return myChart;
+    }
+
+    function drawPieCard(id, titleText, entries, width, height, extraControls, options) {
+        const card = createChartContainer(id, width, height);
+        if (!card) return;
+        resetCard(card);
+        if (extraControls && extraControls.length) appendCardControls(card, extraControls);
+        renderPieBody(card, titleText, entries, options);
     }
 
     function drawPieChart(id, titleText, dataObj, width) {
-        const entries = Object.entries(dataObj || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+        const entries = Object.entries(dataObj || {}).map(function (entry) {
+            return { label: entry[0], value: Number(entry[1]) || 0 };
+        }).filter(function (entry) { return entry.value > 0; }).sort(function (a, b) { return b.value - a.value; });
         if (entries.length === 0) return showEmptyChart(id, titleText, width, '400px');
         drawPieCard(id, titleText, entries, width, '400px');
     }
@@ -1818,14 +1907,25 @@
     function drawTagBarChart(id, titleText, tagsData, width) {
         const tokens = getTheme();
         const allEntries = Object.entries(tagsData || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return (b[1] - a[1]) || a[0].localeCompare(b[0]); });
+        const compact = window.innerWidth < 800;
+        const visibleCount = compact ? 8 : 15;
         const controls = [buildTagsViewControls()];
+        if (tagsView !== 'pie' && allEntries.length > visibleCount) {
+            appendShowAllButton(controls[0], tagsChartShowAll, function () {
+                tagsChartShowAll = !tagsChartShowAll;
+                userSettings.tagsChartShowAll = tagsChartShowAll;
+                saveUserSettings();
+                redrawChartCard('tagsChart');
+            });
+        }
         if (allEntries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
         if (tagsView === 'pie') {
-            drawPieCard(id, titleText, allEntries, width, '480px', controls);
+            const pieEntries = allEntries.map(function (entry) { return { label: entry[0], value: entry[1] }; });
+            drawPieCard(id, titleText, pieEntries, width, '480px', controls);
             return;
         }
-        const compact = window.innerWidth < 800;
-        const chartDom = createChartContainer(id, width, '480px');
+        const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';
+        const chartDom = createChartContainer(id, width, height);
         if (!chartDom) return;
         resetCard(chartDom);
         appendCardControls(chartDom, controls);
@@ -1833,10 +1933,9 @@
         const myChart = initChartOn(host);
         if (!myChart) return;
         const maxSolved = Math.max.apply(null, allEntries.map(function (entry) { return entry[1]; }).concat([1]));
-        const visibleCount = compact ? 8 : 15;
         const zoomEnd = allEntries.length > visibleCount ? (visibleCount / allEntries.length) * 100 : 100;
         const subtext = t('tagsSubtitle', { total: allEntries.length });
-        const dataZoom = allEntries.length > visibleCount ? [
+        const dataZoom = !tagsChartShowAll && allEntries.length > visibleCount ? [
             {
                 type: 'slider',
                 yAxisIndex: 0,
@@ -1881,13 +1980,13 @@
                     return '<b>' + escapeHtml(entry[0]) + '</b><br/>' + t('tagSolvedCount') + ': ' + entry[1];
                 }
             }),
-            grid: { left: '3%', right: compact ? 44 : 78, top: 54, bottom: '3%', containLabel: true },
+            grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: '3%', containLabel: false },
             dataZoom: dataZoom,
             xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { min: 0, max: maxSolved }),
             yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: allEntries.map(function (entry) { return entry[0]; }),
-                axisLabel: { color: tokens.axis, width: compact ? 110 : 180, overflow: 'truncate' }
+                axisLabel: { color: tokens.axis, width: getLabelColumnWidth('tagsBar', compact), overflow: 'truncate' }
             }),
             series: [{
                 name: t('tagSolvedCount'),
@@ -1914,6 +2013,8 @@
             const avg = Number(raw) || 0;
             return { tag: tag, solved: 0, tries: 0, avg: avg };
         }).filter(function (entry) { return entry.avg > 0; });
+        const compact = window.innerWidth < 800;
+        const visibleCount = compact ? 10 : 15;
         const controls = [buildWeaknessViewControls()];
         if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
         const countAtLeast = function (min) { return entries.filter(function (entry) { return entry.solved >= min; }).length; };
@@ -1921,31 +2022,42 @@
         const eligible = entries.filter(function (entry) { return entry.solved >= minSolved; });
         eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0); });
         if (eligible.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
-        const compact = window.innerWidth < 800;
         const shown = eligible;
         const tokens = getTheme();
+        if (weaknessView !== 'pie' && shown.length > visibleCount) {
+            appendShowAllButton(controls[0], weaknessChartShowAll, function () {
+                weaknessChartShowAll = !weaknessChartShowAll;
+                userSettings.weaknessChartShowAll = weaknessChartShowAll;
+                saveUserSettings();
+                redrawChartCard('weaknessChart');
+            });
+        }
         const totalTries = entries.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
         const totalSolved = entries.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
         const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
         if (weaknessView === 'pie') {
-            const pieEntries = shown.map(function (entry) { return [entry.tag, Number(entry.avg.toFixed(2))]; });
+            const pieEntries = shown.map(function (entry) {
+                return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };
+            });
             drawPieCard(id, titleText, pieEntries, width, '480px', controls, {
-                legendFormatter: function (entry) { return entry[0] + ' : ' + entry[1].toFixed(2) + '×'; },
-                tooltipFormatter: function (params) {
-                    const entry = shown.find(function (item) { return item.tag === params.name; }) || shown[params.dataIndex];
+                legendFormatter: function (entry) { return entry.label + ' : ' + Number(entry.value).toFixed(2) + '×'; },
+                tooltipFormatter: function (params, entry) {
                     if (!entry) return '';
-                    return [
-                        '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(entry.tag) + '</div>',
-                        t('weaknessAvg') + ': <b>' + entry.avg.toFixed(2) + '×</b>',
+                    const rows = [
+                        '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(entry.label) + '</div>',
+                        t('weaknessAvg') + ': <b>' + Number(entry.value).toFixed(2) + '×</b>',
                         t('weaknessSolved') + ': ' + entry.solved,
                         t('weaknessTries') + ': ' + entry.tries,
                         t('weaknessExtra') + ': ' + Math.max(0, entry.tries - entry.solved)
-                    ].join('<br/>');
+                    ];
+                    if (entry.isOther) rows.push(t('tags') + ': ' + entry.mergedCount);
+                    return rows.join('<br/>');
                 }
             });
             return;
         }
-        const chartDom = createChartContainer(id, width, '480px');
+        const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';
+        const chartDom = createChartContainer(id, width, height);
         if (!chartDom) return;
         resetCard(chartDom);
         appendCardControls(chartDom, controls);
@@ -1957,9 +2069,8 @@
         const yData = shown.map(function (entry) { return entry.tag; });
         const barData = shown.map(function (entry) { return { value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }; });
         const xAxisBase = valueAxis(tokens);
-        const visibleCount = compact ? 10 : 15;
         const zoomEnd = shown.length > visibleCount ? (visibleCount / shown.length) * 100 : 100;
-        const dataZoom = shown.length > visibleCount ? [
+        const dataZoom = !weaknessChartShowAll && shown.length > visibleCount ? [
             {
                 type: 'slider',
                 yAxisIndex: 0,
@@ -2014,7 +2125,7 @@
                     ].join('<br/>');
                 }
             }),
-            grid: { left: '3%', right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: true },
+            grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: false },
             dataZoom: dataZoom,
             xAxis: Object.assign({}, xAxisBase, {
                 min: 1,
@@ -2024,7 +2135,7 @@
             yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: yData,
-                axisLabel: { color: tokens.axis, width: compact ? 96 : 200, overflow: 'truncate' }
+                axisLabel: { color: tokens.axis, width: getLabelColumnWidth('weakness', compact), overflow: 'truncate' }
             }),
             series: [{
                 name: t('weaknessAvg'),

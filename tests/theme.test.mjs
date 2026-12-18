@@ -71,7 +71,7 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /CFTheme/);
   assert.match(content, /FLAT_COLORS/);
   assert.match(content, /const \{ FLAT_COLORS, pieColors \} = globalThis\.CFTheme;/);
-  assert.match(content, /const sliceColors = pieColors\(entries\.length\);/);
+  assert.match(content, /const sliceColors = pieColors\(mergedEntries\.length\);/);
   assert.match(content, /sliceColors\[index\]/);
   assert.match(content, /color: sliceColors,/);
   assert.match(content, /FLAT_COLORS\[index % FLAT_COLORS\.length\]/);
@@ -83,8 +83,17 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.doesNotMatch(content, /premiumColors/);
   assert.doesNotMatch(content, /backdrop-filter/);
   assert.match(content, /cf-pie-legend/);
-  assert.match(content, /entry\[0\] \+ ' : ' \+ entry\[1\]/);
+  assert.match(content, /entry\.label \+ ' : ' \+ entry\.value/);
   assert.match(content, /overflow-y: auto/);
+  assert.match(content, /const PIE_TOP_N = 8;/);
+  assert.match(content, /function mergePieEntries\(entries\)/);
+  assert.match(content, /function renderPieBody\(/);
+  assert.match(content, /itemStyle: \{ borderWidth: 2, borderColor: tokens\.card \}/);
+  assert.doesNotMatch(content, /border: 2px solid ' \+ tokens\.axis/);
+  assert.match(content, /width: 12px; height: 12px; border-radius: 2px;/);
+  assert.match(content, /const weighted = tail\.every\(function \(entry\) \{ return typeof entry\.solved === 'number' && typeof entry\.tries === 'number'; \}\);/);
+  assert.match(content, /value: solved > 0 \? tries \/ solved : 0/);
+  assert.match(content, /mergedCount: tail\.length/);
   assert.match(content, /legend: \{ show: false \}/);
   assert.match(content, /function drawLangStatsChart\(/);
   assert.match(content, /case 'langStats':/);
@@ -114,11 +123,14 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width) {'));
   assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);'));
   assert.ok(content.includes('eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries)'));
-  assert.ok(content.includes("createChartContainer(id, width, '480px')"));
+  assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
+  assert.ok(content.includes("const chartDom = createChartContainer(id, width, height);"));
   assert.ok(content.includes('min: 1,'));
   assert.ok(content.includes('inverse: true,'));
   assert.ok(content.includes('weaknessSubtitle'));
   assert.ok(content.includes('weaknessExtra'));
+  assert.ok(content.includes('if (entry.isOther)'));
+  assert.ok(content.includes('mergedCount'));
   assert.ok(content.includes('markLine: overallAvg > 0'));
   assert.ok(content.includes("subtext: t('weaknessSubtitle', { shown: shown.length, total: eligible.length, min: minSolved }) + (overallAvg > 0 ? ' · ' + t('weaknessRef'"));
   assert.ok(content.includes('label: { show: false },'));
@@ -192,4 +204,41 @@ test('content.js persists language and dashboard interaction settings and guards
   assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,160}saveUserSettings\(\);/);
 
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
+});
+
+test('horizontal tag and weakness bars keep fixed label columns and support expand all', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /function getLabelColumnWidth\(kind, compact\)/);
+  assert.ok(content.includes("if (kind === 'tagsBar') return compact ? 110 : 180;"));
+  assert.ok(content.includes("if (kind === 'weakness') return compact ? 96 : 200;"));
+  assert.ok(content.includes("if (kind === 'categorical') return compact ? 96 : 140;"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: '3%', containLabel: false },"));
+  assert.ok(content.includes("grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: false },"));
+  assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('tagsBar', compact), overflow: 'truncate' }"));
+  assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('weakness', compact), overflow: 'truncate' }"));
+  assert.ok(content.includes('function expandedCardHeight(rows) {'));
+  assert.ok(content.includes("return Math.max(480, 96 + rows * 26) + 'px';"));
+  assert.ok(content.includes('function appendShowAllButton(row, showAll, onToggle) {'));
+  assert.ok(content.includes("btn.setAttribute('aria-pressed', showAll ? 'true' : 'false');"));
+  assert.ok(content.includes("btn.textContent = t(showAll ? 'collapse' : 'showAll');"));
+  assert.ok(content.includes("if (tagsView !== 'pie' && allEntries.length > visibleCount) {"));
+  assert.ok(content.includes("if (weaknessView !== 'pie' && shown.length > visibleCount) {"));
+  assert.ok(content.includes("const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';"));
+  assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
+  assert.ok(content.includes("const dataZoom = !tagsChartShowAll && allEntries.length > visibleCount ? ["));
+  assert.ok(content.includes("const dataZoom = !weaknessChartShowAll && shown.length > visibleCount ? ["));
+  assert.ok(content.includes('userSettings.tagsChartShowAll = tagsChartShowAll;'));
+  assert.ok(content.includes('userSettings.weaknessChartShowAll = weaknessChartShowAll;'));
+  assert.ok(content.includes("redrawChartCard('tagsChart');"));
+  assert.ok(content.includes("redrawChartCard('weaknessChart');"));
+});
+
+test('three-mode controls use hBar/pie/vBar and segmented bar styles are removed', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /const VIEW_MODES = \['hBar', 'pie', 'vBar'\];/);
+  assert.match(content, /function buildThreeModeControls\(currentView, onSelect\)/);
+  assert.ok(content.includes("[[\'hBar\', \'chartHBar\'], [\'pie\', \'chartPie\'], [\'vBar\', \'chartVBar\']]"));
+  assert.match(content, /buildThreeModeControls\(/);
+  assert.doesNotMatch(content, /#cf-analytics-wrapper \.cf-seg-/);
+  assert.doesNotMatch(content, /\.cf-seg-/);
 });
