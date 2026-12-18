@@ -7,16 +7,17 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'timelineChart', 'ratingChart', 'tagsChart', 'langChart', 'langDiffChart',
+    'growthChart', 'cumulativeChart', 'contestTrajectory', 'contestAbility',
+    'ratingChart', 'tagsChart', 'langChart', 'langDiffChart',
     'verdictChart', 'attemptsChart', 'participantChart', 'speedChart',
-    'errorDiagChart', 'performanceChart', 'memoryChart', 'maChart',
-    'timeOfDayChart', 'weaknessChart', 'statsSummary', 'unsolvedChart',
+    'errorDiagChart', 'performanceChart', 'memoryChart', 'timeOfDayChart',
+    'weaknessChart', 'unsolvedChart',
 ];
 
 test('chart catalog preserves render order and contract', () => {
-    assert.equal(catalog.length, 17);
+    assert.equal(catalog.length, 18);
     assert.deepEqual(catalog.map(item => item.id), expectedIds);
-    assert.equal(new Set(catalog.map(item => item.id)).size, 17);
+    assert.equal(new Set(catalog.map(item => item.id)).size, 18);
 
     for (const item of catalog) {
         assert.ok(item.id);
@@ -37,7 +38,10 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.id === 'langDiffChart').width, '49%');
     assert.equal(catalog.find(item => item.id === 'langDiffChart').kind, 'langDiff');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').width, '100%');
-    assert.equal(catalog.find(item => item.id === 'timelineChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'growthChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'tagsChart').kind, 'tagsBar');
+    assert.equal(catalog.find(item => item.id === 'growthChart').tab, 'growth');
+    assert.equal(catalog.find(item => item.id === 'contestTrajectory').tab, 'contest');
     assert.equal(catalog.find(item => item.id === 'weaknessChart').dataKey, 'tagStats');
 });
 
@@ -55,14 +59,13 @@ test('half-width charts pair up without leaving an orphan row', () => {
     assert.equal(run % 2, 0, 'half-width row at end is unpaired');
 });
 
-test('only statsSummary is always rendered and excluded from settings', () => {
+test('every chart is configurable and optional', () => {
     const always = catalog.filter(item => item.always);
-    assert.deepEqual(always.map(item => item.id), ['statsSummary']);
-    assert.equal(always[0].kind, 'summary');
+    assert.deepEqual(always, []);
 
     const settingsItems = catalog.filter(item => !item.always);
-    assert.equal(settingsItems.length, 16);
-    assert.ok(!settingsItems.some(item => item.id === 'statsSummary'));
+    assert.equal(settingsItems.length, 18);
+    assert.ok(settingsItems.every(item => item.dataKey && item.width && item.tab));
 });
 
 test('manifest loads helper modules before content.js', () => {
@@ -75,6 +78,9 @@ test('manifest loads helper modules before content.js', () => {
         'src/theme.js',
         'src/download.js',
         'src/cache.js',
+        'src/periods.js',
+        'src/mle.js',
+        'src/contest.js',
         'content.js',
     ]);
 });

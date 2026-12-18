@@ -109,12 +109,61 @@ test('isSameSubmission compares normalized content so extra API fields do not co
     assert.equal(cache.isSameSubmission(rawSubmission, null), false);
 });
 
+test('normalizeRating keeps history fields and normalizeRatings sorts by update time', () => {
+    const normalized = cache.normalizeRating({
+        contestId: 2000,
+        contestName: 'Round 2000',
+        rank: 10,
+        oldRating: 1500,
+        newRating: 1510,
+        ratingUpdateTimeSeconds: 1700000000,
+        extra: 'ignored',
+    });
+    assert.deepEqual(normalized, {
+        contestId: 2000,
+        contestName: 'Round 2000',
+        rank: 10,
+        oldRating: 1500,
+        newRating: 1510,
+        ratingUpdateTimeSeconds: 1700000000,
+    });
+    assert.equal(cache.normalizeRating(null), null);
+    assert.equal(cache.normalizeRating({ contestId: 'bad' }), null);
+
+    const ratings = cache.normalizeRatings([
+        { contestId: 2, ratingUpdateTimeSeconds: 200 },
+        { contestId: 1, ratingUpdateTimeSeconds: 100 },
+        null,
+    ]);
+    assert.deepEqual(ratings.map(item => item.contestId), [1, 2]);
+    assert.deepEqual(cache.normalizeRatings('nope'), []);
+});
+
+test('normalizeSubmission preserves participant start time when present', () => {
+    const normalized = cache.normalizeSubmission({
+        ...rawSubmission,
+        author: { participantType: 'VIRTUAL', startTimeSeconds: 1699999999, members: [] },
+    });
+    assert.deepEqual(normalized.author, { participantType: 'VIRTUAL', startTimeSeconds: 1699999999 });
+});
+
+test('dataset cache helpers are exported', () => {
+    assert.equal(cache.DATASET_STORE_NAME, 'datasets');
+    assert.equal(typeof cache.getDataset, 'function');
+    assert.equal(typeof cache.putDataset, 'function');
+});
+
 test('manifest loads cache.js after analytics helpers and before content.js', () => {
     const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
     const scripts = manifest.content_scripts[0].js;
     assert.ok(scripts.includes('src/cache.js'));
     assert.ok(scripts.indexOf('src/cache.js') < scripts.indexOf('content.js'));
-    assert.equal(cache.CACHE_SCHEMA_VERSION, 1);
+    const cacheIndex = scripts.indexOf('src/cache.js');
+    for (const moduleFile of ['src/periods.js', 'src/mle.js', 'src/contest.js']) {
+        const index = scripts.indexOf(moduleFile);
+        assert.ok(index > cacheIndex && index < scripts.indexOf('content.js'), moduleFile + ' must load after cache.js and before content.js');
+    }
+    assert.equal(cache.CACHE_SCHEMA_VERSION, 2);
     assert.equal(cache.DB_NAME, 'cf-analytics-next-cache');
     assert.equal(cache.MAX_PROFILES, 5);
 });

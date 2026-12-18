@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面在 `v1.1.0` 之后的未发版工作树中再次通过双浏览器 smoke（见 11.11）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -291,10 +291,32 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 正式 `v1.1.0`：tag 对象 `18b3455a0e64b57d094488bf52c322372f4c8f02`；Actions run `50080803247` 成功（build 18s、submit-amo 27s、publish 23s）；`web-ext sign` 提交 listed 版本与源码归档，AMO 版本 `6877813`（https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6877813 ，审批超时 0，不等待审核）；隐私政策同步 HTTP 200；GitHub Release https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.1.0 （非 prerelease），资产 `cf-analytics-next-1.1.0.zip`（414,388 B）、`cf-analytics-next-1.1.0-source.zip`（748,696 B）、`SHA256SUMS.txt`（195 B）。
 - `v1.0.0` tag 与 AMO 版本 `6876686` 未改动；Chrome/Edge 未上传。发布后主分支补充本记录与发布说明链接，不涉及运行时代码；`v1.1.0` tag 仍指发布提交。
 
+### 11.11 三 Tab / 周期成长 / 赛时竞技界面回归（2026-12-18，未发版工作树）
+
+前置说明：本次改动位于 `v1.1.0` tag 之后的当前工作树中，尚未提升 `manifest.json` 版本、未创建/移动 tag，也未提交 AMO；已公开的 `v1.1.0` tag、GitHub Release 与 AMO 版本 6877813 保持不变。完整功能清单见 `docs/releases/v1.1.0.md` 的“后续工作树升级”一节。
+
+- 自动化：`node --test tests/*.test.mjs` 65/65 通过（新增 `tests/periods.test.mjs`、`tests/mle.test.mjs`、`tests/contest.test.mjs`，并更新 `cache`、`chart-catalog`、`theme`、`release` 测试）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings（1 条 Firefox Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：
+  - 初始 1440px 亮色：8 项 KPI（Total Submissions 5536 / Solved 3073 / Contests 475 / Highest Rating 3500 / Avg Rating 1971 / AC Rate 61.3% / Max Streak 6 days / Points 3438420）、成长默认 2 卡 2 canvas、8 个指标胶囊（默认 Monthly / Avg Rating / Max Rating / Solved）；首载只请求 `user.status` 与 `user.rating`。
+  - 成长：默认复合图 3 series / 2 yAxis / 187 个月桶；打开 AC Rate 后 4 series / 3 yAxis（第三轴 0–100%），再打开 Contests 后 5 series（第二组柱 `#ffb74d`）；切 14d 为 313 桶并显示 `//` 断层；点击 2010-02 打开 `#cf-growth-drawer`（`Period Details · 2010-02`，2 行）并进入时间切片（11 条提交）；框选 2010-03–2010-05 进入多期切片（49 条提交），切 Profile 保持切片，重置后恢复。
+  - Profile：过滤后未解决 1、KPI 保持；全集 14 卡 / 11 canvas / 2 个分段条 / 未解决 107，卡片宽 1158px、半宽 567px；设置弹窗 18 个图表 checkbox 与 auto/light/dark；关闭 `tagsChart` 后 13 卡 / 10 canvas 且写入 localStorage，恢复后 14 / 11；暗色 wrapper `rgb(30, 30, 30)`、卡片 `rgb(37, 37, 37)`，切回亮色正常。
+  - 赛时竞技：首次仅新增 `problemset.problems` 与 `contest.list?gym=false`，2 卡 2 canvas、2 行控制胶囊（3+7）；轨迹图 5 series（Official `#2da44e` 30 点、Simulated 虚线 475、Perf(Contest) `#8e99f3` 27、Perf(VP) 透明填充/`#ff867c` 菱形 6、Unrated 410）；点击 VP 点打开 `#cf-session-drawer`（`Session Replay · Smoke Virtual 9002`，Live 4 / Upsolved 1 / Unsolved 0，5 行）；VP / Contest-only / All 模式与四类能力切换通过。
+  - 导出：Profile 下导出 `Codeforces_Analytics_Next_tourist.png`（2,400×12,414，3,139,017 B），导出后恢复 Profile、15 canvas / 18 卡、无占位，按钮/标题/宽度/头部/进度行恢复。
+  - 缓存与响应式：900px 重载仅请求 `user.status?handle=tourist&from=1&count=100` 与 `user.rating`，进入赛时 Tab 不重复请求 catalog；420px 模拟视口成长/画像无横向溢出，卡片全宽。
+- Firefox 162.0.1（headless，Marionette 2829 + 本地 HTTP 代理 18888 + 真实 Codeforces HTTPS API；Mock 页面 `http://codeforces.com/profile/tourist` 仅含 `#pageContent`）：
+  - 初始 1440×1000：8 项 KPI（Total Submissions 5529 / Solved 3068 / Contests 472 / Highest Rating 3500 / Avg Rating 1972 / AC Rate 61.3% / Max Streak 6 days / Points 3438420）、成长默认 2 卡 2 canvas，首载只请求 `user.status` 与 `user.rating`；headless 环境下 auto 主题按系统偏好解析为暗色（wrapper `rgb(30, 30, 30)` / card `rgb(37, 37, 37)`），随后显式切 dark / light 正常。
+  - 设置弹窗 18 项与 3 个主题选项；`tagsChart` 关闭后 13 卡 / 10 canvas、恢复后 14 卡 / 11 canvas，localStorage 持久化；Profile 全集 14 卡 / 11 canvas / 2 分段条 / 无横向溢出；成长 AC Rate 开关正常（2 卡 2 canvas）。
+  - 赛时竞技：首次新增 `contest.list?gym=false` 与 `problemset.problems`，2 卡 2 canvas、2 行控制胶囊（3+7）；四类能力动态切换均 2 卡 / ≥2 canvas / 无占位。
+  - 导出：`Codeforces_Analytics_Next_tourist.png` 2,400×12,430、2,737,708 B；导出后恢复 Profile、15 canvas / 18 卡（成长 2、赛时 2、画像 14）、无占位，标题/头部/宽度/按钮/进度行恢复。
+  - 缓存：IndexedDB `cf-analytics-next-cache` v2，stores `datasets` 与 `profiles`；`tourist` 记录 schemaVersion 2、5,529 条提交、311 条 rating 及全部 analytics 键；`datasets` 含 `problemset` 与 `contestList`（2,185 场）；900px 重载仅请求 `user.status?handle=tourist&from=1&count=100` 与 `user.rating`，进入赛时 Tab 复用 datasets 不再请求 catalog。
+  - 小窗口：Windows 上 Firefox 窗口最小宽度为 500px（`SetWindowRect(420)` 被钳制为 innerWidth 500），成长 2 卡 / 画像 14 卡（11 canvas / 2 分段条）卡片宽 438px、wrapper 480px、无横向溢出（`scrollWidth - innerWidth = 0`）。
+  - 临时截图已用于本地目视核对（成长、暗色成长、画像、赛时、能力、导出后、小窗口成长/画像），未纳入仓库。
+- 验证局限：真实 `https://codeforces.com/profile/*` 页面在本机仍被 Cloudflare 挑战拦截，双浏览器均通过本地 mock 页面验证真实 Codeforces API 与扩展渲染；真实 CF 页面的 DOM 结构、侧边栏/页脚关系仍需正式发布前/后人工复核。Firefox 内容脚本运行在隔离世界，页面脚本无法读取 ECharts option，图表 option、点击周期/VP 点、brush 框选等交互由 Chrome 冒烟覆盖；Firefox 覆盖 DOM/canvas/导出/缓存/响应式。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、15 个图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI、成长 / 赛时竞技 / 全局画像三个 Tab 与 18 张图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
 3. 打开设置关闭任意图表并刷新页面，确认设置持久化；切换中英文；执行导出并用看图工具确认长图完整。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。

@@ -66,6 +66,12 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `web-ext lint`：0 errors / 0 notices / 17 warnings（1 条 Firefox for Android 最低版本提示、15 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`；明细见 `docs/firefox-adaptation.md` 11.1）；
 - `node scripts/amo-sync-policy.mjs --dry-run`：打印 PATCH 目标与字符数，不发送请求。
 
+2026-12-18 工作树（未发版，基于 v1.1.0 之后的升级）：
+
+- `node --test tests/*.test.mjs`：65/65 通过；
+- `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
+- 说明：manifest 仍为 1.1.0，未创建/移动 tag，未提交 AMO；正式发版前需提升版本并更新本页与 `amo/metadata.json`。
+
 测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 
 ## 4. 自动发布流程（推送 tag）
@@ -156,7 +162,7 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 - **源码包**：`cf-analytics-next-<version>-source.zip` 是 `git archive HEAD` 生成的完整仓库归档（含源码、测试、文档与工作流），随每个版本通过 `--upload-source-code` 上传给 AMO。扩展 zip 只包含运行文件；本扩展没有打包器、转译器或构建步骤，扩展内 JS 与源码包中的对应文件逐字节一致。Node.js 只用于测试和发布辅助脚本。
 - **Apache ECharts 5.4.2**（Apache-2.0，未修改）：`lib/echarts.min.js` = 官方 npm `https://registry.npmjs.org/echarts/-/echarts-5.4.2.tgz` 的 `dist/echarts.min.js`，字节一致，SHA-256 `3d16c3a22fffe270406aaeec21fc72453dda9f0eed56e6b35080321e49356393`（1,022,898 B）。官方可读源码：`https://github.com/apache/echarts/tree/5.4.2`。注意 ECharts 5.4.2 依赖 zrender 5.4.3，因此该官方文件内部含 zrender 的 `"5.4.3"` 版本字符串，公开的 `echarts.version` 为 `"5.4.2"`。
 - **html2canvas 1.4.1**（MIT，含一处 Firefox 补丁）：官方 release 页面 `https://github.com/niklasvh/html2canvas/releases/tag/v1.4.1`。官方压缩文件 `https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.min.js` 的 SHA-256 为 `e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb`（198,689 B）；本仓库 `lib/html2canvas.min.js` 的 SHA-256 为 `208c29c421532e453541e5ff22ccdd28fe14ce6fa89289203a2e8de60f4f49d0`（198,710 B）。唯一改动是在 `toIFrame()` 中把 `return o.open(),o.write(` 改为 `return (o.wrappedJSObject||o).open(),o.write(`，避免 Firefox content script 打开 about:blank iframe 时抛 `SecurityError: The operation is insecure.`（Mozilla bug 1613779 / html2canvas #1184）；Chrome 中 `wrappedJSObject` 未定义，自动回退原行为。可读源码（官方未压缩文件）：`https://github.com/niklasvh/html2canvas/releases/download/v1.4.1/html2canvas.js`（第 5268 行 `documentClone.open();`）；仓库内相对 diff 见 `docs/vendor/html2canvas-1.4.1-firefox.patch`。复现命令见第 3 节，`scripts/verify-html2canvas-patch.mjs` 会校验两个 SHA-256、唯一替换并逐字节比对本地文件。
-- **数据与隐私**：无 `permissions` / `host_permissions`，content script 仅匹配 `*://codeforces.com/profile/*`；只向同源 `https://codeforces.com/api/user.status` 请求公开提交数据；仅在页面 `localStorage` 的 `cf_analytics_settings` 保存 UI 偏好，并仅在页面 IndexedDB 数据库 `cf-analytics-next-cache`（`profiles` store，最多 5 个 handle）本地缓存归一化公开提交与派生分析，不上传/不同步；无后台脚本、无远程代码、无统计追踪。`browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`。隐私政策文本为 `privacy-policy.md`（AMO 上同步为 `en-US` 文本）。
+- **数据与隐私**：无 `permissions` / `host_permissions`，content script 仅匹配 `*://codeforces.com/profile/*`；只向同源公开 API `https://codeforces.com/api/user.status`、`user.rating`、`problemset.problems` 与 `contest.list?gym=false` 请求公开数据；仅在页面 `localStorage` 的 `cf_analytics_settings` 保存 UI 偏好，并仅在页面 IndexedDB 数据库 `cf-analytics-next-cache` 本地缓存公开数据（schema 2：`profiles` store 最多 5 个 handle，保存归一化公开提交、派生分析与归一化公开 rating 历史；`datasets` store 缓存公开题库元数据与比赛目录，带 TTL 刷新），不上传/不同步；无后台脚本、无远程代码、无统计追踪。`browser_specific_settings.gecko.data_collection_permissions.required = ["none"]`。隐私政策文本为 `privacy-policy.md`（AMO 上同步为 `en-US` 文本）。
 - **自动校验**：`tests/release.test.mjs` 检查 manifest SemVer、发布说明存在、AMO 元数据完整性、隐私政策与实际权限一致、工作流关键步骤、JWT 结构与 payload、vendor 版本/哈希/补丁文档常量、运行时品牌改名与导出文件名、fork 署名及多商店发布资料。
 
 ## 7. 发布后检查
@@ -168,7 +174,7 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 - [ ] Actions 中 `build` 与 `publish` 成功，`submit-amo` 为 skipped；日志中没有 `web-ext sign` 或 AMO 的隐私政策 PATCH。
 - [ ] GitHub Release 带 **Pre-release** 标记，资产名与 tag 一致（如 `cf-analytics-next-1.1.0-rc.2.zip`、`cf-analytics-next-1.1.0-rc.2-source.zip`、`SHA256SUMS.txt`）；下载后 `sha256sum -c SHA256SUMS.txt` 通过。
 - [ ] AMO Developer Hub 没有新增版本、隐私政策未被改动；Chrome Web Store / Edge 也没有收到任何上传。
-- [ ] 用 release 资产在 Chrome/Firefox 手动验证缓存、增量刷新、占位/进度条、页面内容列布局与卡片上下留白；记录问题，必要时发布 `v1.1.0-rc.3`。
+- [ ] 用 release 资产在 Chrome/Firefox 手动验证三 Tab、KPI、周期成长/时间切片、赛时竞技与缓存、增量刷新、占位/进度条、页面内容列布局与卡片上下留白；记录问题，必要时发布 `v1.1.0-rc.3`。
 - [ ] 仅在 RC 验证通过后才创建/推送稳定 tag `v1.1.0`。
 
 ### 正式版（如 `v1.1.0`）
@@ -181,7 +187,7 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
   tmp=$(mktemp -d) && (cd "$tmp" && gh release download v1.1.0 --repo qingzhixing/cf-analytics-next && sha256sum -c SHA256SUMS.txt)
   ```
 
-- [ ] 在干净的 Firefox 配置中从 AMO 安装签名版（不是 about:debugging 临时加载）：`about:addons` 显示版本 `1.1.0`、权限仅 `codeforces.com`、数据收集无；打开真实 Codeforces 个人主页，确认 15 个 ECharts 图表 + 统计摘要 + 未解决题、页面内容列布局（1.1.0 已按 rc.1 反馈恢复）与卡片上下留白、本地缓存/增量刷新、占位与进度条、暗色/亮色/自动主题、设置持久化、中英文、导出 PNG 与 popup。
+- [ ] 在干净的 Firefox 配置中从 AMO 安装签名版（不是 about:debugging 临时加载）：`about:addons` 显示版本 `1.1.0`、权限仅 `codeforces.com`、数据收集无；打开真实 Codeforces 个人主页，确认三 Tab（成长/赛时竞技/全局画像）、8 项 KPI、18 张可配置图表、周期成长/时间切片、赛时竞技、页面内容列布局（1.1.0 已按 rc.1 反馈恢复）与卡片上下留白、本地缓存/增量刷新、占位与进度条、暗色/亮色/自动主题、设置持久化、中英文、导出 PNG 与 popup。
 - [ ] 在 `about:addons` 权限面板核对并测试撤销/恢复权限后的行为。
 - [ ] 记录发布日期、版本、AMO 版本页 URL、GitHub Release URL 与 `SHA256SUMS.txt`；后续用更高版本验证自动更新链路。
 - [ ] Chrome Web Store 与 Edge Add-ons 首次上架需按 [Chrome/Edge 发布指南](chrome-edge-release.md) 手动完成；只使用稳定版 zip，RC 资产不得上传；Edge 提交前必须实机测试。

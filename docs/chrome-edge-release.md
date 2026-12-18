@@ -24,7 +24,7 @@
 
 素材说明：
 
-- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面又加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化，首次上架前建议按最新界面重新截取 1280×800 截图并检查宣传素材。
+- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前工作树（2026-12-18，尚未发版）又升级为三 Tab/KPI/周期成长/赛时竞技界面，首次上架前必须按最新三 Tab 界面重新截取 1280×800 截图并检查宣传素材。
 - Chrome/Edge 使用同一份扩展 zip，不需要分别打包；不要上传源码 zip、`SHA256SUMS.txt` 或 AMO 返回的 XPI。
 - 在替代素材前，先在各自开发者后台核对最新尺寸/格式要求；商店页面可能调整规格。
 
@@ -57,8 +57,8 @@
    ```
 
    压缩包内只能有 `manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/`、`lib/`、`icons/`、`_locales/`；不应包含 `docs/`、`tests/`、`assets/`、`scripts/`、`amo/`、`.github/`、`README.md`、`LICENSE`、`privacy-policy.md` 或任何构建产物。
-4. **先做一次真实浏览器验证**：Chrome 与 Edge 各加载 `dist/extension`（Load unpacked），打开一个公开 Codeforces 个人主页（如 `https://codeforces.com/profile/tourist`），确认仪表盘、15 张图表、暗色模式、设置持久化、中英文切换、导出 PNG 与 popup 均正常，控制台无错误。Edge 必须实机验证。
-5. **检查隐私政策 URL 可公开访问**，并确认 `privacy-policy.md` 与实际行为一致：没有 `permissions` / `host_permissions`，仅匹配 `*://codeforces.com/profile/*`，只请求公开的 `user.status` API，仅在 `localStorage` 的 `cf_analytics_settings` 保存界面偏好，并在页面 IndexedDB 数据库 `cf-analytics-next-cache`（最多 5 个 handle）本地缓存公开提交与派生分析，不上传、不同步。
+4. **先做一次真实浏览器验证**：Chrome 与 Edge 各加载 `dist/extension`（Load unpacked），打开一个公开 Codeforces 个人主页（如 `https://codeforces.com/profile/tourist`），确认仪表盘、三 Tab（成长/赛时竞技/全局画像）、顶部 8 项 KPI、18 张可配置图表、暗色模式、设置持久化、中英文切换、导出 PNG 与 popup 均正常，控制台无错误。Edge 必须实机验证。
+5. **检查隐私政策 URL 可公开访问**，并确认 `privacy-policy.md` 与实际行为一致：没有 `permissions` / `host_permissions`，仅匹配 `*://codeforces.com/profile/*`，只请求公开的 `user.status`、`user.rating`、`problemset.problems` 与 `contest.list?gym=false` API，仅在 `localStorage` 的 `cf_analytics_settings` 保存界面偏好，并在页面 IndexedDB 数据库 `cf-analytics-next-cache` 本地缓存公开数据（`profiles` 最多 5 个 handle 保存提交/分析/rating 历史，`datasets` 缓存题库与比赛目录），不上传、不同步。
 
 ## 3. Chrome Web Store 首次上架
 
@@ -73,7 +73,7 @@
    - 填写支持邮箱/支持 URL/主页（GitHub 仓库地址）等可选字段。
 3. 填写 **Privacy practices**（隐私与权限）：
    - **Single purpose**：在 Codeforces 个人主页展示该用户公开提交数据的分析仪表盘。
-   - **Permission justification**（如控制台要求）：content script 仅在 `*://codeforces.com/profile/*` 运行，用于注入仪表盘并读取同源公开 API `https://codeforces.com/api/user.status`；无后台脚本、无额外主机权限；界面偏好保存在页面 `localStorage`，公开提交与派生分析仅缓存在页面 `IndexedDB`（`cf-analytics-next-cache`），不会上传。
+   - **Permission justification**（如控制台要求）：content script 仅在 `*://codeforces.com/profile/*` 运行，用于注入仪表盘并读取同源公开 API `user.status`、`user.rating`、`problemset.problems` 与 `contest.list?gym=false`；无后台脚本、无额外主机权限；界面偏好保存在页面 `localStorage`，公开数据仅缓存在页面 `IndexedDB`（`cf-analytics-next-cache`，`profiles` 与 `datasets`），不会上传。
    - **Remote code**：选择 **No, I am not using remote code**（扩展不加载或执行远程代码，ECharts/html2canvas 均已打包在扩展内）。
    - **Data usage**：选择不收集/不使用用户数据，并按页面要求确认 Limited Use 合规声明；说明扩展不向开发者或第三方发送数据。
    - **Privacy policy URL**：填入上面的 GitHub `privacy-policy.md` 链接。
@@ -88,7 +88,7 @@
 3. 填写 **Properties**：分类（Developer tools 或 Productivity）、支持联系方式、网站、隐私政策 URL 等。
 4. 填写 **Privacy**：
    - 单一用途：与 Chrome 相同，说明只用于 Codeforces 个人主页的分析仪表盘。
-   - 权限说明：content script 仅匹配 `*://codeforces.com/profile/*`，用于注入仪表盘与请求公开 API；没有主机权限或后台脚本；localStorage 仅保存界面设置。
+   - 权限说明：content script 仅匹配 `*://codeforces.com/profile/*`，用于注入仪表盘与请求公开 API；没有主机权限或后台脚本；localStorage 仅保存界面设置，公开数据仅在 IndexedDB 本地缓存（`profiles` 与 `datasets`）。
    - 无远程代码、不收集数据，并按 Partner Center 要求完成数据使用/合规认证。
    - 隐私政策 URL：https://github.com/qingzhixing/cf-analytics-next/blob/main/privacy-policy.md
 5. 进入 **Store listings**，为 English 与简体中文分别填写：
@@ -99,19 +99,19 @@
    - Large promotional tile：`assets/banner.png`（可选，1400×560）。
    - 截图：`assets/screenshot.png`（1280×800，最多 6 张）。
    - 可使用 Partner Center 的 Duplicate 功能将素材复制到其他语言。
-6. **Certification notes / Notes for certification**（如页面提供）：说明如何验收，例如打开公开主页 `https://codeforces.com/profile/tourist`，无需登录；扩展应自动显示 15 张 ECharts 图表、统计摘要与未解决题；可在设置中切换中英文/主题；如自动化访问遇到 Cloudflare，请用正常桌面浏览器打开页面。说明无远程代码、无数据收集、隐私政策与支持邮箱。
+6. **Certification notes / Notes for certification**（如页面提供）：说明如何验收，例如打开公开主页 `https://codeforces.com/profile/tourist`，无需登录；扩展应自动显示三 Tab 界面（成长/赛时竞技/全局画像）、顶部 8 项 KPI 与 18 张可配置图表；可在设置中切换图表、中英文/主题；如自动化访问遇到 Cloudflare，请用正常桌面浏览器打开页面。说明无远程代码、无数据收集、隐私政策与支持邮箱。
 7. 提交并等待认证。认证状态与反馈在 Partner Center 查看；通过后复制 Edge 商店 listing URL，并补充到 `README.md` 与 GitHub 仓库主页/描述。Edge 与 Chrome 共用同一份 zip，因此 Edge 的版本必须与 Chrome listing 的当前版本保持同一发布线。
 
 ## 5. 提交前检查清单
 
 - [ ] `manifest.json` 版本为 `1.1.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
-- [ ] `node --test tests/*.test.mjs` 全部通过（当前 43/43，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
-- [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 17 warnings，均为已知项）。
+- [ ] `node --test tests/*.test.mjs` 全部通过（当前 65/65，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过。
+- [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 19 warnings：1 条 Android 提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
 - [ ] `README.md`、`amo/metadata.json`、发布说明均写明独立 fork 与原作者署名；扩展内品牌均为 Codeforces Analytics Next，无旧 `Pro Max` 名称、旧扩展 ID 或旧导出文件名。
 - [ ] 商店素材尺寸正确：截图 1280×800、小宣传图 440×280、Edge 徽标 300×300、大宣传图 1400×560。
-- [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、15 张图表、摘要、未解决题、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
+- [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、三 Tab、8 项 KPI、18 张图表、周期成长与时间切片、赛时竞技、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
 - [ ] 首次上架后：记录 Chrome item ID、Edge product ID、商店 URL、审核日期与版本；更新 README 与 GitHub 仓库主页，并在后续发布时同步三个商店。
 
 ## 6. 上架后的自动更新（可选）

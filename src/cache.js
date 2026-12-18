@@ -9,7 +9,8 @@
 
     const DB_NAME = 'cf-analytics-next-cache';
     const STORE_NAME = 'profiles';
-    const CACHE_SCHEMA_VERSION = 1;
+    const DATASET_STORE_NAME = 'datasets';
+    const CACHE_SCHEMA_VERSION = 2;
     const MAX_PROFILES = 5;
     const SUBMISSION_FIELDS = [
         'creationTimeSeconds',
@@ -34,8 +35,11 @@
         for (const field of SUBMISSION_FIELDS) {
             if (sub[field] !== undefined) normalized[field] = sub[field];
         }
-        if (sub.author && sub.author.participantType !== undefined) {
-            normalized.author = { participantType: sub.author.participantType };
+        if (sub.author) {
+            const author = {};
+            if (sub.author.participantType !== undefined) author.participantType = sub.author.participantType;
+            if (sub.author.startTimeSeconds !== undefined) author.startTimeSeconds = sub.author.startTimeSeconds;
+            if (Object.keys(author).length > 0) normalized.author = author;
         }
 
         const problem = {};
@@ -56,6 +60,30 @@
             const item = normalizeSubmission(sub);
             if (item) normalized.push(item);
         }
+        return normalized;
+    }
+
+    function normalizeRating(record) {
+        if (!record || typeof record !== 'object') return null;
+        const contestId = Number(record.contestId);
+        if (!Number.isFinite(contestId)) return null;
+        const normalized = { contestId };
+        if (record.contestName !== undefined) normalized.contestName = record.contestName;
+        if (record.rank !== undefined) normalized.rank = record.rank;
+        if (record.oldRating !== undefined) normalized.oldRating = record.oldRating;
+        if (record.newRating !== undefined) normalized.newRating = record.newRating;
+        if (record.ratingUpdateTimeSeconds !== undefined) normalized.ratingUpdateTimeSeconds = record.ratingUpdateTimeSeconds;
+        return normalized;
+    }
+
+    function normalizeRatings(list) {
+        if (!Array.isArray(list)) return [];
+        const normalized = [];
+        for (const record of list) {
+            const item = normalizeRating(record);
+            if (item) normalized.push(item);
+        }
+        normalized.sort((a, b) => (Number(a.ratingUpdateTimeSeconds) || 0) - (Number(b.ratingUpdateTimeSeconds) || 0));
         return normalized;
     }
 
@@ -129,6 +157,9 @@
                 if (!db.objectStoreNames.contains(STORE_NAME)) {
                     db.createObjectStore(STORE_NAME, { keyPath: 'handle' });
                 }
+                if (!db.objectStoreNames.contains(DATASET_STORE_NAME)) {
+                    db.createObjectStore(DATASET_STORE_NAME, { keyPath: 'key' });
+                }
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error || new Error('Failed to open cache database'));
@@ -172,6 +203,7 @@
                 const store = tx.objectStore(STORE_NAME);
                 store.put({
                     ...record,
+                    ratings: normalizeRatings(record && record.ratings),
                     handle: key,
                     schemaVersion: CACHE_SCHEMA_VERSION,
                     updatedAt: now,
@@ -195,19 +227,70 @@
         return key;
     }
 
+    async function getDataset(key, options = {}) {
+        if (!key) return null;
+        const factory = options.factory === undefined ? globalThis.indexedDB : options.factory;
+        const db = await openDatabase(factory);
+        try {
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(DATASET_STORE_NAME, 'readonly');
+                let record = null;
+                const request = tx.objectStore(DATASET_STORE_NAME).get(key);
+                request.onsuccess = () => { record = request.result; };
+                tx.oncomplete = () => {
+                    const valid = record && record.key === key && record.schemaVersion === CACHE_SCHEMA_VERSION;
+                    resolve(valid ? record : null);
+                };
+                tx.onerror = () => reject(tx.error || new Error('Failed to read dataset cache'));
+                tx.onabort = () => reject(tx.error || new Error('Dataset cache read aborted'));
+            });
+        } finally {
+            db.close();
+        }
+    }
+
+    async function putDataset(key, value, options = {}) {
+        if (!key) throw new Error('A dataset key is required to save the cache');
+        const factory = options.factory === undefined ? globalThis.indexedDB : options.factory;
+        const now = Number.isFinite(options.now) ? options.now : Date.now();
+        const db = await openDatabase(factory);
+        try {
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(DATASET_STORE_NAME, 'readwrite');
+                tx.objectStore(DATASET_STORE_NAME).put({
+                    key,
+                    value,
+                    schemaVersion: CACHE_SCHEMA_VERSION,
+                    updatedAt: now,
+                });
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error || new Error('Failed to save dataset cache'));
+                tx.onabort = () => reject(tx.error || new Error('Dataset cache save aborted'));
+            });
+        } finally {
+            db.close();
+        }
+        return key;
+    }
+
     return {
         DB_NAME,
         STORE_NAME,
+        DATASET_STORE_NAME,
         CACHE_SCHEMA_VERSION,
         MAX_PROFILES,
         normalizeHandle,
         normalizeSubmission,
         normalizeSubmissions,
+        normalizeRating,
+        normalizeRatings,
         submissionKey,
         mergeSubmissions,
         latestSubmissionId,
         isSameSubmission,
         getProfile,
         putProfile,
+        getDataset,
+        putDataset,
     };
 });

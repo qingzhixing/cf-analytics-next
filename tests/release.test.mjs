@@ -163,14 +163,14 @@ test('branding is renamed across runtime files and export filenames', () => {
   assert.doesNotMatch(popup, /btnViewDemo/);
   assert.doesNotMatch(popup, /codeforces\.com\/profile\/tongwentao/);
   const content = read('content.js');
-  assert.match(content, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ handle \+ '\.png'\);/);
-  assert.match(content, /loadingFetch: 'Fetching submissions from Codeforces API\.\.\.'/);
-  assert.match(content, /loadingFetch: '正在从 Codeforces 获取提交数据\.\.\.'/);
+  assert.match(content, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(currentHandle \|\| 'profile'\) \+ '\.png'\);/);
+  assert.match(content, /loadingFetch: 'Fetching submissions\.\.\.'/);
+  assert.match(content, /loadingFetch: '正在获取提交数据\.\.\.'/);
   assert.match(content, /titleText: 'Codeforces Analytics Next'/);
-  assert.match(content, /processing: 'Processing data\.\.\.'/);
+  assert.match(content, /loadingProcess: 'Processing data\.\.\.'/);
   assert.match(content, /pointsHint: /);
   assert.match(content, /streakHint: /);
-  assert.match(content, /#cf-progress-row/);
+  assert.match(content, /id="cf-progress-row"/);
   assert.match(content, /data-cf-placeholder/);
   assert.match(content, /globalThis\.CFCache/);
   assert.doesNotMatch(content, /cf-loading-mask/);
@@ -182,7 +182,7 @@ test('branding is renamed across runtime files and export filenames', () => {
   assert.match(policy, /Codeforces Analytics Next does not collect/);
   const currentFiles = [
     'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
-    'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
+    'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
     'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {

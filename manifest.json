@@ -43,6 +43,9 @@
         "src/theme.js",
         "src/download.js",
         "src/cache.js",
+        "src/periods.js",
+        "src/mle.js",
+        "src/contest.js",
         "content.js"
       ],
       "run_at": "document_end"

@@ -71,27 +71,28 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /CFTheme/);
   assert.match(content, /FLAT_COLORS/);
   assert.match(content, /const \{ FLAT_COLORS, pieColors \} = globalThis\.CFTheme;/);
-  assert.match(content, /const sliceColors = pieColors\(dataArr\.length\);/);
+  assert.match(content, /const sliceColors = pieColors\(entries\.length\);/);
   assert.match(content, /sliceColors\[index\]/);
   assert.match(content, /color: sliceColors,/);
-  assert.doesNotMatch(content, /FLAT_COLORS\[index % FLAT_COLORS\.length\]/);
+  assert.match(content, /FLAT_COLORS\[index % FLAT_COLORS\.length\]/);
   assert.match(content, /prefers-color-scheme: dark/);
   assert.match(content, /matchMedia\(/);
+  assert.match(content, /globalThis\.CFTheme\.get\(userSettings\.theme \|\| 'auto',\s*!!\(darkModeQuery && darkModeQuery\.matches\)\)/);
   assert.doesNotMatch(content, /LinearGradient/);
   assert.doesNotMatch(content, /shadowBlur/);
   assert.doesNotMatch(content, /premiumColors/);
   assert.doesNotMatch(content, /backdrop-filter/);
   assert.match(content, /cf-pie-legend/);
-  assert.match(content, /name \+ ' : ' \+ item\.value/);
+  assert.match(content, /entry\[0\] \+ ' : ' \+ entry\[1\]/);
   assert.match(content, /overflow-y: auto/);
   assert.match(content, /legend: \{ show: false \}/);
   assert.match(content, /function drawLangDifficultyChart\(/);
   assert.match(content, /case 'langDiff':/);
-  assert.match(content, /drawLangDifficultyChart\(spec\.id, title, data, spec\.width\)/);
-  assert.match(content, /interval: xData\.length <= 6 \? 0 : 'auto'/);
-  assert.match(content, /rotate: 0,/);
-  assert.match(content, /if \(progressHideTimer\) endProgress\(\);/);
-  assert.match(content, /FLAT_COLORS\[params\.dataIndex % FLAT_COLORS\.length\]/);
+  assert.match(content, /drawLangDifficultyChart\(spec\.id, title, data, width\)/);
+  assert.match(content, /interval: entries\.length <= 6 \? 0 : 'auto'/);
+  assert.match(content, /rotate: entries\.length > 8 \? 28 : 0,/);
+  assert.match(content, /if \(progressActive\) return;/);
+  assert.match(content, /FLAT_COLORS\[index % FLAT_COLORS\.length\]/);
   assert.doesNotMatch(content, /isCompact/);
   assert.doesNotMatch(content, /orient: 'horizontal'/);
   assert.doesNotMatch(content, /orient: 'vertical'/);
@@ -104,15 +105,15 @@ test('dashboard mounts inside pageContent and chart cards use symmetric vertical
   assert.doesNotMatch(content, /mountDashboardContainer/);
   assert.doesNotMatch(content, /width: 100%; max-width: none;/);
   assert.doesNotMatch(content, /padding:\s*2em 1em 0 1em/);
-  assert.equal((content.match(/padding:\s*2em 1em;/g) || []).length, 3);
+  assert.equal((content.match(/padding:\s*2em 1em;/g) || []).length, 2);
 });
 
 
 test('weakness chart ranks weakest tags on a 1-based scale with sample counts', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width) {'));
-  assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : countAtLeast(2) >= 5 ? 2 : 1;'));
-  assert.ok(content.includes('eligible.sort((a, b) => (b.avg - a.avg) || (b.solved - a.solved)'));
+  assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);'));
+  assert.ok(content.includes('eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries)'));
   assert.ok(content.includes("createChartContainer(id, width, '480px')"));
   assert.ok(content.includes('min: 1,'));
   assert.ok(content.includes('inverse: true,'));
@@ -122,7 +123,7 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes("subtext: t('weaknessSubtitle', { shown: shown.length, total: eligible.length, min: minSolved }) + (overallAvg > 0 ? ' · ' + t('weaknessRef'"));
   assert.ok(content.includes('label: { show: false },'));
   assert.ok(!content.includes('dataZoom: [{ ...sliderDataZoom(tokens), yAxisIndex: 0'));
-  assert.ok(content.includes("spec.kind === 'weakness' ? '480px' : '400px'"));
+  assert.ok(content.includes("if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';"));
   assert.ok(content.includes('if (!cachedAnalytics.tagStats)'));
   assert.ok(!content.includes('cached.analytics = cachedAnalytics'));
   assert.ok(content.includes('const cacheEntry = {'));
@@ -135,8 +136,8 @@ test('content.js persists and follows the theme setting', () => {
   assert.match(content, /themeAuto/);
   assert.match(content, /themeLight/);
   assert.match(content, /themeDark/);
-  assert.match(content, /userSettings\.theme\s*=\s*themeSelect\.value/);
-  assert.match(content, /modal\.appendChild\(content\)/);
+  assert.match(content, /userSettings\.theme\s*=\s*select\.value/);
+  assert.match(content, /modal\.appendChild\(themeRow\)/);
   assert.match(content, /addEventListener\('change',\s*handleSystemThemeChange\)/);
   assert.match(content, /addListener\(handleSystemThemeChange\)/);
   assert.match(content, /backgroundColor:\s*getTheme\(\)\.background/);

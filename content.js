@@ -14,60 +14,86 @@
         latestSubmissionId,
         isSameSubmission,
         submissionKey,
+        getDataset,
+        putDataset,
+        normalizeRatings,
     } = globalThis.CFCache;
+    const {
+        buildSolvedRecords,
+        buildActiveBuckets,
+        buildCumulativeSeries,
+        filterSubmissionsByRange,
+        getProblemKey,
+        isPendingVerdict,
+    } = globalThis.CFPeriods;
+    const {
+        simulateRatings,
+        simulateVpRatings,
+        simulateAllRatings,
+    } = globalThis.CFMle;
+    const {
+        buildContestSessions,
+        filterSessionsByMode,
+        buildContestAbilityBuckets,
+        DEFAULT_DURATION,
+    } = globalThis.CFContest;
+
     const INCREMENTAL_PAGE_SIZE = 100;
     const MAX_INCREMENTAL_PAGES = 20;
+    const CATALOG_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+    const TABS = ['growth', 'contest', 'profile'];
     const darkModeQuery = typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
 
     // --- 国际化 (i18n) 配置 ---
     let currentLang = 'en';
+
     const i18n = {
         en: {
-            loadingFetch: 'Fetching submissions from Codeforces API...',
-            loadingProcess: 'Analyzing and processing submissions...',
-            loadingDraw: 'Drawing: {chart}',
-            loadingComplete: 'Loading Complete!',
+            loadingFetch: 'Fetching submissions...',
+            loadingProcess: 'Processing data...',
+            loadingDraw: 'Rendering charts...',
+            loadingComplete: 'Loaded!',
             checking: 'Checking for new submissions...',
-            processing: 'Processing data...',
-            upToDate: 'Already up to date',
+            processing: 'Processing...',
+            upToDate: 'Already up to date.',
             cachedLoaded: 'Loaded from local cache',
-            refreshFailed: 'Failed to refresh; showing cached data.',
+            refreshFailed: 'Refresh failed. Showing cached data.',
             retry: 'Retry',
-            pointsHint: 'Sum of Codeforces problem points for problems solved for the first time. Only problems that include a points value contribute; this is not derived from rating.',
-            streakHint: 'Longest run of consecutive calendar days with at least one submission.',
-            fetchError: 'Failed to load data, possibly rate-limited by CF. Please try again later.',
+            pointsHint: 'Points are counted from first AC per problem.',
+            streakHint: 'Longest streak of consecutive days with at least one AC.',
+            fetchError: 'Failed to load Codeforces data. Please try again later.',
             titleText: 'Codeforces Analytics Next',
             btnSwitch: '中文',
-            btnShare: 'Share (Export Image)',
+            btnShare: 'Share',
             generating: 'Generating...',
-            ratings: 'Problem Ratings',
+            ratings: 'Solved by Rating',
             tags: 'Tags Solved',
-            lang: 'Programming Language',
-            verdict: 'Verdict Distribution',
-            attempts: 'Average Attempts to AC',
+            lang: 'Language Usage',
+            verdict: 'Verdicts',
+            attempts: 'Attempts per Solved Problem',
             participant: 'Participant Type',
-            performance: 'Execution Performance',
-            memoryPerf: 'Memory Usage (KB vs Rating)',
+            performance: 'Solve Time vs Rating',
+            memoryPerf: 'Memory vs Rating',
             timeline: 'Activity Timeline (Monthly)',
             heatmap: 'Submission Heatmap',
-            unsolved: 'Unsolved Problems (Total: {n})',
+            unsolved: 'Unsolved Problems ({n})',
             submissions: 'Submissions',
-            time: 'Time (ms)',
+            time: 'Time (min)',
             memory: 'Memory (KB)',
             rating: 'Rating',
-            points: 'Points Earned',
+            points: 'Points',
             streak: 'Max Streak',
             days: 'days',
-            speed: 'Contest Speed Analysis',
-            try1: '1 Try (One Shot)',
-            try2: '2 Tries',
-            try3_5: '3-5 Tries',
-            tryMore: '> 5 Tries (Struggle)',
+            speed: 'Solve Time',
+            try1: '1 try',
+            try2: '2 tries',
+            try3_5: '3-5 tries',
+            tryMore: '>5 tries',
             genErrorConsole: 'Failed to generate image:',
-            genErrorAlert: 'Sorry, failed to generate the image. Please check the console for errors.',
-            maRating: 'Moving Average Rating (Recent 20 ACs)',
+            genErrorAlert: 'Failed to generate image. Please try again.',
+            maRating: 'Moving Avg Rating (20)',
             weakness: 'Weakness Analysis (Average Tries per Tag)',
             weaknessSubtitle: 'Top {shown} of {total} tags · ≥{min} solved · 1.0 = first-try AC',
             weaknessSolvedShort: 'solved',
@@ -76,67 +102,154 @@
             weaknessTries: 'Total attempts',
             weaknessExtra: 'Extra attempts',
             weaknessRef: 'Overall avg {value}×',
-            timeOfDay: 'Time of Day (Active Hours)',
-            errorDiag: 'Error Diagnosis (Failed at Test N)',
-            langDiff: 'Language vs Difficulty',
-            test1_2: 'Test 1-2 (Logic)',
-            test3_10: 'Test 3-10 (Basic Cases)',
-            test11_50: 'Test 11-50 (Edge Cases)',
-            test50plus: '>50 (Deep Edge)',
+            timeOfDay: 'Submission Time of Day',
+            errorDiag: 'Error Diagnosis',
+            langDiff: 'Language Difficulty',
+            test1_2: 'Tests 1-2',
+            test3_10: 'Tests 3-10',
+            test11_50: 'Tests 11-50',
+            test50plus: 'Tests 50+',
             btnSettings: 'Settings',
             settingsTitle: 'Chart Display Settings',
             settingsSave: 'Save',
             settingsCancel: 'Cancel',
             themeLabel: 'Theme',
-            themeAuto: 'Auto (Follow System)',
+            themeAuto: 'Auto',
             themeLight: 'Light',
             themeDark: 'Dark',
-            statsSummary: 'Statistics Summary'
+            statsSummary: 'Statistics Summary',
+            tabGrowth: 'Growth',
+            tabContest: 'Contest',
+            tabProfile: 'Profile',
+            growthTrend: 'Periodic Growth Trend',
+            cumulativeSolved: 'Cumulative Solved Trend',
+            contestTrajectory: 'Rating & Performance',
+            contestAbility: 'Contest Ability by Period',
+            gran14d: 'Biweekly',
+            granMonth: 'Monthly',
+            granQuarter: 'Quarterly',
+            granularityLabel: 'Granularity',
+            metricLabel: 'Metrics',
+            contestModeLabel: 'Mode',
+            metricAvg: 'Avg Rating',
+            metricMax: 'Max Rating',
+            metricSolved: 'Solved',
+            metricAcRate: 'AC Rate',
+            metricContests: 'Contests',
+            kpiTotal: 'Total Submissions',
+            kpiSolved: 'Solved',
+            kpiContests: 'Contests',
+            kpiHighest: 'Highest Rating',
+            kpiAvg: 'Avg Rating',
+            kpiAcRate: 'AC Rate',
+            kpiStreak: 'Max Streak',
+            kpiPoints: 'Points',
+            count: 'Count',
+            periodSolved: 'Solved this period',
+            cumulativeTotal: 'Cumulative solved',
+            growthSubtitle: 'Active periods only · {count} periods · gaps marked //',
+            noActivity: 'No activity yet',
+            noData: 'No data yet',
+            filterBanner: 'Time slice: {label} · {count} submissions',
+            filterReset: 'Reset',
+            clickHint: 'Click a point to filter; drag to select a period range',
+            periodDetail: 'Period Details',
+            hardestSolved: 'Hardest Solved',
+            solvedProblems: 'Solved Problems',
+            noSolvedInPeriod: 'No solved problems in this period',
+            inProgress: 'In progress',
+            vsPrev: 'vs previous active period',
+            close: 'Close',
+            modeContest: 'Contest',
+            modeVp: 'VP',
+            modeAll: 'Contest + VP',
+            officialRating: 'Official Rating',
+            simulatedRating: 'Simulated Rating',
+            estimatedPerf: 'Estimated Performance',
+            unrated: 'Unrated',
+            perfContest: 'Performance (Contest)',
+            perfVp: 'Performance (VP)',
+            sessionReplay: 'Session Replay',
+            contestLink: 'Open contest',
+            liveSolved: 'Live solved',
+            upsolvedAfter: 'Upsolved after contest',
+            unsolvedAttempts: 'Attempted, not solved',
+            wrongShort: 'WA',
+            noRecordedSubmissions: 'No recorded submissions',
+            abilityRatings: 'Max Solved & Top-2 Avg',
+            abilitySpeed: 'Solve Time by Rating Tier (min)',
+            abilityOneShot: 'One-shot AC Rate & Penalty',
+            abilityLiveUpsolve: 'Live Solved vs Upsolve',
+            topTwoAvg: 'Top-2 Avg',
+            maxSolved: 'Max Solved',
+            oneShotRate: '1A Rate',
+            avgPenalty: 'Avg Wrong Attempts',
+            minutes: 'Minutes',
+            tier1: '≤1100',
+            tier2: '1200–1499',
+            tier3: '1500–1799',
+            tier4: '≥1800',
+            noContestData: 'No contest sessions for this mode yet',
+            catalogLoading: 'Loading contest catalog...',
+            catalogError: 'Failed to load contest catalog',
+            catalogRetry: 'Retry',
+            typeContestant: 'Contestant',
+            typeOutOfCompetition: 'Out of Competition',
+            typeVirtual: 'Virtual',
+            typePractice: 'Practice',
+            typeOther: 'Other',
+            tagsSubtitle: 'Top {shown} of {total} tags',
+            tagSolvedCount: 'Solved',
+            brushRect: 'Select range',
+            brushClear: 'Clear selection',
+            replayLiveWrong: '{n} WA live',
+            replayNotUpsolved: 'Not upsolved',
+            replayUpsolved: 'Upsolved',
         },
         zh: {
-            loadingFetch: '正在从 Codeforces 获取提交数据...',
-            loadingProcess: '正在分析与处理提交数据...',
-            loadingDraw: '正在绘制：{chart}',
+            loadingFetch: '正在获取提交数据...',
+            loadingProcess: '正在处理数据...',
+            loadingDraw: '正在绘制图表...',
             loadingComplete: '加载完成！',
-            checking: '正在检查最新提交...',
-            processing: '正在处理数据...',
-            upToDate: '数据已是最新',
+            checking: '正在检查新提交...',
+            processing: '处理中...',
+            upToDate: '已是最新数据。',
             cachedLoaded: '已从本地缓存加载',
-            refreshFailed: '刷新失败，当前显示本地缓存数据。',
+            refreshFailed: '刷新失败，显示缓存数据。',
             retry: '重试',
-            pointsHint: '首次通过题目的 Codeforces 得分（problem.points）之和；仅统计提供 points 的题目，不是由题目难度换算。',
-            streakHint: '最长连续打卡天数：每个有至少一次提交的自然日算一天。',
-            fetchError: '加载数据失败，可能是 CF 接口限流，请稍后再试。',
+            pointsHint: '分数按每题首次 AC 计算。',
+            streakHint: '连续每天至少一次 AC 的最长天数。',
+            fetchError: '加载 Codeforces 数据失败，请稍后重试。',
             titleText: 'Codeforces Analytics Next',
             btnSwitch: 'English',
-            btnShare: '分享 (生成长图)',
-            generating: '正在生成...',
-            ratings: '题目难度分布',
-            tags: '题目标签分布',
-            lang: '编程语言偏好',
+            btnShare: '分享',
+            generating: '生成中...',
+            ratings: '按难度统计已解决题目',
+            tags: '已解决题目标签',
+            lang: '编程语言占比',
             verdict: '提交结果分布',
-            attempts: '平均 AC 尝试次数',
+            attempts: '每题尝试次数',
             participant: '参赛类型分布',
-            performance: '执行性能分布 (时间 vs 难度)',
-            memoryPerf: '内存使用分布 (KB vs 难度)',
-            timeline: '刷题活跃度 (月度)',
+            performance: '解题用时与难度',
+            memoryPerf: '内存消耗与难度',
+            timeline: '月度活动时间线',
             heatmap: '提交热力图',
-            unsolved: '未解决题目 (总计: {n} 题)',
-            submissions: '提交数',
-            time: '运行时间 (ms)',
+            unsolved: '未解决题目 ({n})',
+            submissions: '提交次数',
+            time: '时间 (分钟)',
             memory: '内存 (KB)',
             rating: '难度',
             points: '获得分数',
             streak: '最长连续',
             days: '天',
-            speed: '比赛速度分析',
-            try1: '1 Try (一发入魂)',
-            try2: '2 Tries',
-            try3_5: '3-5 Tries',
-            tryMore: '> 5 Tries (折磨)',
+            speed: '解题用时',
+            try1: '1 次尝试',
+            try2: '2 次尝试',
+            try3_5: '3-5 次尝试',
+            tryMore: '>5 次尝试',
             genErrorConsole: '生成图片失败:',
-            genErrorAlert: '抱歉，生成图片失败，请检查控制台报错。',
-            maRating: '真实能力曲线 (最近20题均分)',
+            genErrorAlert: '生成图片失败，请重试。',
+            maRating: '20题移动平均 Rating',
             weakness: '弱点分析 (各标签平均尝试次数)',
             weaknessSubtitle: '前 {shown} / 共 {total} 个标签 · 至少 {min} 题 · 1.0 = 首次通过',
             weaknessSolvedShort: '题',
@@ -145,314 +258,530 @@
             weaknessTries: '总尝试次数',
             weaknessExtra: '额外尝试',
             weaknessRef: '整体平均 {value}×',
-            timeOfDay: '刷题作息 (24小时分布)',
-            errorDiag: '错误诊断 (挂在第几个测试点)',
-            langDiff: '编程语言与解决难度',
-            test1_2: '测试点 1-2 (根本逻辑)',
-            test3_10: '测试点 3-10 (基础边界)',
-            test11_50: '测试点 11-50 (特殊用例)',
-            test50plus: '>50 (深层隐蔽 bug)',
+            timeOfDay: '提交时段分布',
+            errorDiag: '错误类型诊断',
+            langDiff: '各语言题目通过测试数分布',
+            test1_2: '测试 1-2',
+            test3_10: '测试 3-10',
+            test11_50: '测试 11-50',
+            test50plus: '测试 50+',
             btnSettings: '设置',
             settingsTitle: '图表显示设置',
             settingsSave: '保存',
             settingsCancel: '取消',
             themeLabel: '主题',
-            themeAuto: '自动（跟随系统）',
+            themeAuto: '跟随系统',
             themeLight: '浅色',
             themeDark: '深色',
-            statsSummary: '统计摘要'
-        }
+            statsSummary: '数据总览',
+            tabGrowth: '周期成长',
+            tabContest: '赛时竞技',
+            tabProfile: '全局画像',
+            growthTrend: '周期成长趋势',
+            cumulativeSolved: '累计解题趋势',
+            contestTrajectory: 'Rating 与单场表现',
+            contestAbility: '周期赛时战力',
+            gran14d: '双周',
+            granMonth: '月度',
+            granQuarter: '季度',
+            granularityLabel: '粒度',
+            metricLabel: '指标',
+            contestModeLabel: '模式',
+            metricAvg: '平均难度',
+            metricMax: '最高难度',
+            metricSolved: '题量',
+            metricAcRate: 'AC 率',
+            metricContests: '参赛数',
+            kpiTotal: '总提交',
+            kpiSolved: '已解决',
+            kpiContests: '参赛场次',
+            kpiHighest: '最高难度',
+            kpiAvg: '平均难度',
+            kpiAcRate: 'AC 率',
+            kpiStreak: '最长连续',
+            kpiPoints: '获得分数',
+            count: '数量',
+            periodSolved: '本期新增',
+            cumulativeTotal: '累计已解决',
+            growthSubtitle: '仅显示活跃周期 · 共 {count} 期 · 断层以 // 标记',
+            noActivity: '该时间段暂无做题记录',
+            noData: '暂无数据',
+            filterBanner: '时间切片：{label} · {count} 条提交',
+            filterReset: '重置',
+            clickHint: '点击节点可筛选；拖拽可选择连续周期',
+            periodDetail: '周期详情',
+            hardestSolved: '最高难度题',
+            solvedProblems: '已解决题目',
+            noSolvedInPeriod: '该周期无已解决题目',
+            inProgress: '进行中',
+            vsPrev: '较上一活跃周期',
+            close: '关闭',
+            modeContest: 'Contest',
+            modeVp: 'VP',
+            modeAll: 'Contest + VP',
+            officialRating: '官方 Rating',
+            simulatedRating: '模拟 Rating',
+            estimatedPerf: '估算表现分',
+            unrated: '未计分',
+            perfContest: '表现分（正式）',
+            perfVp: '表现分（VP）',
+            sessionReplay: '单场复盘',
+            contestLink: '打开比赛',
+            liveSolved: '赛时通过',
+            upsolvedAfter: '赛后补题',
+            unsolvedAttempts: '尝试未过',
+            wrongShort: 'WA',
+            noRecordedSubmissions: '无提交记录',
+            abilityRatings: '赛时最高难度与 Top-2 均分',
+            abilitySpeed: '同难度档位平均耗时（分钟）',
+            abilityOneShot: '高压一发准度与平均罚时',
+            abilityLiveUpsolve: '当场拿下 vs 赛后补题',
+            topTwoAvg: '前二均分',
+            maxSolved: '赛时最高难度',
+            oneShotRate: '一发通过率',
+            avgPenalty: '平均罚时次数',
+            minutes: '分钟',
+            tier1: '≤1100',
+            tier2: '1200–1499',
+            tier3: '1500–1799',
+            tier4: '≥1800',
+            noContestData: '当前模式下暂无比赛记录',
+            catalogLoading: '正在加载比赛题目目录...',
+            catalogError: '比赛目录加载失败',
+            catalogRetry: '重试',
+            typeContestant: '正式参赛',
+            typeOutOfCompetition: '非正式参赛',
+            typeVirtual: '虚拟参赛',
+            typePractice: '练习',
+            typeOther: '其他',
+            tagsSubtitle: '前 {shown} / 共 {total} 个标签',
+            tagSolvedCount: '已解决',
+            brushRect: '框选区间',
+            brushClear: '清除选择',
+            replayLiveWrong: '赛时 {n} WA',
+            replayNotUpsolved: '赛后未补',
+            replayUpsolved: '赛后已补',
+        },
     };
 
-    const t = (key, params = {}) => {
-        let text = i18n[currentLang][key] || key;
-        for (const [k, v] of Object.entries(params)) {
-            text = text.replace(`{${k}}`, v);
+    function t(key, params) {
+        const active = i18n[currentLang] || i18n.en;
+        let text = active[key] !== undefined ? active[key] : (i18n.en[key] !== undefined ? i18n.en[key] : key);
+        if (params) {
+            Object.keys(params).forEach(function (paramKey) {
+                text = text.split('{' + paramKey + '}').join(String(params[paramKey]));
+            });
         }
         return text;
-    };
+    }
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+        });
+    }
+
+    function typeLabel(participantType) {
+        if (participantType === 'CONTESTANT') return t('typeContestant');
+        if (participantType === 'OUT_OF_COMPETITION') return t('typeOutOfCompetition');
+        if (participantType === 'VIRTUAL') return t('typeVirtual');
+        if (participantType === 'PRACTICE') return t('typePractice');
+        return t('typeOther');
+    }
+
+    function granularityLabel(granularity) {
+        if (granularity === '14d') return t('gran14d');
+        if (granularity === 'quarter') return t('granQuarter');
+        return t('granMonth');
+    }
+
+    // --- 设置与全局状态 ---
+    function loadSettings() {
+        try {
+            const raw = localStorage.getItem('cf_analytics_settings');
+            const parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (err) {
+            return {};
+        }
+    }
 
     const chartInstances = [];
-    let userSettings = {};
-    try {
-        const saved = localStorage.getItem('cf_analytics_settings');
-        if (saved) {
-            userSettings = JSON.parse(saved);
-        }
-    } catch (e) {
-        console.error('Failed to load settings', e);
-    }
-    const isChartEnabled = (chartId) => {
-        return userSettings[chartId] !== false;
-    };
-    const getThemeSetting = () => globalThis.CFTheme.normalizeSetting(userSettings.theme);
-    const getTheme = () => globalThis.CFTheme.get(getThemeSetting(), !!(darkModeQuery && darkModeQuery.matches));
+    let userSettings = loadSettings();
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
     let currentHandle = '';
+    let currentRatings = [];
+    let contestSessions = [];
+    let currentTab = 'growth';
+    let growthGranularity = 'month';
+    const growthMetrics = { avg: true, max: true, solved: true, acRate: false, contests: false };
+    let contestMode = 'all';
+    let contestAbilityMetric = 'ratings';
+    let timeFilter = null;
+    let selectedPeriodKey = null;
+    let selectedSessionId = null;
+    let catalogState = { loaded: false, loading: false, error: null, problemsByContest: new Map(), contestsById: new Map() };
+    let catalogPromise = null;
     let progressActive = false;
     let progressStep = 0;
-    let progressTotal = 1;
+    let progressTotal = 0;
     let progressHideTimer = null;
     let loadGeneration = 0;
 
-    const handleSystemThemeChange = () => {
+    function isChartEnabled(id) {
+        return userSettings[id] !== false;
+    }
+
+    function getThemeSetting() {
+        const mode = userSettings.theme || 'auto';
+        return mode === 'light' || mode === 'dark' ? mode : 'auto';
+    }
+
+    function getTheme() {
+        if (typeof globalThis.CFTheme.get === 'function') {
+            return globalThis.CFTheme.get(userSettings.theme || 'auto', !!(darkModeQuery && darkModeQuery.matches));
+        }
+        return globalThis.CFTheme.THEMES.light;
+    }
+
+    function getRatingColor(rating) {
+        if (rating >= 3000) return '#FF0000';
+        if (rating >= 2600) return '#FF3333';
+        if (rating >= 2400) return '#FF7777';
+        if (rating >= 2300) return '#FFBB55';
+        if (rating >= 2100) return '#FFCC88';
+        if (rating >= 1900) return '#FF88FF';
+        if (rating >= 1600) return '#CCCCFF';
+        if (rating >= 1400) return '#77DDBB';
+        if (rating >= 1200) return '#77FF77';
+        return '#CCCCCC';
+    }
+
+    function getEnabledSpecs() {
+        return chartCatalog.filter(function (spec) { return spec.always || isChartEnabled(spec.id); });
+    }
+
+    function getPlaceholderHeight(spec) {
+        if (!spec) return '400px';
+        if (spec.kind === 'growth' || spec.kind === 'contestTrajectory') return '480px';
+        if (spec.kind === 'cumulative') return '360px';
+        if (spec.kind === 'contestAbility') return '440px';
+        if (spec.kind === 'segmented') return '260px';
+        if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';
+        if (spec.kind === 'unsolved') return '200px';
+        return '400px';
+    }
+
+    function yieldToUI() {
+        return new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+
+    function handleSystemThemeChange() {
         if (getThemeSetting() !== 'auto' || !currentAnalytics || progressActive) return;
         const modal = document.getElementById('cf-settings-modal');
         if (modal) modal.remove();
         redrawCurrent();
-    };
+    }
 
-    window.addEventListener('resize', () => {
-        chartInstances.forEach(chart => chart && chart.resize());
+    window.addEventListener('resize', function () {
+        chartInstances.forEach(function (chart) {
+            try { chart.resize(); } catch (err) { /* ignore */ }
+        });
     });
 
-    const getRatingColor = (rating) => {
-        if (rating >= 3000) return '#aa0100';
-        if (rating >= 2600) return '#ff3333';
-        if (rating >= 2400) return '#ff7777';
-        if (rating >= 2300) return '#ffbb55';
-        if (rating >= 2100) return '#ffcc87';
-        if (rating >= 1900) return '#ff88ff';
-        if (rating >= 1600) return '#aaaaff';
-        if (rating >= 1400) return '#76ddbb';
-        if (rating >= 1200) return '#76ff77';
-        return '#cccccc';
-    };
+    // --- 容器与头部 ---
+    function buildStyles() {
+        return [
+            '#cf-analytics-wrapper .cf-tab-panel { display: none; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 1em 0; align-items: flex-start; }',
+            '#cf-analytics-wrapper .cf-tab-panel.cf-active { display: flex; }',
+            '#cf-analytics-wrapper.cf-export-mode .cf-tab-panel { display: flex !important; }',
+            '#cf-analytics-wrapper.cf-export-mode .cf-tab-bar, #cf-analytics-wrapper.cf-export-mode .cf-filter-banner, #cf-analytics-wrapper.cf-export-mode .cf-controls-row { display: none !important; }',
+            '@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }',
+            '#cf-analytics-wrapper .cf-tab-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }',
+            '#cf-analytics-wrapper .cf-tab-btn { padding: 6px 14px; border: 1px solid var(--cf-border); border-bottom: 2px solid transparent; border-radius: 4px; background: transparent; color: var(--cf-text); cursor: pointer; font-size: 0.95em; font-weight: bold; }',
+            '#cf-analytics-wrapper .cf-tab-btn:hover { background: var(--cf-accent-soft); }',
+            '#cf-analytics-wrapper .cf-tab-btn.cf-tab-active { color: var(--cf-accent); border-bottom-color: var(--cf-accent); background: var(--cf-accent-soft); }',
+            '#cf-analytics-wrapper .cf-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 14px; }',
+            '#cf-analytics-wrapper .cf-progress-row { display: none; align-items: center; gap: 12px; margin: -5px 0 15px; padding: 8px 12px; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 3px solid var(--cf-loading-accent); border-radius: 0 4px 4px 0; }',
+            '#cf-analytics-wrapper .cf-progress-text { flex: 1; color: var(--cf-title); font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+            '#cf-analytics-wrapper .cf-progress-track { flex: 0 1 220px; height: 6px; background: var(--cf-loading-track); border-radius: 3px; overflow: hidden; }',
+            '#cf-analytics-wrapper .cf-progress-bar { width: 0%; height: 100%; background: var(--cf-loading-accent); transition: width 0.2s; }',
+            '#cf-analytics-wrapper .cf-progress-percent { font-size: 0.85em; color: var(--cf-muted); min-width: 3em; text-align: right; }',
+            '#cf-analytics-wrapper .cf-controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; }',
+            '#cf-analytics-wrapper .cf-controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }',
+            '#cf-analytics-wrapper .cf-controls-label { font-size: 0.85em; color: var(--cf-muted); margin-right: 2px; }',
+            '#cf-analytics-wrapper .cf-chip-btn { padding: 4px 10px; border: 1px solid var(--cf-border); border-radius: 999px; background: var(--cf-card); color: var(--cf-text); cursor: pointer; font-size: 0.85em; line-height: 1.4; transition: background 0.15s, border-color 0.15s; }',
+            '#cf-analytics-wrapper .cf-chip-btn:hover { border-color: var(--cf-accent); }',
+            '#cf-analytics-wrapper .cf-chip-btn.cf-chip-active { border-color: var(--cf-accent); background: var(--cf-accent-soft); color: var(--cf-accent); font-weight: bold; }',
+            '#cf-analytics-wrapper .cf-spinner { width: 32px; height: 32px; border: 3px solid var(--cf-border); border-top-color: var(--cf-accent); border-radius: 50%; animation: cf-spin 1s linear infinite; }',
+            '#cf-analytics-wrapper .cf-pie-legend { flex: 0 0 32%; min-width: 0; height: 100%; overflow-y: auto; padding: 36px 2px 10px 2px; box-sizing: border-box; scrollbar-color: var(--cf-muted) transparent; }',
+            '#cf-analytics-wrapper .cf-drawer { width: 100%; box-sizing: border-box; padding: 1.2em 1.5em; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 4px solid var(--cf-accent); border-radius: 4px; color: var(--cf-text); font-size: 0.9em; }',
+            '#cf-analytics-wrapper .cf-drawer-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }',
+            '#cf-analytics-wrapper .cf-drawer-title { font-weight: bold; color: var(--cf-title); font-size: 1.05em; }',
+            '#cf-analytics-wrapper .cf-close-btn { border: 1px solid var(--cf-border); background: transparent; color: var(--cf-muted); border-radius: 4px; cursor: pointer; padding: 2px 8px; font-size: 1em; }',
+            '#cf-analytics-wrapper .cf-close-btn:hover { color: var(--cf-accent); border-color: var(--cf-accent); }',
+            '#cf-analytics-wrapper .cf-problem-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }',
+            '#cf-analytics-wrapper .cf-problem-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; line-height: 1.5; }',
+            '#cf-analytics-wrapper .cf-problem-link { color: var(--cf-accent); text-decoration: none; }',
+            '#cf-analytics-wrapper .cf-problem-link:hover { text-decoration: underline; }',
+            '#cf-analytics-wrapper .cf-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.8em; border: 1px solid var(--cf-border); color: var(--cf-muted); white-space: nowrap; }',
+            '#cf-analytics-wrapper .cf-badge-rating { color: #1f2328; border: none; font-weight: bold; }',
+            '#cf-analytics-wrapper .cf-badge-ok { color: #ffffff; border: none; background: #2da44e; font-weight: bold; }',
+            '#cf-analytics-wrapper .cf-section-label { margin: 10px 0 4px; font-weight: bold; color: var(--cf-title); font-size: 0.95em; }',
+            '#cf-analytics-wrapper .cf-muted { color: var(--cf-muted); }',
+            '#cf-analytics-wrapper .cf-meta-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; color: var(--cf-muted); font-size: 0.9em; margin-bottom: 4px; }',
+            '#cf-analytics-wrapper .cf-seg-bar { display: flex; width: 100%; height: 28px; border-radius: 4px; overflow: hidden; border: 1px solid var(--cf-border); background: var(--cf-bg); }',
+            '#cf-analytics-wrapper .cf-seg-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }',
+            '#cf-analytics-wrapper .cf-seg-legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.9em; color: var(--cf-text); }',
+            '#cf-analytics-wrapper .cf-seg-swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }',
+        ].join('\n');
+    }
 
-    // --- DOM 渲染与容器管理 ---
-    const initDashboardContainer = () => {
+    function applyWrapperTheme(container) {
+        const tokens = getTheme();
+        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
+        container.style.setProperty('--cf-accent', tokens.accent);
+        container.style.setProperty('--cf-accent-soft', tokens.accentSoft);
+        container.style.setProperty('--cf-border', tokens.border);
+        container.style.setProperty('--cf-text', tokens.text);
+        container.style.setProperty('--cf-muted', tokens.muted);
+        container.style.setProperty('--cf-card', tokens.card);
+        container.style.setProperty('--cf-bg', tokens.background);
+        container.style.setProperty('--cf-title', tokens.title);
+        container.style.setProperty('--cf-axis', tokens.axis);
+        container.style.setProperty('--cf-loading-track', tokens.loadingTrack);
+        container.style.setProperty('--cf-loading-accent', tokens.loadingAccent);
+        const title = document.getElementById('cf-dashboard-title');
+        if (title) {
+            title.textContent = t('titleText');
+            title.style.color = tokens.headerTitle;
+        }
+        const actions = document.getElementById('cf-header-actions');
+        if (actions) {
+            [['cf-settings-btn', 'btnSettings'], ['cf-share-btn', 'btnShare'], ['cf-lang-toggle', 'btnSwitch']].forEach(function (pair) {
+                const btn = document.getElementById(pair[0]);
+                if (!btn) return;
+                btn.textContent = t(pair[1]);
+                btn.style.background = tokens.card;
+                btn.style.border = '1px solid ' + tokens.border;
+                btn.style.color = tokens.text;
+            });
+        }
+        const progressRow = document.getElementById('cf-progress-row');
+        if (progressRow) {
+            progressRow.style.background = tokens.card;
+            progressRow.style.border = '1px solid ' + tokens.border;
+            progressRow.style.borderLeft = '3px solid ' + tokens.loadingAccent;
+        }
+        const progressText = document.getElementById('cf-progress-text');
+        if (progressText) progressText.style.color = tokens.title;
+        const progressBar = document.getElementById('cf-progress-bar');
+        if (progressBar) progressBar.style.background = tokens.loadingAccent;
+        const progressPercent = document.getElementById('cf-progress-percent');
+        if (progressPercent) progressPercent.style.color = tokens.muted;
+    }
+
+    function makeHeaderButton(id, label, handler) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = id;
+        btn.textContent = label;
+        btn.style.cssText = 'padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.9em;';
+        btn.addEventListener('click', handler);
+        return btn;
+    }
+
+    function initDashboardContainer() {
         const tokens = getTheme();
         let container = document.getElementById('cf-analytics-wrapper');
         if (!container) {
             container = document.createElement('div');
             container.id = 'cf-analytics-wrapper';
-            document.getElementById('pageContent').appendChild(container);
-        }
-        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
-
-        container.innerHTML = `
-            <div id="cf-header-bar" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid ${tokens.border}; padding-bottom: 10px; margin-bottom: 15px;">
-                <h2 style="margin: 0; color: ${tokens.headerTitle}; font-weight: bold;">${t('titleText')}</h2>
-                <div id="cf-header-actions" style="display: flex; gap: 10px;">
-                    <button id="cf-settings-btn" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #17a2b8; background: #17a2b8; color: white; font-weight: bold; transition: background 0.2s;">
-                        ${t('btnSettings')}
-                    </button>
-                    <button id="cf-share-btn" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #28a745; background: #28a745; color: white; font-weight: bold; transition: background 0.2s;">
-                        ${t('btnShare')}
-                    </button>
-                    <button id="cf-lang-toggle" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid #0073e6; background: #0073e6; color: white; font-weight: bold; transition: background 0.2s;">
-                        ${t('btnSwitch')}
-                    </button>
-                </div>
-            </div>
-            <div id="cf-analytics-dashboard" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em 0;"></div>
-        `;
-        if (!document.getElementById('cf-analytics-keyframes')) {
             const style = document.createElement('style');
-            style.id = 'cf-analytics-keyframes';
-            style.textContent = '@keyframes cf-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }';
-            document.head.appendChild(style);
-        }
-        const progressRow = document.createElement('div');
-        progressRow.id = 'cf-progress-row';
-        progressRow.style.cssText = 'display: none; align-items: center; gap: 12px; margin: -5px 0 15px 0; padding: 8px 12px; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-left: 3px solid ' + tokens.loadingAccent + '; border-radius: 4px; box-sizing: border-box; font-size: 13px; color: ' + tokens.muted + ';';
-        progressRow.innerHTML =
-            '<span id="cf-progress-text" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>' +
-            '<div id="cf-progress-track" style="flex: 0 1 220px; min-width: 80px; height: 6px; background: ' + tokens.loadingTrack + '; border-radius: 3px; overflow: hidden;">' +
-                '<div id="cf-progress-bar" style="width: 0%; height: 100%; background: ' + tokens.loadingAccent + '; transition: width 0.2s ease; border-radius: 3px;"></div>' +
-            '</div>' +
-            '<span id="cf-progress-percent" style="flex: 0 0 auto; font-variant-numeric: tabular-nums;">0%</span>';
-        const dashboardEl = document.getElementById('cf-analytics-dashboard');
-        dashboardEl.parentNode.insertBefore(progressRow, dashboardEl);
+            style.id = 'cf-analytics-styles';
+            style.textContent = buildStyles();
+            container.appendChild(style);
+            const skeleton = document.createElement('div');
+            skeleton.innerHTML = [
+                '<div id="cf-header-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">',
+                '  <h2 id="cf-dashboard-title" style="margin: 0; font-size: 1.5em;"></h2>',
+                '  <div id="cf-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>',
+                '</div>',
+                '<div id="cf-progress-row" class="cf-progress-row">',
+                '  <div id="cf-progress-text" class="cf-progress-text"></div>',
+                '  <div id="cf-progress-track" class="cf-progress-track"><div id="cf-progress-bar" class="cf-progress-bar"></div></div>',
+                '  <div id="cf-progress-percent" class="cf-progress-percent"></div>',
+                '</div>',
+                '<div id="cf-kpi-row" class="cf-kpi-row"></div>',
+                '<div id="cf-tab-bar" class="cf-tab-bar" role="tablist"></div>',
+                '<div id="cf-filter-banner" class="cf-filter-banner"></div>',
+                '<div id="cf-analytics-dashboard" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1em 0; align-items: flex-start;">',
+                '  <div class="cf-tab-panel" id="cf-panel-growth" data-cf-tab="growth"></div>',
+                '  <div class="cf-tab-panel" id="cf-panel-contest" data-cf-tab="contest"></div>',
+                '  <div class="cf-tab-panel" id="cf-panel-profile" data-cf-tab="profile"></div>',
+                '</div>',
+            ].join('\n');
+            container.appendChild(skeleton);
+            document.getElementById('pageContent').appendChild(container);
 
-        document.getElementById('cf-lang-toggle').addEventListener('click', () => {
-            if (!currentAnalytics || progressActive) return;
-            currentLang = currentLang === 'en' ? 'zh' : 'en';
+            const actions = document.getElementById('cf-header-actions');
+            actions.appendChild(makeHeaderButton('cf-settings-btn', t('btnSettings'), openSettingsModal));
+            actions.appendChild(makeHeaderButton('cf-share-btn', t('btnShare'), function () { exportDashboardImage(); }));
+            actions.appendChild(makeHeaderButton('cf-lang-toggle', t('btnSwitch'), function () {
+                if (progressActive) return;
+                currentLang = currentLang === 'en' ? 'zh' : 'en';
+                redrawCurrent();
+            }));
+
+            const tabBar = document.getElementById('cf-tab-bar');
+            TABS.forEach(function (tab) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cf-tab-btn';
+                btn.setAttribute('data-cf-tab', tab);
+                btn.setAttribute('role', 'tab');
+                btn.textContent = t('tab' + tab.charAt(0).toUpperCase() + tab.slice(1));
+                btn.addEventListener('click', function () {
+                    switchTab(tab).catch(function (err) { console.error(err); });
+                });
+                tabBar.appendChild(btn);
+            });
+        }
+        applyWrapperTheme(container);
+        updateTabButtons();
+        applyActivePanelDisplay();
+        return container;
+    }
+
+    function openSettingsModal() {
+        const existing = document.getElementById('cf-settings-modal');
+        if (existing) existing.remove();
+        const tokens = getTheme();
+        const overlay = document.createElement('div');
+        overlay.id = 'cf-settings-modal';
+        overlay.style.cssText = 'position: fixed; inset: 0; background: ' + tokens.modalOverlay + '; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px;';
+        const modal = document.createElement('div');
+        modal.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 8px; padding: 20px; width: min(560px, 100%); max-height: 80vh; overflow: auto; box-sizing: border-box; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);';
+        const heading = document.createElement('h3');
+        heading.textContent = t('settingsTitle');
+        heading.style.cssText = 'margin: 0 0 12px; font-size: 1.15em;';
+        modal.appendChild(heading);
+
+        const list = document.createElement('div');
+        list.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 12px 0;';
+        chartCatalog.forEach(function (spec) {
+            const label = document.createElement('label');
+            label.style.cssText = 'display: flex; align-items: center; gap: 6px; font-size: 0.9em; cursor: pointer;';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = isChartEnabled(spec.id);
+            checkbox.setAttribute('data-cf-setting-id', spec.id);
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(t(spec.labelKey, spec.settingsParams || {})));
+            list.appendChild(label);
+        });
+        modal.appendChild(list);
+
+        const themeRow = document.createElement('label');
+        themeRow.style.cssText = 'display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.9em;';
+        const themeLabel = document.createElement('span');
+        themeLabel.textContent = t('themeLabel');
+        const select = document.createElement('select');
+        select.id = 'cf-theme-select';
+        select.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
+        [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']].forEach(function (item) {
+            const option = document.createElement('option');
+            option.value = item[0];
+            option.textContent = t(item[1]);
+            select.appendChild(option);
+        });
+        select.value = getThemeSetting();
+        themeRow.appendChild(themeLabel);
+        themeRow.appendChild(select);
+        modal.appendChild(themeRow);
+
+        const footer = document.createElement('div');
+        footer.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = t('settingsCancel');
+        cancelBtn.style.cssText = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalCancelBg + '; border: 1px solid ' + tokens.modalCancelBorder + '; color: ' + tokens.modalCancelText + ';';
+        cancelBtn.addEventListener('click', function () { overlay.remove(); });
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.id = 'cf-settings-save';
+        saveBtn.textContent = t('settingsSave');
+        saveBtn.style.cssText = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalSaveBg + '; border: none; color: ' + tokens.modalSaveText + ';';
+        saveBtn.addEventListener('click', function () {
+            list.querySelectorAll('input[type="checkbox"][data-cf-setting-id]').forEach(function (checkbox) {
+                userSettings[checkbox.getAttribute('data-cf-setting-id')] = checkbox.checked;
+            });
+            userSettings.theme = select.value;
+            try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
+            overlay.remove();
             redrawCurrent();
         });
-
-        document.getElementById('cf-settings-btn').addEventListener('click', () => {
-            if (!currentAnalytics || progressActive) return;
-            const existingModal = document.getElementById('cf-settings-modal');
-            if (existingModal) existingModal.remove();
-
-            const tokens = getTheme();
-            const modal = document.createElement('div');
-            modal.id = 'cf-settings-modal';
-            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: ' + tokens.modalOverlay + '; z-index: 9999; display: flex; justify-content: center; align-items: center;';
-
-            const content = document.createElement('div');
-            content.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; padding: 20px; border-radius: 8px; width: 400px; max-width: 90vw; max-height: 80vh; overflow-y: auto; color: ' + tokens.modalText + ';';
-
-            content.innerHTML = `
-                <h3 style="margin-top:0; border-bottom: 1px solid ${tokens.modalBorder}; padding-bottom: 10px; color: ${tokens.modalText};">${t('settingsTitle')}</h3>
-                <div id="cf-settings-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; color: ${tokens.modalText};">
-                </div>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px;">
-                    <label for="cf-theme-select" style="font-size: 14px; font-weight: bold; color: ${tokens.modalText};">${t('themeLabel')}</label>
-                    <select id="cf-theme-select" style="flex: 1; max-width: 220px; padding: 5px 8px; border-radius: 4px; border: 1px solid ${tokens.modalBorder}; background: ${tokens.modalBg}; color: ${tokens.modalText}; font-size: 14px;">
-                        <option value="auto">${t('themeAuto')}</option>
-                        <option value="light">${t('themeLight')}</option>
-                        <option value="dark">${t('themeDark')}</option>
-                    </select>
-                </div>
-                <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                    <button id="cf-settings-cancel" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ${tokens.modalCancelBorder}; background: ${tokens.modalCancelBg}; color: ${tokens.modalCancelText}; font-weight: bold;">${t('settingsCancel')}</button>
-                    <button id="cf-settings-save" style="padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ${tokens.modalSaveBg}; background: ${tokens.modalSaveBg}; color: ${tokens.modalSaveText}; font-weight: bold;">${t('settingsSave')}</button>
-                </div>
-            `;
-            modal.appendChild(content);
-            document.body.appendChild(modal);
-
-            const list = document.getElementById('cf-settings-list');
-            chartCatalog.filter(item => !item.always).forEach(item => {
-                const label = document.createElement('label');
-                label.style.cssText = 'display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; color: ' + tokens.modalText + ';';
-                const checked = userSettings[item.id] !== false ? 'checked' : '';
-                const labelText = t(item.labelKey, item.settingsParams || {});
-                label.innerHTML = `<input type="checkbox" data-id="${item.id}" ${checked}> <span>${labelText}</span>`;
-                list.appendChild(label);
-            });
-
-            const themeSelect = document.getElementById('cf-theme-select');
-            themeSelect.value = getThemeSetting();
-
-            document.getElementById('cf-settings-cancel').addEventListener('click', () => {
-                modal.remove();
-            });
-
-            document.getElementById('cf-settings-save').addEventListener('click', () => {
-                const checkboxes = list.querySelectorAll('input[type="checkbox"]');
-                checkboxes.forEach(cb => {
-                    userSettings[cb.dataset.id] = cb.checked;
-                });
-                userSettings.theme = themeSelect.value;
-                localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings));
-                modal.remove();
-                redrawCurrent();
-            });
+        footer.appendChild(cancelBtn);
+        footer.appendChild(saveBtn);
+        modal.appendChild(footer);
+        overlay.appendChild(modal);
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) overlay.remove();
         });
+        document.body.appendChild(overlay);
+    }
 
-        // 分享截图逻辑 (带用户名注入，导出背景跟随当前主题)
-        document.getElementById('cf-share-btn').addEventListener('click', async () => {
-            if (!currentAnalytics || progressActive) return;
-            if (progressHideTimer) endProgress();
-            const btn = document.getElementById('cf-share-btn');
-            const originalText = btn.innerText;
-            btn.innerText = t('generating');
-            btn.disabled = true;
-            btn.style.opacity = '0.7';
-
-            const wrapper = document.getElementById('cf-analytics-wrapper');
-            const handle = currentHandle || window.location.pathname.split('/').pop();
-            const headerBtns = wrapper ? wrapper.querySelector('#cf-header-actions') : null;
-            const titleEl = wrapper ? wrapper.querySelector('h2') : null;
-            const progressRow = wrapper ? wrapper.querySelector('#cf-progress-row') : null;
-            const originalProgressDisplay = progressRow ? progressRow.style.display : '';
-            const originalTitle = titleEl ? titleEl.innerText : '';
-            const originalWidth = wrapper ? wrapper.style.width : '';
-            const originalMaxWidth = wrapper ? wrapper.style.maxWidth : '';
-
-            try {
-                if (!wrapper || !titleEl) throw new Error('Dashboard container not found');
-
-                if (headerBtns) headerBtns.style.display = 'none';
-                if (progressRow) progressRow.style.display = 'none';
-
-                titleEl.innerText = originalTitle + ' @' + handle;
-
-                wrapper.style.width = '1200px';
-                wrapper.style.maxWidth = '1200px';
-                chartInstances.forEach(chart => chart && chart.resize());
-
-                await new Promise(r => setTimeout(r, 800));
-
-                const canvas = await html2canvas(wrapper, {
-                    scale: 2,
-                    useCORS: true,
-                    backgroundColor: getTheme().background,
-                    width: 1200
-                });
-
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                if (!blob) throw new Error('Failed to generate PNG blob');
-                downloadBlob(blob, 'Codeforces_Analytics_Next_' + handle + '.png');
-            } catch (err) {
-                console.error(t('genErrorConsole'), err);
-                alert(t('genErrorAlert'));
-            } finally {
-                if (wrapper) {
-                    wrapper.style.width = originalWidth;
-                    wrapper.style.maxWidth = originalMaxWidth;
-                }
-                if (titleEl) titleEl.innerText = originalTitle;
-                if (headerBtns) headerBtns.style.display = 'flex';
-                if (progressRow) progressRow.style.display = originalProgressDisplay;
-                chartInstances.forEach(chart => chart && chart.resize());
-                btn.innerText = originalText;
-                btn.disabled = false;
-                btn.style.opacity = '1';
-            }
-        });
-    };
-
-    const getEnabledSpecs = () => chartCatalog.filter(spec => spec.always || isChartEnabled(spec.id));
-
-    const disposeCharts = () => {
-        chartInstances.forEach(chart => chart && chart.dispose());
-        chartInstances.length = 0;
-    };
-
-    const setControlsDisabled = (disabled) => {
-        ['cf-settings-btn', 'cf-share-btn', 'cf-lang-toggle'].forEach(id => {
+    // --- 进度、占位与辅助 ---
+    function setControlsDisabled(disabled) {
+        ['cf-settings-btn', 'cf-share-btn', 'cf-lang-toggle'].forEach(function (id) {
             const btn = document.getElementById(id);
             if (!btn) return;
             btn.disabled = disabled;
-            btn.style.opacity = disabled ? '0.55' : '1';
+            btn.style.opacity = disabled ? '0.55' : '';
             btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
         });
-    };
+    }
 
-    const setProgressRowVisible = (visible) => {
+    function setProgressRowVisible(visible) {
         const row = document.getElementById('cf-progress-row');
         if (row) row.style.display = visible ? 'flex' : 'none';
-    };
+    }
 
-    const updateProgress = (text, stepIncrement = 0) => {
-        progressStep = Math.min(progressTotal, Math.max(0, progressStep + stepIncrement));
-        const percent = progressTotal > 0 ? Math.round((progressStep / progressTotal) * 100) : 0;
+    function updateProgress(text, stepIncrement) {
+        progressStep += (stepIncrement || 0);
+        if (progressTotal < 1) progressTotal = 1;
+        const percent = Math.min(100, Math.max(0, Math.round((progressStep / progressTotal) * 100)));
+        const textEl = document.getElementById('cf-progress-text');
         const barEl = document.getElementById('cf-progress-bar');
         const percentEl = document.getElementById('cf-progress-percent');
-        const textEl = document.getElementById('cf-progress-text');
+        if (textEl) textEl.textContent = text || '';
         if (barEl) barEl.style.width = percent + '%';
         if (percentEl) percentEl.textContent = percent + '%';
-        if (textEl && text !== undefined && text !== null) textEl.textContent = text;
-    };
+    }
 
-    const beginProgress = (totalSteps, text) => {
+    function beginProgress(totalSteps, text) {
         if (progressHideTimer) {
             clearTimeout(progressHideTimer);
             progressHideTimer = null;
         }
         progressStep = 0;
-        progressTotal = Math.max(1, totalSteps);
+        progressTotal = Math.max(1, totalSteps || 1);
         progressActive = true;
         setProgressRowVisible(true);
         setControlsDisabled(true);
         const tokens = getTheme();
-        const barEl = document.getElementById('cf-progress-bar');
         const textEl = document.getElementById('cf-progress-text');
-        if (barEl) {
-            barEl.style.width = '0%';
-            barEl.style.background = tokens.loadingAccent;
-        }
-        if (textEl) textEl.style.color = '';
-        updateProgress(text, 0);
-    };
+        const barEl = document.getElementById('cf-progress-bar');
+        const trackEl = document.getElementById('cf-progress-track');
+        if (textEl) textEl.style.color = tokens.title;
+        if (barEl) barEl.style.background = tokens.loadingAccent;
+        if (trackEl) trackEl.style.background = tokens.loadingTrack;
+        updateProgress(text || '', 0);
+    }
 
-    const endProgress = () => {
+    function endProgress() {
         if (progressHideTimer) {
             clearTimeout(progressHideTimer);
             progressHideTimer = null;
@@ -460,10 +789,13 @@
         progressActive = false;
         setProgressRowVisible(false);
         setControlsDisabled(false);
-    };
+    }
 
-    const flashStatus = (text, isError = false, autoHideMs = 4000) => {
-        if (progressHideTimer) clearTimeout(progressHideTimer);
+    function flashStatus(text, isError) {
+        if (progressHideTimer) {
+            clearTimeout(progressHideTimer);
+            progressHideTimer = null;
+        }
         progressActive = false;
         setProgressRowVisible(true);
         setControlsDisabled(false);
@@ -473,332 +805,581 @@
         const textEl = document.getElementById('cf-progress-text');
         if (barEl) {
             barEl.style.width = '100%';
-            barEl.style.background = isError ? '#d9534f' : tokens.loadingAccent;
+            barEl.style.background = isError ? '#f85149' : tokens.loadingAccent;
         }
         if (percentEl) percentEl.textContent = isError ? '!' : '100%';
-        if (textEl) {
-            textEl.textContent = text;
-            textEl.style.color = isError ? '#d9534f' : '';
-        }
-        progressHideTimer = setTimeout(endProgress, autoHideMs);
-    };
+        if (textEl) textEl.textContent = text || '';
+        progressHideTimer = setTimeout(endProgress, 3000);
+    }
 
-    const createPlaceholder = (spec) => {
+    function clearAllPanels() {
+        TABS.forEach(function (tab) {
+            const panel = document.getElementById('cf-panel-' + tab);
+            if (panel) panel.innerHTML = '';
+        });
+    }
+
+    function disposeCharts(scope) {
+        for (let i = chartInstances.length - 1; i >= 0; i -= 1) {
+            const chart = chartInstances[i];
+            let dom = null;
+            try { dom = chart.getDom(); } catch (err) { dom = null; }
+            if (scope && dom && !scope.contains(dom)) continue;
+            try { chart.dispose(); } catch (err) { /* ignore */ }
+            chartInstances.splice(i, 1);
+        }
+    }
+
+    function cleanupPlaceholders(scope) {
+        const root = scope || document;
+        root.querySelectorAll('[data-cf-placeholder="true"]').forEach(function (el) { el.remove(); });
+    }
+
+    function createPlaceholder(spec) {
         const tokens = getTheme();
-        const title = t(spec.labelKey, spec.kind === 'unsolved' ? { n: '…' } : {});
-        const finalWidth = window.innerWidth < 800 ? '100%' : (spec.width || '100%');
-        const height = spec.kind === 'summary' || spec.kind === 'unsolved' ? '200px' : spec.kind === 'weakness' ? '480px' : '400px';
         const card = document.createElement('div');
         card.id = spec.id;
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         card.setAttribute('data-cf-placeholder', 'true');
-        card.style.cssText = 'width: ' + finalWidth + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
-        const heading = document.createElement('div');
-        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;';
-        heading.textContent = title;
-        const body = document.createElement('div');
-        body.style.cssText = 'flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: ' + tokens.muted + '; font-size: 13px;';
-        const spinner = document.createElement('span');
-        spinner.style.cssText = 'width: 22px; height: 22px; border: 2px solid ' + tokens.loadingTrack + '; border-top-color: ' + tokens.loadingAccent + '; border-radius: 50%; animation: cf-spin 0.9s linear infinite; display: inline-block;';
-        const label = document.createElement('span');
-        label.textContent = t('processing');
-        body.appendChild(spinner);
-        body.appendChild(label);
-        card.appendChild(heading);
-        card.appendChild(body);
+        const width = window.innerWidth < 800 ? '100%' : spec.width;
+        const height = getPlaceholderHeight(spec);
+        card.style.cssText = 'width: ' + width + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
+        const titleText = escapeHtml(t(spec.labelKey, spec.settingsParams || {}));
+        const bodyText = escapeHtml(t('processing'));
+        card.innerHTML = '<div style="font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;">' + titleText + '</div>' +
+            '<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: ' + tokens.muted + '; font-size: 0.9em;">' +
+            '<div class="cf-spinner"></div><div>' + bodyText + '</div></div>';
         return card;
-    };
-
-    const showPlaceholders = () => {
-        initDashboardContainer();
-        disposeCharts();
-        const dashboard = document.getElementById('cf-analytics-dashboard');
-        dashboard.innerHTML = '';
-        getEnabledSpecs().forEach(spec => dashboard.appendChild(createPlaceholder(spec)));
-    };
-
-    const cleanupPlaceholders = () => {
-        document.querySelectorAll('#cf-analytics-dashboard [data-cf-placeholder]').forEach(el => el.remove());
-    };
-
-    const redrawCurrent = () => {
-        if (!currentAnalytics || progressActive) return Promise.resolve();
-        return drawCharts(currentAnalytics).catch(err => console.error('Failed to redraw charts', err));
-    };
-
-    const createChartContainer = (id, widthStr = '48%', heightStr = '400px') => {
-        const tokens = getTheme();
-        const isMobile = window.innerWidth < 800;
-        const finalWidth = isMobile ? '100%' : widthStr;
-        const placeholder = document.getElementById(id);
-        if (placeholder && placeholder.getAttribute('data-cf-placeholder') === 'true') {
-            placeholder.removeAttribute('data-cf-placeholder');
-            placeholder.innerHTML = '';
-            placeholder.style.cssText = 'width: ' + finalWidth + '; height:' + heightStr + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
-            return placeholder;
-        }
-        const div = '<div class="roundbox userActivityRoundBox borderTopRound borderBottomRound" id="' + id + '" style="width: ' + finalWidth + '; height:' + heightStr + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';"></div>';
-        document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
-        return document.getElementById(id);
-    };
-
-    // --- 图表渲染主逻辑 ---
-    async function drawCharts(res, options = {}) {
-        const progress = !!options.progress;
-        const preservePlaceholders = !!options.preservePlaceholders;
-        lastRenderedData = res;
-        currentAnalytics = res;
-        if (!preservePlaceholders) {
-            initDashboardContainer();
-            disposeCharts();
-            document.getElementById('cf-analytics-dashboard').innerHTML = '';
-        }
-
-        const yieldToMain = () => new Promise(r => setTimeout(r, 0));
-        const localizeData = (dataObj) => {
-            const localized = {};
-            for (const [key, value] of Object.entries(dataObj || {})) {
-                localized[t(key)] = value;
-            }
-            return localized;
-        };
-
-        for (const spec of getEnabledSpecs()) {
-            const params = spec.kind === 'unsolved' ? { n: Object.keys(res.unsolved || {}).length } : {};
-            const title = t(spec.labelKey, params);
-            if (progress) updateProgress(t('loadingDraw', { chart: title }), 1);
-            await yieldToMain();
-
-            const data = spec.localizeKeys ? localizeData(res[spec.dataKey]) : res[spec.dataKey];
-
-            switch (spec.kind) {
-                case 'timeline':
-                    drawTimelineChart(spec.id, title, data, spec.width);
-                    break;
-                case 'bar':
-                    drawBarChart(spec.id, title, data, spec.width);
-                    break;
-                case 'langDiff':
-                    drawLangDifficultyChart(spec.id, title, data, spec.width);
-                    break;
-                case 'pie':
-                    drawPieChart(spec.id, title, data, spec.width);
-                    break;
-                case 'scatter':
-                    drawScatterChart(spec.id, title, data, spec.metric, spec.width);
-                    break;
-                case 'speed':
-                    drawSpeedChart(spec.id, title, data, spec.width);
-                    break;
-                case 'ma':
-                    drawMACurveChart(spec.id, title, data, spec.width);
-                    break;
-                case 'timeOfDay':
-                    drawTimeOfDayChart(spec.id, title, data, spec.width);
-                    break;
-                case 'weakness':
-                    drawTagWeaknessChart(spec.id, title, data, spec.width);
-                    break;
-                case 'summary':
-                    drawStatsSummary(res.stats, spec.id);
-                    break;
-                case 'unsolved':
-                    drawUnsolvedChart(data, spec.id);
-                    break;
-                default:
-                    console.warn('Unknown chart kind:', spec.kind);
-            }
-        }
-        cleanupPlaceholders();
     }
 
-    // --- 平面主题图表配置 (Flat Theme) ---
+    function showPlaceholders() {
+        initDashboardContainer();
+        disposeCharts();
+        clearAllPanels();
+        const panel = document.getElementById('cf-panel-' + currentTab);
+        if (!panel) return;
+        getEnabledSpecs().filter(function (spec) { return spec.tab === currentTab; }).forEach(function (spec) {
+            panel.appendChild(createPlaceholder(spec));
+        });
+    }
+
+    function createChartContainer(id, widthStr, heightStr) {
+        const tokens = getTheme();
+        const panel = document.getElementById('cf-panel-' + currentTab) || document.getElementById('cf-analytics-dashboard');
+        if (!panel) return null;
+        const finalWidth = window.innerWidth < 800 ? '100%' : (widthStr || '48%');
+        const finalHeight = heightStr || '400px';
+        let existing = panel.querySelector('#' + id);
+        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') {
+            existing.removeAttribute('data-cf-placeholder');
+            existing.innerHTML = '';
+            existing.style.width = finalWidth;
+            existing.style.height = finalHeight;
+            existing.style.padding = '2em 1em';
+            existing.style.background = tokens.card;
+            existing.style.border = '1px solid ' + tokens.border;
+            existing.style.color = tokens.text;
+            existing.style.boxSizing = 'border-box';
+            existing.style.display = 'flex';
+            existing.style.flexDirection = 'column';
+            return existing;
+        }
+        const card = document.createElement('div');
+        if (id) card.id = id;
+        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
+        card.style.cssText = 'width: ' + finalWidth + '; height: ' + finalHeight + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
+        panel.appendChild(card);
+        return card;
+    }
+
+    function updateTabButtons() {
+        const bar = document.getElementById('cf-tab-bar');
+        if (!bar) return;
+        bar.querySelectorAll('button[data-cf-tab]').forEach(function (btn) {
+            const tab = btn.getAttribute('data-cf-tab');
+            const active = tab === currentTab;
+            btn.classList.toggle('cf-tab-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            const labelKey = 'tab' + tab.charAt(0).toUpperCase() + tab.slice(1);
+            btn.textContent = t(labelKey);
+        });
+    }
+
+    function applyActivePanelDisplay() {
+        TABS.forEach(function (tab) {
+            const panel = document.getElementById('cf-panel-' + tab);
+            if (!panel) return;
+            panel.style.display = tab === currentTab ? 'flex' : 'none';
+            panel.classList.toggle('cf-active', tab === currentTab);
+        });
+    }
+
+    async function switchTab(tab) {
+        if (TABS.indexOf(tab) === -1) return;
+        if (progressActive) return;
+        if (currentTab === tab) return;
+        currentTab = tab;
+        updateTabButtons();
+        applyActivePanelDisplay();
+        if (!currentAnalytics || !currentSubmissions) return;
+        await renderTab(tab, { progress: false });
+    }
+
+    // --- 导出（兼容三 Tab：临时展开所有面板） ---
+    async function exportDashboardImage() {
+        if (progressActive) return;
+        const btn = document.getElementById('cf-share-btn');
+        const wrapper = document.getElementById('cf-analytics-wrapper');
+        if (!btn || !wrapper) return;
+        const originalLabel = btn.textContent;
+        const originalDisabled = btn.disabled;
+        const originalOpacity = btn.style.opacity;
+        const headerActions = document.getElementById('cf-header-actions');
+        const progressRow = document.getElementById('cf-progress-row');
+        const titleEl = document.getElementById('cf-dashboard-title');
+        const originalTitle = titleEl ? titleEl.textContent : '';
+        const originalWidth = wrapper.style.width;
+        const originalMaxWidth = wrapper.style.maxWidth;
+        const originalHeaderDisplay = headerActions ? headerActions.style.display : '';
+        const originalProgressDisplay = progressRow ? progressRow.style.display : '';
+        btn.textContent = t('generating');
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+        try {
+            if (!catalogState.loaded) {
+                try { await ensureCatalogData(); } catch (catErr) { console.warn('Catalog load failed during export:', catErr); }
+            }
+            if (headerActions) headerActions.style.display = 'none';
+            if (progressRow) progressRow.style.display = 'none';
+            wrapper.classList.add('cf-export-mode');
+            if (titleEl) titleEl.textContent = t('titleText') + (currentHandle ? ' @' + currentHandle : '');
+            wrapper.style.width = '1200px';
+            wrapper.style.maxWidth = '1200px';
+            renderKpiRow();
+            renderFilterBanner();
+            disposeCharts();
+            clearAllPanels();
+            await renderTab('growth', { progress: false, exporting: true });
+            await renderTab('contest', { progress: false, exporting: true });
+            await renderTab('profile', { progress: false, exporting: true });
+            await new Promise(function (resolve) { setTimeout(resolve, 800); });
+            const canvas = await html2canvas(wrapper, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: getTheme().background,
+                width: 1200,
+            });
+            const blob = await new Promise(function (resolve, reject) {
+                canvas.toBlob(function (result) { return result ? resolve(result) : reject(new Error('toBlob failed')); }, 'image/png');
+            });
+            downloadBlob(blob, 'Codeforces_Analytics_Next_' + (currentHandle || 'profile') + '.png');
+        } catch (err) {
+            console.error(t('genErrorConsole'), err);
+            alert(t('genErrorAlert'));
+        } finally {
+            wrapper.classList.remove('cf-export-mode');
+            wrapper.style.width = originalWidth;
+            wrapper.style.maxWidth = originalMaxWidth;
+            if (titleEl) titleEl.textContent = originalTitle || t('titleText');
+            if (headerActions) headerActions.style.display = originalHeaderDisplay || 'flex';
+            if (progressRow) progressRow.style.display = originalProgressDisplay || '';
+            btn.textContent = originalLabel || t('btnShare');
+            btn.disabled = originalDisabled;
+            btn.style.opacity = originalOpacity;
+            updateTabButtons();
+            applyActivePanelDisplay();
+            chartInstances.forEach(function (chart) {
+                try { chart.resize(); } catch (err) { /* ignore */ }
+            });
+            renderFilterBanner();
+        }
+    }
+
+    // --- 图表通用辅助 ---
     const chartGrid = { left: '3%', right: '4%', bottom: '3%', containLabel: true };
 
-    const getTooltipStyle = (tokens) => ({
-        backgroundColor: tokens.tooltipBg,
-        borderColor: tokens.tooltipBorder,
-        borderWidth: 1,
-        padding: [10, 15],
-        textStyle: { color: tokens.tooltipText },
-        extraCssText: 'border-radius: 6px;'
-    });
+    function getTooltipStyle(tokens) {
+        return {
+            backgroundColor: tokens.tooltipBg,
+            borderColor: tokens.tooltipBorder,
+            borderWidth: 1,
+            padding: [10, 15],
+            textStyle: { color: tokens.tooltipText },
+            extraCssText: 'border-radius: 6px;'
+        };
+    }
 
-    const getTitleStyle = (titleText, tokens) => ({
-        text: titleText,
-        left: 10,
-        top: 0,
-        textStyle: { fontSize: 14, fontWeight: 'bold', color: tokens.title }
-    });
-
-    const categoryAxis = (tokens) => ({
-        type: 'category',
-        axisLine: { lineStyle: { color: tokens.axis } },
-        axisTick: { alignWithLabel: true, lineStyle: { color: tokens.axis } },
-        axisLabel: { color: tokens.axis },
-        nameTextStyle: { color: tokens.axis },
-        splitLine: { show: false }
-    });
-
-    const valueAxis = (tokens) => ({
-        type: 'value',
-        axisLine: { lineStyle: { color: tokens.axis } },
-        axisLabel: { color: tokens.axis },
-        nameTextStyle: { color: tokens.axis },
-        splitLine: { lineStyle: { color: tokens.split } }
-    });
-
-    const sliderDataZoom = (tokens) => ({
-        type: 'slider',
-        backgroundColor: tokens.sliderBg,
-        fillerColor: tokens.sliderFiller,
-        borderColor: tokens.split,
-        handleStyle: { color: tokens.accent, borderColor: tokens.accent },
-        textStyle: { color: tokens.axis },
-        dataBackground: {
-            lineStyle: { color: tokens.accent },
-            areaStyle: { color: tokens.accentSoft }
+    function getTitleStyle(titleText, tokens, subtext) {
+        const style = {
+            text: titleText,
+            left: 10,
+            top: 0,
+            textStyle: { fontSize: 14, fontWeight: 'bold', color: tokens.title }
+        };
+        if (subtext) {
+            style.subtext = subtext;
+            style.subtextStyle = { color: tokens.muted, fontSize: 11 };
+            style.itemGap = 4;
         }
-    });
+        return style;
+    }
 
-    // --- 具体图表绘制函数 ---
-    function drawBarChart(id, titleText, dataObj, width) {
-        if (Object.keys(dataObj).length === 0) return;
+    function categoryAxis(tokens, extra) {
+        return Object.assign({
+            type: 'category',
+            axisLine: { lineStyle: { color: tokens.axis } },
+            axisTick: { show: false },
+            axisLabel: { color: tokens.axis }
+        }, extra || {});
+    }
+
+    function valueAxis(tokens, extra) {
+        return Object.assign({
+            type: 'value',
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: { color: tokens.axis },
+            splitLine: { lineStyle: { color: tokens.split } }
+        }, extra || {});
+    }
+
+    function initChartOn(dom) {
+        if (!dom) return null;
+        const existing = echarts.getInstanceByDom(dom);
+        if (existing) {
+            try { existing.dispose(); } catch (err) { /* ignore */ }
+        }
+        const chart = echarts.init(dom);
+        chartInstances.push(chart);
+        return chart;
+    }
+
+    function localizeData(data) {
+        const out = {};
+        Object.keys(data || {}).forEach(function (key) { out[t(key)] = data[key]; });
+        return out;
+    }
+
+    function resetCard(card) {
+        if (!card) return;
+        card.innerHTML = '';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '0';
+    }
+
+    function showEmptyChart(id, titleText, width, height) {
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
+        const card = createChartContainer(id, width, height || '400px');
+        if (!card) return null;
+        resetCard(card);
+        card.innerHTML = '<div style="font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;">' + escapeHtml(titleText) + '</div>' +
+            '<div style="flex: 1; display: flex; align-items: center; justify-content: center; color: ' + tokens.muted + '; font-size: 0.9em;">' + escapeHtml(t('noData')) + '</div>';
+        return card;
+    }
 
-        const xData = Object.keys(dataObj).sort((a, b) => a - b);
-        const yData = xData.map(key => dataObj[key]);
+    function formatDate(seconds) {
+        const n = Number(seconds);
+        if (!Number.isFinite(n)) return '';
+        try { return new Date(n * 1000).toLocaleDateString(); } catch (err) { return ''; }
+    }
 
+    function formatClock(seconds) {
+        const total = Number(seconds);
+        if (!Number.isFinite(total) || total < 0 || total >= 2147483647) return '';
+        const rounded = Math.max(0, Math.round(total));
+        const h = Math.floor(rounded / 3600);
+        const m = Math.floor((rounded % 3600) / 60);
+        const s = rounded % 60;
+        const mm = (m < 10 ? '0' : '') + m;
+        const ss = (s < 10 ? '0' : '') + s;
+        return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+    }
+
+    function validRelativeSeconds(problem) {
+        const rel = Number(problem && problem.relativeTimeSeconds);
+        return Number.isFinite(rel) && rel >= 0 && rel < 2147483647 ? rel : null;
+    }
+
+    function problemUrl(contestId, index) {
+        const id = Number(contestId);
+        if (!Number.isFinite(id) || index === undefined || index === null || index === '') return '';
+        return 'https://codeforces.com/' + (id < 10000 ? 'problemset/problem/' : 'problemset/gymProblem/') + id + '/' + encodeURIComponent(String(index));
+    }
+
+    function contestUrl(contestId) {
+        const id = Number(contestId);
+        if (!Number.isFinite(id)) return '';
+        return 'https://codeforces.com/' + (id < 10000 ? 'contest/' : 'gym/') + id;
+    }
+
+    function ratingBadgeHtml(rating) {
+        const value = Number(rating);
+        if (!Number.isFinite(value) || value <= 0) return '';
+        return '<span class="cf-badge cf-badge-rating" style="background: ' + getRatingColor(value) + ';">' + value + '</span>';
+    }
+
+    function problemRowHtml(problem, options) {
+        const opts = options || {};
+        const name = escapeHtml((problem.index ? problem.index + '. ' : '') + (problem.name || problem.problemKey || ''));
+        const hasUrl = problem.contestId !== undefined && problem.contestId !== null && problem.index !== undefined && problem.index !== null;
+        const url = hasUrl ? problemUrl(problem.contestId, problem.index) : '';
+        const rating = ratingBadgeHtml(problem.rating);
+        let extra = '';
+        if (opts.extraText) extra += ' ' + opts.extraText;
+        if (opts.attemptText) extra += ' <span class="cf-badge' + (opts.attemptOk ? ' cf-badge-ok' : '') + '">' + escapeHtml(opts.attemptText) + '</span>';
+        return '<div class="cf-problem-row">' + (url ? '<a class="cf-problem-link" href="' + url + '" target="_blank" rel="noopener noreferrer">' + name + '</a>' : '<span>' + name + '</span>') + rating + extra + '</div>';
+    }
+
+    function deltaHtml(delta, currentPeriod, isTotal, tokens) {
+        if (!delta || !delta.direction) return '';
+        if (isTotal && currentPeriod && delta.direction === 'down') {
+            return ' <span style="color:' + tokens.muted + ';">· ' + escapeHtml(t('inProgress')) + '</span>';
+        }
+        let arrow = '–';
+        let color = tokens.muted;
+        if (delta.direction === 'up') { arrow = '▲'; color = '#2da44e'; }
+        else if (delta.direction === 'down') { arrow = '▼'; color = '#f85149'; }
+        const diff = Number(delta.diff);
+        let diffText = '';
+        if (Number.isFinite(diff)) {
+            const rounded = Math.abs(diff) >= 10 ? Math.round(diff) : Math.round(diff * 100) / 100;
+            diffText = (rounded > 0 ? '+' : '') + rounded;
+        }
+        return ' <span style="color:' + color + '; font-weight: bold;">' + arrow + ' ' + diffText + '</span>';
+    }
+
+    // --- 控件胶囊 ---
+    function buildControlsRow() {
+        const row = document.createElement('div');
+        row.className = 'cf-controls-row';
+        return row;
+    }
+
+    function appendChipGroup(row, labelText, chips) {
+        const group = document.createElement('div');
+        group.className = 'cf-controls-group';
+        const label = document.createElement('span');
+        label.className = 'cf-controls-label';
+        label.textContent = labelText;
+        group.appendChild(label);
+        chips.forEach(function (chip) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cf-chip-btn' + (chip.active ? ' cf-chip-active' : '');
+            btn.textContent = chip.label;
+            btn.addEventListener('click', function () {
+                if (chip.onClick) chip.onClick();
+            });
+            group.appendChild(btn);
+        });
+        row.appendChild(group);
+    }
+
+    function appendControlHint(row, text) {
+        const hint = document.createElement('span');
+        hint.className = 'cf-muted';
+        hint.style.fontSize = '0.82em';
+        hint.textContent = text;
+        row.appendChild(hint);
+    }
+
+    function buildGrowthControls() {
+        const row = buildControlsRow();
+        appendChipGroup(row, t('granularityLabel'), ['14d', 'month', 'quarter'].map(function (granularity) {
+            return {
+                label: granularityLabel(granularity),
+                active: growthGranularity === granularity,
+                onClick: function () {
+                    if (growthGranularity === granularity) return;
+                    growthGranularity = granularity;
+                    selectedPeriodKey = null;
+                    if (timeFilter && timeFilter.source === 'click') timeFilter = null;
+                    renderFilterBanner();
+                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                }
+            };
+        }));
+        appendChipGroup(row, t('metricLabel'), [
+            ['avg', 'metricAvg'],
+            ['max', 'metricMax'],
+            ['solved', 'metricSolved'],
+            ['acRate', 'metricAcRate'],
+            ['contests', 'metricContests']
+        ].map(function (pair) {
+            return {
+                label: t(pair[1]),
+                active: !!growthMetrics[pair[0]],
+                onClick: function () {
+                    growthMetrics[pair[0]] = !growthMetrics[pair[0]];
+                    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests) {
+                        growthMetrics[pair[0]] = true;
+                    }
+                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                }
+            };
+        }));
+        appendControlHint(row, t('clickHint'));
+        return row;
+    }
+
+    function buildContestModeControls() {
+        const row = buildControlsRow();
+        appendChipGroup(row, t('contestModeLabel'), [
+            ['contest', 'modeContest'],
+            ['vp', 'modeVp'],
+            ['all', 'modeAll']
+        ].map(function (pair) {
+            return {
+                label: t(pair[1]),
+                active: contestMode === pair[0],
+                onClick: function () {
+                    if (contestMode === pair[0]) return;
+                    contestMode = pair[0];
+                    selectedSessionId = null;
+                    renderTab('contest', { progress: false }).catch(function (err) { console.error(err); });
+                }
+            };
+        }));
+        return row;
+    }
+
+    function buildAbilityControls() {
+        const row = buildControlsRow();
+        appendChipGroup(row, t('granularityLabel'), ['14d', 'month', 'quarter'].map(function (granularity) {
+            return {
+                label: granularityLabel(granularity),
+                active: growthGranularity === granularity,
+                onClick: function () {
+                    if (growthGranularity === granularity) return;
+                    growthGranularity = granularity;
+                    selectedPeriodKey = null;
+                    renderTab('contest', { progress: false }).catch(function (err) { console.error(err); });
+                }
+            };
+        }));
+        appendChipGroup(row, t('metricLabel'), [
+            ['ratings', 'abilityRatings'],
+            ['speed', 'abilitySpeed'],
+            ['oneShot', 'abilityOneShot'],
+            ['liveUpsolve', 'abilityLiveUpsolve']
+        ].map(function (pair) {
+            return {
+                label: t(pair[1]),
+                active: contestAbilityMetric === pair[0],
+                onClick: function () {
+                    if (contestAbilityMetric === pair[0]) return;
+                    contestAbilityMetric = pair[0];
+                    renderTab('contest', { progress: false }).catch(function (err) { console.error(err); });
+                }
+            };
+        }));
+        return row;
+    }
+
+    // --- 基础图表 ---
+    function drawBarChart(id, titleText, dataObj, width) {
+        const tokens = getTheme();
+        const xData = Object.keys(dataObj || {}).map(Number).filter(Number.isFinite).sort(function (a, b) { return a - b; });
+        if (xData.length === 0) return showEmptyChart(id, titleText, width, '400px');
+        const chartDom = createChartContainer(id, width, '400px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const yData = xData.map(function (key) { return Number(dataObj[String(key)]) || 0; });
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
-            grid: chartGrid,
-            xAxis: [{ ...categoryAxis(tokens), data: xData }],
-            yAxis: [{ ...valueAxis(tokens) }],
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } }),
+            grid: Object.assign({}, chartGrid, { top: 48 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), { data: xData.map(String) }),
+            yAxis: Object.assign({}, valueAxis(tokens)),
             series: [{
-                name: 'Solved', type: 'bar', barWidth: '60%',
-                itemStyle: {
-                    borderRadius: 0,
-                    color: function(params) {
-                        return getRatingColor(Number(xData[params.dataIndex]));
-                    }
-                },
-                data: yData
+                name: t('kpiSolved'),
+                type: 'bar',
+                barWidth: '60%',
+                data: yData.map(function (value, index) {
+                    return { value: value, itemStyle: { color: getRatingColor(Number(xData[index])) } };
+                })
             }]
         });
     }
 
     function drawLangDifficultyChart(id, titleText, dataObj, width) {
-        const entries = Object.entries(dataObj);
-        if (entries.length === 0) return;
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
-        entries.sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-        const xData = entries.map(([name]) => name);
-        const yData = entries.map(([, value]) => value);
-
+        const entries = Object.entries(dataObj || {}).sort(function (a, b) { return (b[1] - a[1]) || a[0].localeCompare(b[0]); });
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '400px');
+        const chartDom = createChartContainer(id, width, '400px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
-            grid: chartGrid,
-            xAxis: [{
-                ...categoryAxis(tokens),
-                data: xData,
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } }),
+            grid: Object.assign({}, chartGrid, { top: 48, bottom: 36 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), {
+                data: entries.map(function (entry) { return String(entry[0]); }),
                 axisLabel: {
                     color: tokens.axis,
-                    interval: xData.length <= 6 ? 0 : 'auto',
-                    rotate: 0,
-                    fontSize: 11,
-                    lineHeight: 14,
+                    interval: entries.length <= 6 ? 0 : 'auto',
+                    rotate: entries.length > 8 ? 28 : 0,
                     width: 120,
                     overflow: 'truncate',
-                    formatter: function(value) {
-                        const text = String(value);
-                        if (text.length <= 14) return text;
-                        const parts = [];
-                        let current = '';
-                        text.split(' ').forEach(word => {
-                            if (!current) current = word;
-                            else if ((current + ' ' + word).length <= 14) current += ' ' + word;
-                            else {
-                                parts.push(current);
-                                current = word;
-                            }
-                        });
-                        if (current) parts.push(current);
-                        return parts.length <= 2 ? parts.join('\n') : parts.slice(0, 2).join('\n') + '…';
-                    }
+                    fontSize: 11
                 }
-            }],
-            yAxis: [{ ...valueAxis(tokens), name: t('rating') }],
+            }),
+            yAxis: Object.assign({}, valueAxis(tokens), { name: t('submissions'), nameTextStyle: { color: tokens.muted } }),
             series: [{
-                name: t('rating'), type: 'bar', barWidth: '50%',
-                itemStyle: {
-                    borderRadius: 0,
-                    color: function(params) {
-                        return FLAT_COLORS[params.dataIndex % FLAT_COLORS.length];
-                    }
-                },
-                data: yData
+                name: t('submissions'),
+                type: 'bar',
+                data: entries.map(function (entry, index) {
+                    return { value: entry[1], itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                })
             }]
         });
     }
 
-    function drawPieChart(id, titleText, dataObj, width = '49%') {
-        if (Object.keys(dataObj).length === 0) return;
+    function drawPieChart(id, titleText, dataObj, width) {
+        const entries = Object.entries(dataObj || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '400px');
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        chartDom.style.display = 'flex';
-        chartDom.style.alignItems = 'stretch';
-        chartDom.style.gap = '8px';
-
+        const card = createChartContainer(id, width, '400px');
+        if (!card) return;
+        resetCard(card);
+        card.style.flexDirection = 'row';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '8px';
         const plotDom = document.createElement('div');
         plotDom.style.cssText = 'flex: 1 1 0; min-width: 0; height: 100%;';
         const legendDom = document.createElement('div');
         legendDom.className = 'cf-pie-legend';
-        legendDom.style.cssText = 'flex: 0 0 32%; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding: 36px 2px 10px 2px; scrollbar-color: ' + tokens.muted + ' transparent;';
-        chartDom.appendChild(plotDom);
-        chartDom.appendChild(legendDom);
-
-        const myChart = echarts.init(plotDom);
-        chartInstances.push(myChart);
-
-        const dataArr = Object.entries(dataObj)
-            .map(([name, value]) => ({ name, value }))
-            .sort((a, b) => b.value - a.value);
-        const sliceColors = pieColors(dataArr.length);
-
         const legendList = document.createElement('div');
         legendList.style.cssText = 'display: flex; flex-direction: column; gap: 7px;';
-        dataArr.forEach((item, index) => {
+        const sliceColors = pieColors(entries.length);
+        entries.forEach(function (entry, index) {
             const row = document.createElement('div');
-            row.style.cssText = 'display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: ' + tokens.text + ';';
+            row.style.cssText = 'display: flex; align-items: flex-start; gap: 7px; font-size: 0.82em; color: ' + tokens.text + '; line-height: 1.35;';
             const swatch = document.createElement('span');
-            swatch.style.cssText = 'flex: 0 0 auto; width: 12px; height: 12px; margin-top: 3px; background: ' + sliceColors[index] + '; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box;';
-            const label = document.createElement('span');
-            label.style.cssText = 'min-width: 0; overflow-wrap: anywhere;';
-            label.textContent = item.name + ' : ' + item.value;
+            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; border: 1px solid rgba(0,0,0,0.25); box-sizing: border-box;';
+            const text = document.createElement('span');
+            text.style.cssText = 'min-width: 0; word-break: break-word;';
+            text.textContent = entry[0] + ' : ' + entry[1];
             row.appendChild(swatch);
-            row.appendChild(label);
+            row.appendChild(text);
             legendList.appendChild(row);
         });
         legendDom.appendChild(legendList);
-
+        card.appendChild(plotDom);
+        card.appendChild(legendDom);
+        const myChart = initChartOn(plotDom);
+        if (!myChart) return;
         myChart.setOption({
             animation: false,
             color: sliceColors,
             title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'item', formatter: '{b} : {c} ({d}%)' },
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'item', formatter: '{b} : {c} ({d}%)' }),
             legend: { show: false },
             series: [{
+                name: titleText,
                 type: 'pie',
                 radius: ['42%', '70%'],
                 center: ['50%', '56%'],
@@ -806,234 +1387,244 @@
                 itemStyle: { borderWidth: 0 },
                 label: { show: false },
                 labelLine: { show: false },
-                emphasis: {
-                    label: { show: false },
-                    labelLine: { show: false },
-                    itemStyle: { borderWidth: 0 }
-                },
-                data: dataArr
+                emphasis: { scale: false },
+                data: entries.map(function (entry) { return { name: entry[0], value: entry[1] }; })
             }]
         });
     }
 
-    function drawTimelineChart(id, titleText, dataObj, width) {
-        if (Object.keys(dataObj).length === 0) return;
+    function drawScatterChart(id, titleText, dataArr, metric, width) {
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
-        const xData = Object.keys(dataObj).sort();
-        const yData = xData.map(key => dataObj[key]);
-
-        myChart.setOption({
-            animation: false,
-            title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis' },
-            grid: chartGrid,
-            xAxis: { ...categoryAxis(tokens), boundaryGap: false, data: xData },
-            yAxis: { ...valueAxis(tokens), name: t('submissions') },
-            dataZoom: [
-                { type: 'inside', start: 0, end: 100 },
-                { ...sliderDataZoom(tokens), start: 0, end: 100 }
-            ],
-            series: [{
-                name: t('submissions'), type: 'line', smooth: 0.4,
-                areaStyle: { color: tokens.accentSoft },
-                lineStyle: { color: tokens.accent, width: 3 },
-                itemStyle: { color: tokens.accent },
-                data: yData
-            }]
-        });
-    }
-
-    function drawScatterChart(id, titleText, dataArr, metric, width = '49%') {
-        if (dataArr.length === 0) return;
-        const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
+        const data = Array.isArray(dataArr) ? dataArr : [];
+        if (data.length === 0) return showEmptyChart(id, titleText, width, '400px');
         const isMemory = metric === 'memory';
         const axisName = isMemory ? t('memory') : t('time');
-        const scatterColor = isMemory ? '#64d8cb' : '#8e99f3';
-
+        const color = isMemory ? '#64d8cb' : '#8e99f3';
+        const chartDom = createChartContainer(id, width, '400px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
-            grid: { left: '3%', right: '8%', bottom: '3%', containLabel: true },
-            tooltip: {
-                ...getTooltipStyle(tokens),
-                formatter: function (param) {
-                    const data = param.data;
-                    return '<div style="font-weight:bold;">' + data[2] + '</div>' + axisName + ': ' + data[0] + '<br/>' + t('rating') + ': ' + data[1];
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'item',
+                formatter: function (params) {
+                    const item = params.data || [];
+                    return '<b>' + escapeHtml(item[2] || '') + '</b><br/>' + axisName + ': ' + item[0] + '<br/>' + t('rating') + ': ' + item[1];
                 }
-            },
-            xAxis: { ...valueAxis(tokens), name: axisName, splitLine: { show: false } },
-            yAxis: { ...valueAxis(tokens), name: t('rating') },
+            }),
+            grid: { left: '3%', right: '8%', bottom: '3%', top: 48, containLabel: true },
+            xAxis: Object.assign({}, valueAxis(tokens), { name: axisName, nameTextStyle: { color: tokens.muted }, splitLine: { show: false } }),
+            yAxis: Object.assign({}, valueAxis(tokens), { name: t('rating'), nameTextStyle: { color: tokens.muted } }),
             series: [{
-                symbolSize: 8,
-                data: dataArr,
                 type: 'scatter',
-                itemStyle: { color: scatterColor, opacity: 0.85 }
+                symbolSize: 8,
+                itemStyle: { color: color, opacity: 0.85 },
+                data: data
             }]
         });
     }
 
     function drawSpeedChart(id, titleText, speedData, width) {
-        if (!speedData || speedData.length === 0) return;
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
         const categories = ['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'];
-        const values = categories.map(cat => speedData[cat] || 0);
-
+        const data = categories.map(function (key) { return Number(speedData && speedData[key]) || 0; });
+        if (data.every(function (value) { return value === 0; })) return showEmptyChart(id, titleText, width, '400px');
+        const chartDom = createChartContainer(id, width, '400px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
-            grid: chartGrid,
-            xAxis: { ...categoryAxis(tokens), data: categories },
-            yAxis: { ...valueAxis(tokens), name: t('submissions') },
-            series: [{
-                name: t('submissions'),
-                type: 'bar',
-                data: values,
-                itemStyle: { borderRadius: 0, color: '#64d8cb' },
-                emphasis: { itemStyle: { color: '#64d8cb' } }
-            }]
-        });
-    }
-
-    function drawMACurveChart(id, titleText, dataArr, width) {
-        if (dataArr.length === 0) return;
-        const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
-        myChart.setOption({
-            animation: false,
-            title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis' },
-            grid: chartGrid,
-            xAxis: { ...categoryAxis(tokens), boundaryGap: false, data: dataArr.map(d => d[0]) },
-            yAxis: { ...valueAxis(tokens), min: 'dataMin' },
-            dataZoom: [
-                { type: 'inside', start: 0, end: 100 },
-                { ...sliderDataZoom(tokens), start: 0, end: 100 }
-            ],
-            series: [{
-                name: 'Avg Rating',
-                type: 'line',
-                smooth: 0.4,
-                symbol: 'none',
-                areaStyle: { color: 'rgba(255, 119, 169, 0.18)' },
-                lineStyle: { color: '#ff77a9', width: 3 },
-                data: dataArr.map(d => d[1])
-            }]
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } }),
+            grid: Object.assign({}, chartGrid, { top: 48 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), { data: categories }),
+            yAxis: Object.assign({}, valueAxis(tokens), { name: t('submissions'), nameTextStyle: { color: tokens.muted } }),
+            series: [{ name: t('submissions'), type: 'bar', data: data, itemStyle: { color: '#64d8cb' } }]
         });
     }
 
     function drawTimeOfDayChart(id, titleText, timeArr, width) {
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width);
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
-        const xData = Array.from({length: 24}, (_, i) => i + ':00');
+        const data = Array.isArray(timeArr) ? timeArr : [];
+        if (data.every(function (value) { return !Number(value); })) return showEmptyChart(id, titleText, width, '400px');
+        const chartDom = createChartContainer(id, width, '400px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const xData = Array.from({ length: 24 }, function (_, i) { return i + ':00'; });
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
-            tooltip: { ...getTooltipStyle(tokens), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } },
-            grid: chartGrid,
-            xAxis: { ...categoryAxis(tokens), data: xData },
-            yAxis: { ...valueAxis(tokens) },
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } } }),
+            grid: Object.assign({}, chartGrid, { top: 48 }),
+            xAxis: Object.assign({}, categoryAxis(tokens), { data: xData }),
+            yAxis: Object.assign({}, valueAxis(tokens), { name: t('submissions'), nameTextStyle: { color: tokens.muted } }),
+            series: [{ name: t('submissions'), type: 'bar', data: data, itemStyle: { color: '#8e99f3' } }]
+        });
+    }
+
+    function drawSegmentedChart(id, titleText, dataObj, width, options) {
+        const opts = options || {};
+        const tokens = getTheme();
+        const entries = Object.entries(dataObj || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '260px');
+        const card = createChartContainer(id, width, '260px');
+        if (!card) return;
+        resetCard(card);
+        const heading = document.createElement('div');
+        heading.style.cssText = 'font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;';
+        heading.textContent = titleText;
+        card.appendChild(heading);
+        const body = document.createElement('div');
+        body.style.cssText = 'flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0;';
+        const total = entries.reduce(function (sum, entry) { return sum + (Number(entry[1]) || 0); }, 0);
+        const colors = pieColors(entries.length);
+        const labelFor = function (key) {
+            if (opts.participantLabels) return typeLabel(key);
+            if (opts.localizeKeys) return t(key);
+            return key;
+        };
+        const bar = document.createElement('div');
+        bar.className = 'cf-seg-bar';
+        entries.forEach(function (entry, index) {
+            const value = Number(entry[1]) || 0;
+            const pct = total > 0 ? (value / total) * 100 : 0;
+            const seg = document.createElement('div');
+            seg.style.cssText = 'width: ' + pct.toFixed(2) + '%; height: 100%; background: ' + colors[index] + ';';
+            seg.title = labelFor(entry[0]) + ': ' + value + ' (' + pct.toFixed(1) + '%)';
+            bar.appendChild(seg);
+        });
+        body.appendChild(bar);
+        const legend = document.createElement('div');
+        legend.className = 'cf-seg-legend';
+        entries.forEach(function (entry, index) {
+            const value = Number(entry[1]) || 0;
+            const pct = total > 0 ? (value / total) * 100 : 0;
+            const item = document.createElement('div');
+            item.className = 'cf-seg-legend-item';
+            const swatch = document.createElement('span');
+            swatch.className = 'cf-seg-swatch';
+            swatch.style.background = colors[index];
+            const text = document.createElement('span');
+            text.textContent = labelFor(entry[0]) + ' : ' + value + ' (' + pct.toFixed(1) + '%)';
+            item.appendChild(swatch);
+            item.appendChild(text);
+            legend.appendChild(item);
+        });
+        body.appendChild(legend);
+        card.appendChild(body);
+    }
+
+    function drawTagBarChart(id, titleText, tagsData, width) {
+        const tokens = getTheme();
+        const allEntries = Object.entries(tagsData || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return (b[1] - a[1]) || a[0].localeCompare(b[0]); });
+        if (allEntries.length === 0) return showEmptyChart(id, titleText, width, '480px');
+        const compact = window.innerWidth < 800;
+        const shown = allEntries.slice(0, compact ? 10 : 15);
+        const chartDom = createChartContainer(id, width, '480px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const subtext = t('tagsSubtitle', { shown: shown.length, total: allEntries.length });
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens, subtext),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
+                formatter: function (params) {
+                    const first = Array.isArray(params) ? params[0] : params;
+                    if (!first) return '';
+                    const entry = shown[first.dataIndex];
+                    if (!entry) return '';
+                    return '<b>' + escapeHtml(entry[0]) + '</b><br/>' + t('tagSolvedCount') + ': ' + entry[1];
+                }
+            }),
+            grid: { left: '3%', right: compact ? 40 : 70, top: 54, bottom: '3%', containLabel: true },
+            xAxis: valueAxis(tokens, { minInterval: 1 }),
+            yAxis: Object.assign({}, categoryAxis(tokens), {
+                inverse: true,
+                data: shown.map(function (entry) { return entry[0]; }),
+                axisLabel: { color: tokens.axis, width: compact ? 110 : 180, overflow: 'truncate' }
+            }),
             series: [{
-                name: 'Submissions',
+                name: t('tagSolvedCount'),
                 type: 'bar',
-                data: timeArr,
-                itemStyle: { borderRadius: 0, color: '#8e99f3' }
+                barMaxWidth: 18,
+                label: { show: true, position: 'right', color: tokens.text, fontWeight: 'bold' },
+                data: shown.map(function (entry, index) {
+                    return { value: entry[1], itemStyle: { color: FLAT_COLORS[index % FLAT_COLORS.length] } };
+                })
             }]
         });
     }
 
     function drawTagWeaknessChart(id, titleText, tagData, width) {
-        if (!tagData) return;
-        const entries = Object.entries(tagData).map(([tag, raw]) => {
+        const entries = Object.entries(tagData || {}).map(function (pair) {
+            const tag = pair[0];
+            const raw = pair[1];
             if (raw && typeof raw === 'object') {
                 const solved = Number(raw.solved) || 0;
                 const tries = Number(raw.tries) || 0;
                 const avg = typeof raw.avg === 'number' ? raw.avg : (solved > 0 ? tries / solved : 0);
-                return { tag, solved, tries, avg };
+                return { tag: tag, solved: solved, tries: tries, avg: avg };
             }
             const avg = Number(raw) || 0;
-            return { tag, solved: 0, tries: 0, avg };
-        }).filter(entry => entry.avg > 0);
-        if (entries.length === 0) return;
-
-        const countAtLeast = (min) => entries.filter(entry => entry.solved >= min).length;
-        const minSolved = countAtLeast(3) >= 5 ? 3 : countAtLeast(2) >= 5 ? 2 : 1;
-        const eligible = entries.filter(entry => entry.solved >= minSolved);
-        eligible.sort((a, b) => (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+            return { tag: tag, solved: 0, tries: 0, avg: avg };
+        }).filter(function (entry) { return entry.avg > 0; });
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px');
+        const countAtLeast = function (min) { return entries.filter(function (entry) { return entry.solved >= min; }).length; };
+        const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);
+        const eligible = entries.filter(function (entry) { return entry.solved >= minSolved; });
+        eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0); });
         const compact = window.innerWidth < 800;
         const shown = eligible.slice(0, compact ? 10 : 15);
         const tokens = getTheme();
         const chartDom = createChartContainer(id, width, '480px');
-        const myChart = echarts.init(chartDom);
-        chartInstances.push(myChart);
-
-        const totalTries = entries.reduce((sum, entry) => sum + entry.tries, 0);
-        const totalSolved = entries.reduce((sum, entry) => sum + entry.solved, 0);
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const totalTries = entries.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
+        const totalSolved = entries.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
         const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
-        const maxAvg = Math.max(...shown.map(entry => entry.avg), overallAvg, 1);
+        const maxAvg = Math.max.apply(null, shown.map(function (entry) { return entry.avg; }).concat([overallAvg, 1]));
         const axisMax = Math.max(1.2, Math.ceil(maxAvg * 10) / 10);
-        const yData = shown.map(entry => entry.tag);
-        const barData = shown.map(entry => ({ value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }));
+        const yData = shown.map(function (entry) { return entry.tag; });
+        const barData = shown.map(function (entry) { return { value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }; });
         const xAxisBase = valueAxis(tokens);
-        const tooltipFormatter = (params) => {
-            const first = Array.isArray(params) ? params[0] : params;
-            if (!first) return '';
-            const entry = shown[first.dataIndex];
-            if (!entry) return '';
-            return [
-                '<div style="font-weight:bold;margin-bottom:4px;">' + entry.tag + '</div>',
-                t('weaknessAvg') + ': <b>' + entry.avg.toFixed(2) + '×</b>',
-                t('weaknessSolved') + ': ' + entry.solved,
-                t('weaknessTries') + ': ' + entry.tries,
-                t('weaknessExtra') + ': ' + Math.max(0, entry.tries - entry.solved)
-            ].join('<br/>');
-        };
-
         myChart.setOption({
             animation: false,
-            title: {
-                ...getTitleStyle(titleText, tokens),
+            title: Object.assign({}, getTitleStyle(titleText, tokens), {
                 subtext: t('weaknessSubtitle', { shown: shown.length, total: eligible.length, min: minSolved }) + (overallAvg > 0 ? ' · ' + t('weaknessRef', { value: overallAvg.toFixed(2) }) : ''),
                 subtextStyle: { color: tokens.muted, fontSize: 11 },
                 itemGap: 4
-            },
-            tooltip: {
-                ...getTooltipStyle(tokens),
+            }),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
                 trigger: 'axis',
                 axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
-                formatter: tooltipFormatter
-            },
+                formatter: function (params) {
+                    const first = Array.isArray(params) ? params[0] : params;
+                    if (!first) return '';
+                    const entry = shown[first.dataIndex];
+                    if (!entry) return '';
+                    return [
+                        '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(entry.tag) + '</div>',
+                        t('weaknessAvg') + ': <b>' + entry.avg.toFixed(2) + '×</b>',
+                        t('weaknessSolved') + ': ' + entry.solved,
+                        t('weaknessTries') + ': ' + entry.tries,
+                        t('weaknessExtra') + ': ' + Math.max(0, entry.tries - entry.solved)
+                    ].join('<br/>');
+                }
+            }),
             grid: { left: '3%', right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: true },
-            xAxis: {
-                ...xAxisBase,
+            xAxis: Object.assign({}, xAxisBase, {
                 min: 1,
                 max: axisMax,
-                axisLabel: { ...xAxisBase.axisLabel, formatter: value => Number(value).toFixed(1) + '×' }
-            },
-            yAxis: {
-                ...categoryAxis(tokens),
+                axisLabel: Object.assign({}, xAxisBase.axisLabel, { formatter: function (value) { return Number(value).toFixed(1) + '×'; } })
+            }),
+            yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: yData,
                 axisLabel: { color: tokens.axis, width: compact ? 96 : 200, overflow: 'truncate' }
-            },
+            }),
             series: [{
                 name: t('weaknessAvg'),
                 type: 'bar',
@@ -1045,7 +1636,7 @@
                     position: 'right',
                     fontWeight: 'bold',
                     color: tokens.text,
-                    formatter: (params) => {
+                    formatter: function (params) {
                         const entry = shown[params.dataIndex];
                         if (!entry) return '';
                         const avgText = entry.avg.toFixed(2) + '×';
@@ -1063,70 +1654,1255 @@
         });
     }
 
-    function drawStatsSummary(stats, id) {
-        if (!stats) return;
+    function drawUnsolvedChart(id, titleText, unsolvedData) {
         const tokens = getTheme();
-        const cards = [
-            { label: currentLang === 'zh' ? '总提交数' : 'Total Submissions', value: stats.totalSubmissions || 0, color: tokens.summaryTotal },
-            { label: currentLang === 'zh' ? '已解决题目' : 'Solved Problems', value: stats.solvedProblems || 0, color: tokens.summarySolved },
-            { label: t('streak'), value: (stats.maxStreak || 0) + ' <span style="font-size:0.6em">' + t('days') + '</span>', color: tokens.summaryStreak, hint: t('streakHint') },
-            { label: t('points'), value: stats.totalPoints || 0, color: tokens.summaryPoints, hint: t('pointsHint') },
-            { label: currentLang === 'zh' ? 'AC率' : 'AC Rate', value: stats.acRate ? stats.acRate.toFixed(1) + '%' : '0%', color: tokens.summaryAcRate },
-            { label: currentLang === 'zh' ? '最高难度' : 'Highest Rating', value: stats.highestRating || '-', color: tokens.summaryHighest }
-        ];
-        const cardsHtml = cards.map(card =>
-            '<div' + (card.hint ? ' title="' + card.hint + '"' : '') + ' style="background: ' + tokens.card + '; color: ' + tokens.text + '; padding: 15px; border-radius: 4px; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + card.color + '; cursor: default;">' +
-                '<div style="font-size: 0.9em; color: ' + tokens.muted + '; margin-bottom: 5px;">' + card.label + '</div>' +
-                '<div style="font-size: 1.8em; font-weight: bold; color: ' + card.color + ';">' + card.value + '</div>' +
-            '</div>'
-        ).join('');
-        const existing = id ? document.getElementById(id) : null;
-        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') existing.remove();
-        const div =
-            '<div' + (id ? ' id="' + id + '"' : '') + ' class="roundbox userActivityRoundBox borderTopRound borderBottomRound" style="width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';">' +
-                '<h4 style="font-size: 1.2em; color: ' + tokens.title + '; font-weight: bold; margin-bottom: 1em;">📊 ' + t('statsSummary') + '</h4>' +
-                '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">' + cardsHtml + '</div>' +
-            '</div>';
-        document.getElementById('cf-analytics-dashboard').insertAdjacentHTML('beforeend', div);
-    }
-
-    function drawUnsolvedChart(unsolvedData, id) {
-        const unsolvedKeys = Object.keys(unsolvedData);
-        if (unsolvedKeys.length === 0) return;
-        const tokens = getTheme();
-        const existing = id ? document.getElementById(id) : null;
-        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') existing.remove();
-        const card = document.createElement('div');
-        if (id) card.id = id;
-        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
-        card.style.cssText = 'width: 100%; padding: 1.5em; margin-top: 1em; box-sizing: border-box; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + ';';
+        const entries = Object.entries(unsolvedData || {});
+        if (entries.length === 0) return showEmptyChart(id, titleText, '100%', '200px');
+        const card = createChartContainer(id, '100%', 'auto');
+        if (!card) return;
+        resetCard(card);
         const heading = document.createElement('h4');
-        heading.style.cssText = 'font-size: 1.2em; color: ' + tokens.title + '; font-weight: bold; margin-bottom: 0.8em;';
-        heading.textContent = '🔥 ' + t('unsolved', { n: unsolvedKeys.length });
+        heading.style.cssText = 'font-size: 1.1em; color: ' + tokens.title + '; font-weight: bold; margin: 0 0 0.8em;';
+        heading.textContent = titleText;
         const list = document.createElement('div');
         list.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px;';
-        Object.entries(unsolvedData).forEach(([id, info]) => {
-            const baseUrl = info.contestId < 10000
-                ? 'https://codeforces.com/problemset/problem/' + info.contestId + '/' + info.problemIndex
-                : 'https://codeforces.com/problemset/gymProblem/' + info.contestId + '/' + info.problemIndex;
+        entries.forEach(function (entry) {
+            const id = entry[0];
+            const info = entry[1] || {};
+            const url = problemUrl(info.contestId, info.problemIndex);
             const link = document.createElement('a');
-            link.href = baseUrl;
+            link.href = url || '#';
             link.target = '_blank';
+            link.rel = 'noopener noreferrer';
             link.textContent = id;
-            link.style.cssText = 'text-decoration: none; color: ' + tokens.unsolvedLink + '; background: ' + tokens.unsolvedBg + '; padding: 4px 10px; border-radius: 6px; border: 1px solid ' + tokens.unsolvedBorder + '; font-size: 0.85em; transition: all 0.2s;';
-            link.addEventListener('mouseover', () => {
-                link.style.background = tokens.unsolvedHoverBg;
-                link.style.color = tokens.unsolvedHoverText;
-            });
-            link.addEventListener('mouseout', () => {
-                link.style.background = tokens.unsolvedBg;
-                link.style.color = tokens.unsolvedLink;
-            });
+            link.style.cssText = 'text-decoration: none; color: ' + tokens.unsolvedLink + '; background: ' + tokens.unsolvedBg + '; padding: 4px 10px; border-radius: 6px; border: 1px solid ' + tokens.unsolvedBorder + '; font-size: 0.85em;';
+            link.addEventListener('mouseover', function () { link.style.background = tokens.unsolvedHoverBg; link.style.color = tokens.unsolvedHoverText; });
+            link.addEventListener('mouseout', function () { link.style.background = tokens.unsolvedBg; link.style.color = tokens.unsolvedLink; });
             list.appendChild(link);
         });
         card.appendChild(heading);
         card.appendChild(list);
-        document.getElementById('cf-analytics-dashboard').appendChild(card);
+    }
+
+    // --- 周期成长图表 ---
+    let growthBuckets = [];
+
+    function getActiveGrowthBuckets() {
+        return buildActiveBuckets({
+            submissions: currentSubmissions || [],
+            sessions: (contestSessions || []).filter(function (session) { return session && !session.isGym; }),
+            granularity: growthGranularity,
+            nowSeconds: Math.floor(Date.now() / 1000)
+        });
+    }
+
+    function selectPeriodBucket(bucket) {
+        if (!bucket) return;
+        if (selectedPeriodKey === bucket.bucketKey) {
+            selectedPeriodKey = null;
+            timeFilter = null;
+        } else {
+            selectedPeriodKey = bucket.bucketKey;
+            timeFilter = { source: 'click', bucketKey: bucket.bucketKey, label: bucket.label, startSeconds: bucket.startSeconds, endSeconds: bucket.endSeconds };
+        }
+        selectedSessionId = null;
+        renderFilterBanner();
+        renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+    }
+
+    function growthTooltipFormatter(buckets, tokens) {
+        return function (params) {
+            const list = Array.isArray(params) ? params : [params];
+            if (!list.length) return '';
+            const bucket = buckets[list[0].dataIndex];
+            if (!bucket) return '';
+            const rows = [];
+            rows.push('<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(bucket.label) +
+                (bucket.isCurrentPeriod ? ' <span style="color:' + tokens.muted + ';">(' + escapeHtml(t('inProgress')) + ')</span>' : '') + '</div>');
+            if (growthMetrics.solved) {
+                rows.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.solvedCount, bucket.isCurrentPeriod, true, tokens));
+            }
+            if (growthMetrics.avg && bucket.avgProblemRating !== undefined) {
+                rows.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.avgProblemRating, bucket.isCurrentPeriod, false, tokens));
+            }
+            if (growthMetrics.max && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {
+                rows.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b> ' + escapeHtml(bucket.maxProblem.name || '') + deltaHtml(bucket.deltas && bucket.deltas.maxProblemRating, bucket.isCurrentPeriod, false, tokens));
+            }
+            if (growthMetrics.acRate) {
+                rows.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>' + deltaHtml(bucket.deltas && bucket.deltas.acRate, bucket.isCurrentPeriod, false, tokens));
+            }
+            if (growthMetrics.contests) {
+                rows.push(t('metricContests') + ': ' + bucket.contestCount + ' · VP: ' + bucket.vpCount);
+            }
+            rows.push(t('kpiTotal') + ': ' + bucket.submissionCount);
+            return rows.join('<br/>');
+        };
+    }
+
+    function drawGrowthChart(id, titleText, width) {
+        const buckets = getActiveGrowthBuckets();
+        growthBuckets = buckets;
+        if (buckets.length === 0) return showEmptyChart(id, titleText, width, '480px');
+        const tokens = getTheme();
+        const compact = window.innerWidth < 800;
+        const chartDom = createChartContainer(id, width, '480px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const labels = buckets.map(function (bucket) { return (bucket.hasGapBefore ? '// ' : '') + bucket.label; });
+        const xAxisBase = categoryAxis(tokens);
+        const xAxis = Object.assign({}, xAxisBase, {
+            data: labels,
+            axisLabel: {
+                color: tokens.axis,
+                interval: buckets.length > 10 ? 'auto' : 0,
+                hideOverlap: true,
+                fontSize: compact ? 10 : 11
+            }
+        });
+        const yAxes = [
+            valueAxis(tokens, { name: t('rating'), scale: true, nameTextStyle: { color: tokens.muted } }),
+            valueAxis(tokens, { name: t('count'), min: 0, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } })
+        ];
+        if (growthMetrics.acRate) {
+            yAxes.push(valueAxis(tokens, { name: '%', min: 0, max: 100, position: 'right', offset: 44, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } }));
+        }
+        const series = [];
+        if (growthMetrics.solved) {
+            series.push({
+                name: t('metricSolved'),
+                type: 'bar',
+                yAxisIndex: 1,
+                stack: 'volume',
+                barMaxWidth: 34,
+                itemStyle: { color: tokens.accent, opacity: 0.24 },
+                data: buckets.map(function (bucket) { return bucket.solvedCount; })
+            });
+        }
+        if (growthMetrics.contests) {
+            series.push({
+                name: t('metricContests'),
+                type: 'bar',
+                yAxisIndex: 1,
+                stack: 'volume',
+                barMaxWidth: 34,
+                itemStyle: { color: '#ffb74d', opacity: 0.55 },
+                data: buckets.map(function (bucket) { return bucket.contestCount + bucket.vpCount; })
+            });
+        }
+        if (growthMetrics.avg) {
+            series.push({
+                name: t('metricAvg'),
+                type: 'line',
+                yAxisIndex: 0,
+                connectNulls: false,
+                symbol: 'circle',
+                symbolSize: 6,
+                lineStyle: { width: 2, color: '#8e99f3' },
+                itemStyle: { color: '#8e99f3' },
+                data: buckets.map(function (bucket) { return bucket.avgProblemRating !== undefined ? bucket.avgProblemRating : null; })
+            });
+        }
+        if (growthMetrics.max) {
+            series.push({
+                name: t('metricMax'),
+                type: 'line',
+                yAxisIndex: 0,
+                connectNulls: false,
+                symbol: 'diamond',
+                symbolSize: 7,
+                lineStyle: { width: 2.4, type: 'dashed', color: '#ff867c' },
+                itemStyle: { color: '#ff867c' },
+                data: buckets.map(function (bucket) { return bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating)) ? Number(bucket.maxProblem.rating) : null; })
+            });
+        }
+        if (growthMetrics.acRate) {
+            series.push({
+                name: t('metricAcRate'),
+                type: 'line',
+                yAxisIndex: 2,
+                connectNulls: false,
+                symbol: 'circle',
+                symbolSize: 5,
+                lineStyle: { width: 1.8, type: 'dotted', color: '#64d8cb' },
+                itemStyle: { color: '#64d8cb' },
+                data: buckets.map(function (bucket) { return bucket.acRate; })
+            });
+        }
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens, t('growthSubtitle', { count: buckets.length })),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
+                formatter: growthTooltipFormatter(buckets, tokens)
+            }),
+            legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+            toolbox: {
+                right: 10,
+                top: 2,
+                feature: {
+                    brush: {
+                        type: ['lineX', 'clear'],
+                        title: { lineX: t('brushRect'), clear: t('brushClear') },
+                        iconStyle: { borderColor: tokens.muted },
+                        emphasis: { iconStyle: { borderColor: tokens.accent } }
+                    }
+                }
+            },
+            brush: {
+                xAxisIndex: 0,
+                brushMode: 'single',
+                throttleType: 'debounce',
+                throttleDelay: 300,
+                brushStyle: { borderColor: tokens.accent, color: tokens.accentSoft }
+            },
+            grid: { left: '3%', right: growthMetrics.acRate ? 58 : 16, top: 72, bottom: '3%', containLabel: true },
+            xAxis: xAxis,
+            yAxis: yAxes,
+            series: series
+        });
+        myChart.on('click', function (params) {
+            if (!params || params.componentType !== 'series') return;
+            selectPeriodBucket(buckets[params.dataIndex]);
+        });
+        myChart.on('brushSelected', function (params) {
+            const batch = params && params.batch && params.batch[0];
+            const area = batch && batch.areas && batch.areas[0];
+            const range = area && area.coordRange;
+            if (!range || range.length < 2) return;
+            let startIdx = Math.round(Number(range[0]));
+            let endIdx = Math.round(Number(range[1]));
+            if (!Number.isFinite(startIdx) || !Number.isFinite(endIdx)) return;
+            const lo = Math.max(0, Math.min(buckets.length - 1, Math.min(startIdx, endIdx)));
+            const hi = Math.max(0, Math.min(buckets.length - 1, Math.max(startIdx, endIdx)));
+            const first = buckets[lo];
+            const last = buckets[hi];
+            if (!first || !last) return;
+            selectedPeriodKey = lo === hi ? first.bucketKey : null;
+            timeFilter = {
+                source: 'brush',
+                bucketKey: selectedPeriodKey,
+                label: first.label + ' – ' + last.label,
+                startSeconds: first.startSeconds,
+                endSeconds: last.endSeconds
+            };
+            selectedSessionId = null;
+            renderFilterBanner();
+            renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+        });
+    }
+
+    function drawCumulativeChart(id, titleText, width) {
+        const buckets = getActiveGrowthBuckets();
+        growthBuckets = buckets;
+        const seriesData = buildCumulativeSeries(buckets);
+        if (seriesData.length === 0) return showEmptyChart(id, titleText, width, '360px');
+        const tokens = getTheme();
+        const chartDom = createChartContainer(id, width, '360px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        const labels = seriesData.map(function (bucket) { return (bucket.hasGapBefore ? '// ' : '') + bucket.label; });
+        const xAxisBase = categoryAxis(tokens);
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'axis',
+                axisPointer: { type: 'line', lineStyle: { color: tokens.axisPointer } },
+                formatter: function (params) {
+                    const list = Array.isArray(params) ? params : [params];
+                    if (!list.length) return '';
+                    const bucket = seriesData[list[0].dataIndex];
+                    if (!bucket) return '';
+                    return '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(bucket.label) + '</div>' +
+                        t('cumulativeTotal') + ': <b>' + bucket.cumulativeSolved + '</b><br/>' + t('periodSolved') + ': ' + bucket.solvedCount;
+                }
+            }),
+            grid: { left: '3%', right: '4%', top: 48, bottom: '3%', containLabel: true },
+            xAxis: Object.assign({}, xAxisBase, {
+                data: labels,
+                axisLabel: { color: tokens.axis, interval: seriesData.length > 10 ? 'auto' : 0, hideOverlap: true, fontSize: 11 }
+            }),
+            yAxis: valueAxis(tokens, { name: t('cumulativeTotal'), min: 0, nameTextStyle: { color: tokens.muted } }),
+            series: [{
+                name: t('cumulativeTotal'),
+                type: 'line',
+                symbol: 'circle',
+                symbolSize: 5,
+                lineStyle: { width: 2, color: tokens.accent },
+                itemStyle: { color: tokens.accent },
+                areaStyle: { color: tokens.accent, opacity: 0.12 },
+                data: seriesData.map(function (bucket) { return bucket.cumulativeSolved; })
+            }]
+        });
+        myChart.on('click', function (params) {
+            if (!params || params.componentType !== 'series') return;
+            selectPeriodBucket(buckets[params.dataIndex]);
+        });
+    }
+
+    function buildSessionReplay(session) {
+        const liveKeys = new Set();
+        const upsolvedKeys = new Set();
+        const live = (session.solvedProblems || []).slice().sort(function (a, b) {
+            const ta = validRelativeSeconds(a);
+            const tb = validRelativeSeconds(b);
+            const va = ta !== null ? ta : Number(a.firstAcTimeSeconds) || 0;
+            const vb = tb !== null ? tb : Number(b.firstAcTimeSeconds) || 0;
+            return va - vb;
+        });
+        live.forEach(function (problem) { liveKeys.add(problem.problemKey || ((problem.contestId || session.contestId) + '-' + problem.index)); });
+        const upsolved = (session.upsolvedProblems || []).slice().sort(function (a, b) { return (Number(a.firstAcTimeSeconds) || 0) - (Number(b.firstAcTimeSeconds) || 0); });
+        upsolved.forEach(function (problem) { upsolvedKeys.add(problem.problemKey || ((problem.contestId || session.contestId) + '-' + problem.index)); });
+        const unsolvedMap = new Map();
+        (currentSubmissions || []).forEach(function (sub) {
+            if (!sub || !sub.problem) return;
+            if (Number(sub.problem.contestId) !== Number(session.contestId)) return;
+            const subType = sub.author && sub.author.participantType;
+            if (subType !== session.participantType) return;
+            const subStart = sub.author ? Number(sub.author.startTimeSeconds) : NaN;
+            if (Number.isFinite(subStart) && Number.isFinite(Number(session.startTimeSeconds))) {
+                if (subStart !== Number(session.startTimeSeconds)) return;
+            } else {
+                const time = Number(sub.creationTimeSeconds);
+                if (!(time >= session.startTimeSeconds && time <= session.startTimeSeconds + session.durationSeconds)) return;
+            }
+            if (sub.verdict === 'OK' || isPendingVerdict(sub.verdict)) return;
+            const key = getProblemKey(sub.problem);
+            if (liveKeys.has(key) || upsolvedKeys.has(key)) return;
+            let entry = unsolvedMap.get(key);
+            if (!entry) {
+                entry = { problemKey: key, contestId: sub.problem.contestId, index: sub.problem.index, name: sub.problem.name, rating: sub.problem.rating, wrongCount: 0 };
+                unsolvedMap.set(key, entry);
+            }
+            entry.wrongCount += 1;
+        });
+        const unsolved = Array.from(unsolvedMap.values()).sort(function (a, b) {
+            return (Number(b.rating) || 0) - (Number(a.rating) || 0) || String(a.name || '').localeCompare(String(b.name || ''));
+        });
+        return { live: live, upsolved: upsolved, unsolved: unsolved };
+    }
+
+    function drawContestTrajectoryChart(id, titleText, width) {
+        const tokens = getTheme();
+        const nonGym = (contestSessions || []).filter(function (session) { return session && !session.isGym && Number(session.startTimeSeconds) > 0; });
+        const modeSessions = filterSessionsByMode(nonGym, contestMode);
+        if (modeSessions.length === 0) return showEmptyChart(id, titleText, width, '480px');
+        const sessionById = new Map();
+        nonGym.forEach(function (session) { sessionById.set(session.sessionId, session); });
+        const simMap = new Map();
+        if (contestMode === 'vp') {
+            simulateVpRatings(modeSessions).forEach(function (entry) {
+                if (Number.isFinite(Number(entry.simulatedRatingAfter))) simMap.set(entry.sessionId, entry.simulatedRatingAfter);
+            });
+        } else {
+            simulateAllRatings(nonGym).forEach(function (entry) {
+                if (Number.isFinite(Number(entry.simulatedRatingAfter))) simMap.set(entry.sessionId, entry.simulatedRatingAfter);
+            });
+        }
+        const showOfficial = contestMode !== 'vp';
+        const showSimulated = contestMode !== 'contest';
+        const officialPoints = showOfficial ? modeSessions.filter(function (session) { return session.isRatedOfficial && Number.isFinite(Number(session.newRating)); }).map(function (session) {
+            return { value: [session.startTimeSeconds * 1000, Number(session.newRating)], sessionId: session.sessionId };
+        }) : [];
+        const simSessions = contestMode === 'vp' ? modeSessions : nonGym;
+        const simulatedPoints = showSimulated ? simSessions.filter(function (session) { return simMap.has(session.sessionId); }).map(function (session) {
+            return { value: [session.startTimeSeconds * 1000, Number(simMap.get(session.sessionId))], sessionId: session.sessionId };
+        }) : [];
+        const perfContest = [];
+        const perfVp = [];
+        const unrated = [];
+        modeSessions.forEach(function (session) {
+            const perf = Number(session.estimatedPerf);
+            if (!Number.isFinite(perf)) return;
+            const point = { value: [session.startTimeSeconds * 1000, perf], sessionId: session.sessionId };
+            if (session.participantType === 'VIRTUAL') perfVp.push(point);
+            else if (session.isRatedOfficial) perfContest.push(point);
+            else unrated.push(point);
+        });
+        const series = [];
+        if (officialPoints.length > 0) {
+            series.push({
+                name: t('officialRating'),
+                type: 'line',
+                connectNulls: true,
+                symbol: 'circle',
+                symbolSize: 6,
+                lineStyle: { width: 2, color: '#2da44e' },
+                itemStyle: { color: '#2da44e' },
+                z: 5,
+                data: officialPoints
+            });
+        }
+        if (simulatedPoints.length > 0) {
+            series.push({
+                name: t('simulatedRating'),
+                type: 'line',
+                connectNulls: true,
+                symbol: 'none',
+                lineStyle: { width: 2, type: 'dashed', color: '#ff867c' },
+                itemStyle: { color: '#ff867c' },
+                z: 4,
+                data: simulatedPoints
+            });
+        }
+        if (perfContest.length > 0) {
+            series.push({
+                name: t('perfContest'),
+                type: 'scatter',
+                symbol: 'circle',
+                symbolSize: 8,
+                itemStyle: { color: '#8e99f3', opacity: 0.9 },
+                z: 6,
+                data: perfContest
+            });
+        }
+        if (perfVp.length > 0) {
+            series.push({
+                name: t('perfVp'),
+                type: 'scatter',
+                symbol: 'diamond',
+                symbolSize: 9,
+                itemStyle: { color: 'transparent', borderColor: '#ff867c', borderWidth: 2 },
+                z: 6,
+                data: perfVp
+            });
+        }
+        if (unrated.length > 0) {
+            series.push({
+                name: t('unrated'),
+                type: 'scatter',
+                symbol: 'emptyCircle',
+                symbolSize: 9,
+                itemStyle: { color: 'transparent', borderColor: tokens.muted, borderWidth: 2 },
+                z: 7,
+                data: unrated
+            });
+        }
+        const chartDom = createChartContainer(id, width, '480px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens, granularityLabel(growthGranularity) + ' · ' + t(contestMode === 'vp' ? 'modeVp' : (contestMode === 'contest' ? 'modeContest' : 'modeAll'))),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'item',
+                formatter: function (params) {
+                    const sessionId = params && params.data && params.data.sessionId;
+                    const session = sessionById.get(sessionId);
+                    if (!session) return '';
+                    const rows = [];
+                    rows.push('<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(session.contestName || ('Contest ' + session.contestId)) + '</div>');
+                    rows.push(escapeHtml(formatDate(session.startTimeSeconds)) + ' · ' + escapeHtml(typeLabel(session.participantType)));
+                    if (session.isRatedOfficial && Number.isFinite(Number(session.newRating))) {
+                        rows.push(t('officialRating') + ': ' + (Number.isFinite(Number(session.oldRating)) ? session.oldRating + ' → ' : '') + '<b>' + session.newRating + '</b>');
+                    } else {
+                        rows.push(t('officialRating') + ': ' + escapeHtml(t('unrated')));
+                    }
+                    if (Number.isFinite(Number(session.estimatedPerf))) {
+                        rows.push(t('estimatedPerf') + ': <b>' + session.estimatedPerf + '</b>');
+                    }
+                    if (simMap.has(session.sessionId)) {
+                        rows.push(t('simulatedRating') + ': ' + simMap.get(session.sessionId));
+                    }
+                    if (Number.isFinite(Number(session.officialRank))) {
+                        rows.push('Rank: ' + session.officialRank);
+                    }
+                    rows.push('<span style="opacity:0.75;">' + escapeHtml(t('sessionReplay')) + '</span>');
+                    return rows.join('<br/>');
+                }
+            }),
+            legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+            grid: { left: '3%', right: '4%', top: 68, bottom: '3%', containLabel: true },
+            xAxis: {
+                type: 'time',
+                axisLine: { lineStyle: { color: tokens.axis } },
+                axisLabel: { color: tokens.axis, hideOverlap: true },
+                splitLine: { show: false }
+            },
+            yAxis: valueAxis(tokens, { name: t('rating'), scale: true, nameTextStyle: { color: tokens.muted } }),
+            series: series
+        });
+        myChart.on('click', function (params) {
+            const sessionId = params && params.data && params.data.sessionId;
+            if (!sessionId) return;
+            selectedSessionId = selectedSessionId === sessionId ? null : sessionId;
+            selectedPeriodKey = null;
+            renderTab('contest', { progress: false }).catch(function (err) { console.error(err); });
+        });
+    }
+
+    function drawContestAbilityChart(id, titleText, width) {
+        const buckets = buildContestAbilityBuckets(contestSessions || [], {
+            granularity: growthGranularity,
+            mode: contestMode,
+            nowSeconds: Math.floor(Date.now() / 1000)
+        });
+        if (buckets.length === 0) return showEmptyChart(id, titleText, width, '440px');
+        const tokens = getTheme();
+        const compact = window.innerWidth < 800;
+        const labels = buckets.map(function (bucket) { return (bucket.hasGapBefore ? '// ' : '') + bucket.label; });
+        const metric = contestAbilityMetric;
+        const tierDefs = [
+            { key: '<=1100', label: t('tier1'), color: FLAT_COLORS[0] },
+            { key: '1200-1499', label: t('tier2'), color: FLAT_COLORS[1] },
+            { key: '1500-1799', label: t('tier3'), color: FLAT_COLORS[2] },
+            { key: '>=1800', label: t('tier4'), color: FLAT_COLORS[3] }
+        ];
+        const yAxes = [];
+        const series = [];
+        if (metric === 'ratings') {
+            yAxes.push(valueAxis(tokens, { name: t('rating'), scale: true, nameTextStyle: { color: tokens.muted } }));
+            series.push({
+                name: t('maxSolved'),
+                type: 'line',
+                connectNulls: false,
+                symbol: 'circle',
+                symbolSize: 6,
+                lineStyle: { width: 2, color: '#8e99f3' },
+                itemStyle: { color: '#8e99f3' },
+                data: buckets.map(function (bucket) { return Number.isFinite(Number(bucket.maxSolvedRating)) ? Number(bucket.maxSolvedRating) : null; })
+            });
+            series.push({
+                name: t('topTwoAvg'),
+                type: 'line',
+                connectNulls: false,
+                symbol: 'diamond',
+                symbolSize: 6,
+                lineStyle: { width: 2, type: 'dashed', color: '#ff867c' },
+                itemStyle: { color: '#ff867c' },
+                data: buckets.map(function (bucket) { return Number.isFinite(Number(bucket.top2AvgRating)) ? Number(bucket.top2AvgRating) : null; })
+            });
+        } else if (metric === 'speed') {
+            yAxes.push(valueAxis(tokens, { name: t('minutes'), min: 0, nameTextStyle: { color: tokens.muted } }));
+            tierDefs.forEach(function (tier) {
+                series.push({
+                    name: tier.label,
+                    type: 'line',
+                    connectNulls: false,
+                    symbol: 'circle',
+                    symbolSize: 5,
+                    lineStyle: { width: 2, color: tier.color },
+                    itemStyle: { color: tier.color },
+                    data: buckets.map(function (bucket) {
+                        const value = bucket.solveTimeByTier ? bucket.solveTimeByTier[tier.key] : undefined;
+                        return Number.isFinite(Number(value)) ? Number(value) : null;
+                    })
+                });
+            });
+        } else if (metric === 'oneShot') {
+            yAxes.push(valueAxis(tokens, { name: '%', min: 0, max: 100, nameTextStyle: { color: tokens.muted } }));
+            yAxes.push(valueAxis(tokens, { name: t('avgPenalty'), min: 0, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } }));
+            series.push({
+                name: t('oneShotRate'),
+                type: 'line',
+                yAxisIndex: 0,
+                connectNulls: false,
+                symbol: 'circle',
+                symbolSize: 6,
+                lineStyle: { width: 2, color: '#64d8cb' },
+                itemStyle: { color: '#64d8cb' },
+                data: buckets.map(function (bucket) { return Number.isFinite(Number(bucket.oneShotRate)) ? Number(bucket.oneShotRate) : null; })
+            });
+            series.push({
+                name: t('avgPenalty'),
+                type: 'bar',
+                yAxisIndex: 1,
+                barMaxWidth: 28,
+                itemStyle: { color: '#ffb74d', opacity: 0.5 },
+                data: buckets.map(function (bucket) { return Number.isFinite(Number(bucket.avgPenaltyAttempts)) ? Number(bucket.avgPenaltyAttempts) : null; })
+            });
+        } else {
+            yAxes.push(valueAxis(tokens, { name: t('count'), min: 0, nameTextStyle: { color: tokens.muted } }));
+            series.push({
+                name: t('liveSolved'),
+                type: 'bar',
+                stack: 'total',
+                barMaxWidth: 38,
+                itemStyle: { color: '#64d8cb' },
+                data: buckets.map(function (bucket) { return bucket.liveSolvedCount; })
+            });
+            series.push({
+                name: t('upsolvedAfter'),
+                type: 'bar',
+                stack: 'total',
+                barMaxWidth: 38,
+                itemStyle: { color: '#ffb74d' },
+                data: buckets.map(function (bucket) { return bucket.upsolveCount; })
+            });
+        }
+        const chartDom = createChartContainer(id, width, '440px');
+        const myChart = initChartOn(chartDom);
+        if (!myChart) return;
+        myChart.setOption({
+            animation: false,
+            title: getTitleStyle(titleText, tokens, t('growthSubtitle', { count: buckets.length })),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
+                formatter: function (params) {
+                    const list = Array.isArray(params) ? params : [params];
+                    if (!list.length) return '';
+                    const bucket = buckets[list[0].dataIndex];
+                    if (!bucket) return '';
+                    const rows = ['<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(bucket.label) + '</div>'];
+                    if (metric === 'ratings') {
+                        rows.push(t('maxSolved') + ': <b>' + (Number.isFinite(Number(bucket.maxSolvedRating)) ? bucket.maxSolvedRating : '—') + '</b>');
+                        rows.push(t('topTwoAvg') + ': <b>' + (Number.isFinite(Number(bucket.top2AvgRating)) ? bucket.top2AvgRating : '—') + '</b>');
+                    } else if (metric === 'speed') {
+                        tierDefs.forEach(function (tier) {
+                            const value = bucket.solveTimeByTier ? bucket.solveTimeByTier[tier.key] : undefined;
+                            rows.push(tier.label + ': ' + (Number.isFinite(Number(value)) ? value + ' ' + t('minutes') : '—'));
+                        });
+                    } else if (metric === 'oneShot') {
+                        rows.push(t('oneShotRate') + ': <b>' + (Number.isFinite(Number(bucket.oneShotRate)) ? bucket.oneShotRate + '%' : '—') + '</b>');
+                        rows.push(t('avgPenalty') + ': ' + (Number.isFinite(Number(bucket.avgPenaltyAttempts)) ? bucket.avgPenaltyAttempts : '—'));
+                    } else {
+                        rows.push(t('liveSolved') + ': <b>' + bucket.liveSolvedCount + '</b> · ' + t('upsolvedAfter') + ': ' + bucket.upsolveCount);
+                    }
+                    rows.push(t('kpiContests') + ': ' + bucket.sessionCount);
+                    return rows.join('<br/>');
+                }
+            }),
+            legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+            grid: { left: '3%', right: metric === 'oneShot' ? 24 : 8, top: 72, bottom: '3%', containLabel: true },
+            xAxis: Object.assign({}, categoryAxis(tokens), {
+                data: labels,
+                axisLabel: { color: tokens.axis, interval: buckets.length > 10 ? 'auto' : 0, hideOverlap: true, fontSize: compact ? 10 : 11 }
+            }),
+            yAxis: yAxes.length === 1 ? yAxes[0] : yAxes,
+            series: series
+        });
+    }
+
+    function closeGrowthDrawer() {
+        selectedPeriodKey = null;
+        if (timeFilter && (timeFilter.source === 'click' || timeFilter.source === 'brush')) timeFilter = null;
+        renderFilterBanner();
+        renderTab(currentTab, { progress: false }).catch(function (err) { console.error(err); });
+    }
+
+    function renderGrowthDrawer(panel) {
+        if (!panel || !selectedPeriodKey) return;
+        const bucket = growthBuckets.find(function (item) { return item.bucketKey === selectedPeriodKey; });
+        if (!bucket) return;
+        const card = document.createElement('div');
+        card.id = 'cf-growth-drawer';
+        card.className = 'cf-drawer';
+        card.style.width = '100%';
+        card.style.marginTop = '0';
+        const header = document.createElement('div');
+        header.className = 'cf-drawer-header';
+        const title = document.createElement('span');
+        title.className = 'cf-drawer-title';
+        title.textContent = t('periodDetail') + ' · ' + bucket.label + (bucket.isCurrentPeriod ? ' · ' + t('inProgress') : '');
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'cf-close-btn';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', t('close'));
+        closeBtn.addEventListener('click', closeGrowthDrawer);
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+        card.appendChild(header);
+        const meta = document.createElement('div');
+        meta.className = 'cf-meta-row';
+        const parts = [];
+        parts.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>');
+        if (bucket.avgProblemRating !== undefined) parts.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>');
+        if (bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) parts.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b>');
+        parts.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>');
+        parts.push(t('kpiTotal') + ': <b>' + bucket.submissionCount + '</b>');
+        if (bucket.contestCount || bucket.vpCount) parts.push(t('kpiContests') + ': <b>' + bucket.contestCount + '</b> · VP: ' + bucket.vpCount);
+        meta.innerHTML = parts.map(function (part) { return '<span>' + part + '</span>'; }).join('');
+        card.appendChild(meta);
+        if (bucket.maxProblem) {
+            const hardestLabel = document.createElement('div');
+            hardestLabel.className = 'cf-section-label';
+            hardestLabel.textContent = t('hardestSolved');
+            card.appendChild(hardestLabel);
+            const hardestList = document.createElement('div');
+            hardestList.className = 'cf-problem-list';
+            const weakCount = Number(bucket.maxProblem.wrongAttemptsBeforeAc) || 0;
+            hardestList.innerHTML = problemRowHtml(bucket.maxProblem, {
+                attemptText: weakCount === 0 ? '1A' : '+' + weakCount,
+                attemptOk: weakCount === 0,
+                extraText: '<span class="cf-muted">' + escapeHtml(formatDate(bucket.maxProblem.firstAcTimeSeconds)) + '</span>'
+            });
+            card.appendChild(hardestList);
+        }
+        const listLabel = document.createElement('div');
+        listLabel.className = 'cf-section-label';
+        listLabel.textContent = t('solvedProblems') + ' (' + bucket.solvedList.length + ')';
+        card.appendChild(listLabel);
+        if (bucket.solvedList.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'cf-muted';
+            empty.textContent = t('noSolvedInPeriod');
+            card.appendChild(empty);
+        } else {
+            const list = document.createElement('div');
+            list.className = 'cf-problem-list';
+            list.style.maxHeight = '340px';
+            list.style.overflowY = 'auto';
+            list.style.paddingRight = '4px';
+            list.innerHTML = bucket.solvedList.map(function (problem) {
+                const wrong = Number(problem.wrongAttemptsBeforeAc) || 0;
+                return problemRowHtml(problem, {
+                    attemptText: wrong === 0 ? '1A' : '+' + wrong,
+                    attemptOk: wrong === 0,
+                    extraText: '<span class="cf-muted">' + escapeHtml(formatDate(problem.firstAcTimeSeconds)) + '</span>'
+                });
+            }).join('');
+            card.appendChild(list);
+        }
+        panel.appendChild(card);
+    }
+
+    function renderSessionDrawer(panel) {
+        if (!panel || !selectedSessionId) return;
+        const session = (contestSessions || []).find(function (item) { return item.sessionId === selectedSessionId; });
+        if (!session) return;
+        const card = document.createElement('div');
+        card.id = 'cf-session-drawer';
+        card.className = 'cf-drawer';
+        card.style.width = '100%';
+        card.style.marginTop = '0';
+        const header = document.createElement('div');
+        header.className = 'cf-drawer-header';
+        const title = document.createElement('span');
+        title.className = 'cf-drawer-title';
+        title.textContent = t('sessionReplay') + ' · ' + (session.contestName || ('Contest ' + session.contestId));
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'cf-close-btn';
+        closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', t('close'));
+        closeBtn.addEventListener('click', function () {
+            selectedSessionId = null;
+            renderTab('contest', { progress: false }).catch(function (err) { console.error(err); });
+        });
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+        card.appendChild(header);
+        const meta = document.createElement('div');
+        meta.className = 'cf-meta-row';
+        const metaParts = [];
+        metaParts.push('<span>' + escapeHtml(formatDate(session.startTimeSeconds)) + '</span>');
+        metaParts.push('<span>' + escapeHtml(typeLabel(session.participantType)) + '</span>');
+        if (session.isRatedOfficial && Number.isFinite(Number(session.newRating))) {
+            metaParts.push('<span>' + escapeHtml(t('officialRating')) + ': ' + (Number.isFinite(Number(session.oldRating)) ? session.oldRating + ' → ' : '') + '<b>' + session.newRating + '</b></span>');
+        } else {
+            metaParts.push('<span class="cf-badge">' + escapeHtml(t('unrated')) + '</span>');
+        }
+        if (Number.isFinite(Number(session.estimatedPerf))) {
+            metaParts.push('<span>' + escapeHtml(t('estimatedPerf')) + ': <b>' + session.estimatedPerf + '</b></span>');
+        }
+        if (Number.isFinite(Number(session.officialRank))) {
+            metaParts.push('<span>Rank: ' + session.officialRank + '</span>');
+        }
+        const link = contestUrl(session.contestId);
+        if (link) metaParts.push('<a class="cf-problem-link" href="' + link + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(t('contestLink')) + '</a>');
+        meta.innerHTML = metaParts.join('');
+        card.appendChild(meta);
+        const replay = buildSessionReplay(session);
+        const buildSection = function (labelKey, problems, rowBuilder) {
+            const label = document.createElement('div');
+            label.className = 'cf-section-label';
+            label.textContent = t(labelKey) + ' (' + problems.length + ')';
+            card.appendChild(label);
+            if (problems.length === 0) return;
+            const list = document.createElement('div');
+            list.className = 'cf-problem-list';
+            list.innerHTML = problems.map(rowBuilder).join('');
+            card.appendChild(list);
+        };
+        buildSection('liveSolved', replay.live, function (problem) {
+            const rel = validRelativeSeconds(problem);
+            const timeText = rel !== null ? formatClock(rel) : '—';
+            const wrong = Number(problem.wrongAttemptsBeforeAc) || 0;
+            return problemRowHtml(problem, {
+                extraText: '<span class="cf-muted">' + escapeHtml(timeText) + '</span>',
+                attemptText: wrong === 0 ? '1A' : '+' + wrong,
+                attemptOk: wrong === 0
+            });
+        });
+        buildSection('upsolvedAfter', replay.upsolved, function (problem) {
+            return problemRowHtml(problem, {
+                attemptText: t('replayUpsolved'),
+                attemptOk: true,
+                extraText: '<span class="cf-muted">' + escapeHtml(formatDate(problem.firstAcTimeSeconds)) + '</span>'
+            });
+        });
+        buildSection('unsolvedAttempts', replay.unsolved, function (problem) {
+            return problemRowHtml(problem, { attemptText: t('replayLiveWrong', { n: problem.wrongCount }), attemptOk: false });
+        });
+        if (replay.live.length === 0 && replay.upsolved.length === 0 && replay.unsolved.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'cf-muted';
+            empty.style.marginTop = '8px';
+            empty.textContent = t('noRecordedSubmissions');
+            card.appendChild(empty);
+        }
+        panel.appendChild(card);
+    }
+
+    // --- 时间切片、KPI 与筛选横幅 ---
+    let sliceCache = { key: null, analytics: null };
+
+    function resetViewState() {
+        timeFilter = null;
+        selectedPeriodKey = null;
+        selectedSessionId = null;
+        sliceCache = { key: null, analytics: null };
+    }
+
+    function getFilteredSubmissions() {
+        if (!timeFilter || !currentSubmissions) return currentSubmissions || [];
+        return filterSubmissionsByRange(currentSubmissions, timeFilter.startSeconds, timeFilter.endSeconds);
+    }
+
+    function getDisplayAnalytics() {
+        if (!timeFilter) return currentAnalytics;
+        const subs = currentSubmissions || [];
+        const firstId = subs.length > 0 ? subs[0].id : '';
+        const lastId = subs.length > 0 ? subs[subs.length - 1].id : '';
+        const key = [timeFilter.startSeconds, timeFilter.endSeconds, subs.length, firstId, lastId].join(':');
+        if (sliceCache.key === key && sliceCache.analytics) return sliceCache.analytics;
+        const analytics = processSubmissions(getFilteredSubmissions());
+        sliceCache = { key: key, analytics: analytics };
+        return analytics;
+    }
+
+    function getAverageSolvedRating(analytics) {
+        const rating = (analytics && analytics.rating) || {};
+        let sum = 0;
+        let count = 0;
+        Object.keys(rating).forEach(function (key) {
+            const value = Number(key);
+            const n = Number(rating[key]) || 0;
+            if (Number.isFinite(value) && n > 0) {
+                sum += value * n;
+                count += n;
+            }
+        });
+        return count > 0 ? sum / count : 0;
+    }
+
+    function renderKpiRow() {
+        const row = document.getElementById('cf-kpi-row');
+        if (!row) return;
+        row.innerHTML = '';
+        if (!currentAnalytics || !currentSubmissions) return;
+        const stats = currentAnalytics.stats || {};
+        const tokens = getTheme();
+        const contestCount = (contestSessions || []).filter(function (session) { return session && !session.isGym; }).length;
+        const avgRating = getAverageSolvedRating(currentAnalytics);
+        const items = [
+            { label: t('kpiTotal'), value: stats.totalSubmissions || 0 },
+            { label: t('kpiSolved'), value: stats.solvedProblems || 0 },
+            { label: t('kpiContests'), value: contestCount },
+            { label: t('kpiHighest'), value: stats.highestRating || '—' },
+            { label: t('kpiAvg'), value: avgRating > 0 ? Math.round(avgRating) : '—' },
+            { label: t('kpiAcRate'), value: (Number(stats.acRate) || 0).toFixed(1) + '%' },
+            { label: t('kpiStreak'), value: (stats.maxStreak || 0) + ' ' + t('days') },
+            { label: t('kpiPoints'), value: Math.round(Number(stats.totalPoints) || 0) }
+        ];
+        items.forEach(function (item) {
+            const card = document.createElement('div');
+            card.style.cssText = 'background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-radius: 4px; padding: 8px 10px; min-width: 0; box-sizing: border-box;';
+            const label = document.createElement('div');
+            label.style.cssText = 'font-size: 0.78em; color: ' + tokens.muted + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            label.textContent = item.label;
+            const value = document.createElement('div');
+            value.style.cssText = 'font-size: 1.25em; font-weight: bold; color: ' + tokens.title + '; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            value.textContent = String(item.value);
+            card.appendChild(label);
+            card.appendChild(value);
+            row.appendChild(card);
+        });
+    }
+
+    function renderFilterBanner() {
+        const banner = document.getElementById('cf-filter-banner');
+        if (!banner) return;
+        banner.innerHTML = '';
+        banner.className = 'cf-filter-banner';
+        if (!timeFilter || !currentSubmissions) {
+            banner.style.display = 'none';
+            return;
+        }
+        const tokens = getTheme();
+        const filtered = getFilteredSubmissions();
+        banner.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; padding:6px 10px; border:1px solid ' + tokens.accent + '; border-left:3px solid ' + tokens.accent + '; border-radius:4px; background:' + tokens.accentSoft + '; color:' + tokens.text + '; font-size:0.88em; box-sizing:border-box;';
+        const text = document.createElement('span');
+        text.style.cssText = 'flex:1 1 auto; min-width:0;';
+        text.textContent = t('filterBanner', { label: timeFilter.label || '', count: filtered.length });
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'cf-chip-btn';
+        reset.textContent = t('filterReset');
+        reset.addEventListener('click', function () {
+            timeFilter = null;
+            selectedPeriodKey = null;
+            selectedSessionId = null;
+            renderFilterBanner();
+            redrawCurrent().catch(function (err) { console.error(err); });
+        });
+        banner.appendChild(text);
+        banner.appendChild(reset);
+    }
+
+    // --- Catalog 懒加载与缓存 ---
+    function buildProblemsMap(raw) {
+        const map = new Map();
+        if (!raw || typeof raw !== 'object') return map;
+        Object.keys(raw).forEach(function (contestId) {
+            const list = Array.isArray(raw[contestId]) ? raw[contestId] : [];
+            const out = [];
+            list.forEach(function (problem) {
+                if (!problem) return;
+                const rating = Number(problem.rating);
+                if (!Number.isFinite(rating) || rating <= 0) return;
+                const cid = Number(problem.contestId);
+                out.push({
+                    contestId: Number.isFinite(cid) ? cid : Number(contestId),
+                    index: problem.index,
+                    name: problem.name,
+                    rating: rating
+                });
+            });
+            map.set(String(contestId), out);
+        });
+        return map;
+    }
+
+    function buildContestsMap(raw) {
+        const map = new Map();
+        const add = function (contest) {
+            if (!contest) return;
+            const id = Number(contest.id);
+            if (!Number.isFinite(id)) return;
+            const duration = Number(contest.durationSeconds);
+            const start = Number(contest.startTimeSeconds);
+            map.set(String(id), {
+                id: id,
+                name: contest.name || ('Contest ' + id),
+                durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : DEFAULT_DURATION,
+                startTimeSeconds: Number.isFinite(start) ? start : 0
+            });
+        };
+        if (Array.isArray(raw)) {
+            raw.forEach(add);
+        } else if (raw && typeof raw === 'object') {
+            Object.keys(raw).forEach(function (key) { add(raw[key]); });
+        }
+        return map;
+    }
+
+    async function fetchProblemset() {
+        const response = await fetch('https://codeforces.com/api/problemset.problems');
+        if (!response.ok) throw new Error('API Error: ' + response.status);
+        const json = await response.json();
+        if (!json || json.status !== 'OK' || !json.result || !Array.isArray(json.result.problems)) {
+            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        }
+        const byContest = {};
+        json.result.problems.forEach(function (problem) {
+            if (!problem) return;
+            const contestId = Number(problem.contestId);
+            const rating = Number(problem.rating);
+            if (!Number.isFinite(contestId) || !Number.isFinite(rating) || rating <= 0) return;
+            const key = String(contestId);
+            if (!byContest[key]) byContest[key] = [];
+            byContest[key].push({
+                contestId: contestId,
+                index: problem.index,
+                name: problem.name,
+                rating: rating
+            });
+        });
+        return byContest;
+    }
+
+    async function fetchContestList() {
+        const response = await fetch('https://codeforces.com/api/contest.list?gym=false');
+        if (!response.ok) throw new Error('API Error: ' + response.status);
+        const json = await response.json();
+        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
+            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        }
+        const contests = [];
+        json.result.forEach(function (contest) {
+            if (!contest) return;
+            const id = Number(contest.id);
+            if (!Number.isFinite(id)) return;
+            const duration = Number(contest.durationSeconds);
+            const start = Number(contest.startTimeSeconds);
+            contests.push({
+                id: id,
+                name: contest.name || ('Contest ' + id),
+                durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : DEFAULT_DURATION,
+                startTimeSeconds: Number.isFinite(start) ? start : 0
+            });
+        });
+        return contests;
+    }
+
+    async function ensureCatalogData(force) {
+        if (catalogState.loaded && !force) return catalogState;
+        if (catalogPromise) return catalogPromise;
+        const promise = (async function () {
+            catalogState.loading = true;
+            catalogState.error = null;
+            try {
+                let cachedProblems = null;
+                let cachedContests = null;
+                try { cachedProblems = await getDataset('problemset'); } catch (err) { console.warn('Failed to read problemset cache', err); }
+                try { cachedContests = await getDataset('contestList'); } catch (err) { console.warn('Failed to read contest cache', err); }
+                const now = Date.now();
+                const isFresh = function (record) {
+                    return !!(record && record.value && (now - Number(record.updatedAt || 0) < CATALOG_TTL_MS));
+                };
+                let problemsValue = (!force && isFresh(cachedProblems)) ? cachedProblems.value : null;
+                let contestsValue = (!force && isFresh(cachedContests)) ? cachedContests.value : null;
+                let fetchedProblems = false;
+                let fetchedContests = false;
+                try {
+                    const tasks = [];
+                    if (!problemsValue) {
+                        tasks.push(fetchProblemset().then(function (value) { problemsValue = value; fetchedProblems = true; }));
+                    }
+                    if (!contestsValue) {
+                        tasks.push(fetchContestList().then(function (value) { contestsValue = value; fetchedContests = true; }));
+                    }
+                    if (tasks.length > 0) await Promise.all(tasks);
+                } catch (fetchErr) {
+                    if (!problemsValue && cachedProblems && cachedProblems.value) problemsValue = cachedProblems.value;
+                    if (!contestsValue && cachedContests && cachedContests.value) contestsValue = cachedContests.value;
+                    if (!problemsValue || !contestsValue) throw fetchErr;
+                    console.warn('Using stale contest catalog after fetch failure', fetchErr);
+                }
+                catalogState.problemsByContest = buildProblemsMap(problemsValue);
+                catalogState.contestsById = buildContestsMap(contestsValue);
+                catalogState.loaded = true;
+                if (fetchedProblems) {
+                    try { await putDataset('problemset', problemsValue); } catch (err) { console.warn('Failed to cache problemset', err); }
+                }
+                if (fetchedContests) {
+                    try { await putDataset('contestList', contestsValue); } catch (err) { console.warn('Failed to cache contest list', err); }
+                }
+                return catalogState;
+            } catch (err) {
+                catalogState.error = err;
+                throw err;
+            } finally {
+                catalogState.loading = false;
+            }
+        })();
+        catalogPromise = promise;
+        try {
+            return await promise;
+        } finally {
+            if (catalogPromise === promise) catalogPromise = null;
+        }
+    }
+
+    function rebuildContestSessions() {
+        contestSessions = buildContestSessions({
+            submissions: currentSubmissions || [],
+            ratings: currentRatings || [],
+            contestsById: catalogState.contestsById || new Map(),
+            problemsByContest: catalogState.problemsByContest || new Map(),
+            defaultDurationSeconds: DEFAULT_DURATION
+        });
+    }
+
+    // --- Tab 渲染编排 ---
+    function activeTabSpecCount() {
+        return getEnabledSpecs().filter(function (spec) { return spec.tab === currentTab; }).length;
+    }
+
+    function drawSpec(spec, analytics, options) {
+        if (!spec) return;
+        const params = spec.kind === 'unsolved'
+            ? { n: Object.keys((analytics && analytics.unsolved) || {}).length }
+            : (spec.settingsParams || {});
+        const title = t(spec.labelKey, params);
+        const raw = analytics ? analytics[spec.dataKey] : undefined;
+        const data = spec.localizeKeys ? localizeData(raw) : raw;
+        const width = spec.width || '48%';
+        switch (spec.kind) {
+            case 'growth':
+                drawGrowthChart(spec.id, title, width);
+                break;
+            case 'cumulative':
+                drawCumulativeChart(spec.id, title, width);
+                break;
+            case 'contestTrajectory':
+                drawContestTrajectoryChart(spec.id, title, width);
+                break;
+            case 'contestAbility':
+                drawContestAbilityChart(spec.id, title, width);
+                break;
+            case 'bar':
+                drawBarChart(spec.id, title, data, width);
+                break;
+            case 'tagsBar':
+                drawTagBarChart(spec.id, title, data, width);
+                break;
+            case 'pie':
+                drawPieChart(spec.id, title, data, width);
+                break;
+            case 'langDiff':
+                drawLangDifficultyChart(spec.id, title, data, width);
+                break;
+            case 'segmented':
+                drawSegmentedChart(spec.id, title, data, width, {
+                    localizeKeys: spec.localizeKeys,
+                    participantLabels: spec.participantLabels
+                });
+                break;
+            case 'speed':
+                drawSpeedChart(spec.id, title, data, width);
+                break;
+            case 'scatter':
+                drawScatterChart(spec.id, title, data, spec.metric || 'time', width);
+                break;
+            case 'timeOfDay':
+                drawTimeOfDayChart(spec.id, title, data, width);
+                break;
+            case 'weakness':
+                drawTagWeaknessChart(spec.id, title, data, width);
+                break;
+            case 'unsolved':
+                drawUnsolvedChart(spec.id, title, data);
+                break;
+            default:
+                console.warn('Unknown chart kind:', spec.kind);
+        }
+    }
+
+    function appendCatalogError(panel) {
+        const tokens = getTheme();
+        const box = document.createElement('div');
+        box.className = 'cf-catalog-error';
+        box.style.cssText = 'width:100%; box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; padding:8px 12px; border:1px solid ' + tokens.border + '; border-left:3px solid #f85149; border-radius:4px; background:' + tokens.card + '; color:' + tokens.text + '; font-size:0.88em;';
+        const text = document.createElement('span');
+        text.style.cssText = 'flex:1 1 auto; min-width:0;';
+        text.textContent = t('catalogError');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'cf-chip-btn';
+        retry.textContent = t('retry');
+        retry.addEventListener('click', function () {
+            catalogState.error = null;
+            ensureCatalogData(true).then(function () {
+                rebuildContestSessions();
+                return renderTab('contest', { progress: false });
+            }).catch(function (err) {
+                console.error('Failed to reload contest catalog', err);
+                catalogState.error = err;
+                renderTab('contest', { progress: false, skipCatalogEnsure: true }).catch(function (renderErr) { console.error(renderErr); });
+            });
+        });
+        box.appendChild(text);
+        box.appendChild(retry);
+        panel.appendChild(box);
+    }
+
+    async function renderTab(tab, options) {
+        const opts = options || {};
+        if (TABS.indexOf(tab) === -1) return;
+        const panel = document.getElementById('cf-panel-' + tab);
+        if (!panel) return;
+        const previousTab = currentTab;
+        let preserve = !!opts.preservePlaceholders;
+        try {
+            if (tab === 'contest' && !catalogState.loaded && !opts.exporting && !opts.skipCatalogEnsure) {
+                panel.innerHTML = '';
+                const loadingText = document.createElement('div');
+                loadingText.className = 'cf-muted';
+                loadingText.style.cssText = 'width:100%; padding:18px 0; text-align:center;';
+                loadingText.textContent = t('catalogLoading');
+                panel.appendChild(loadingText);
+                if (opts.progress) updateProgress(t('catalogLoading'), 0);
+                try {
+                    await ensureCatalogData();
+                } catch (err) {
+                    catalogState.error = err;
+                    console.warn('Failed to load contest catalog', err);
+                }
+                rebuildContestSessions();
+                preserve = false;
+            }
+            if (currentTab !== tab) currentTab = tab;
+            if (!preserve) {
+                disposeCharts(panel);
+                panel.innerHTML = '';
+            }
+            const controls = [];
+            if (tab === 'growth') controls.push(buildGrowthControls());
+            if (tab === 'contest') {
+                controls.push(buildContestModeControls());
+                controls.push(buildAbilityControls());
+            }
+            if (preserve) {
+                const anchor = panel.firstChild;
+                controls.forEach(function (row) { panel.insertBefore(row, anchor); });
+            } else {
+                controls.forEach(function (row) { panel.appendChild(row); });
+            }
+            if (tab === 'contest' && catalogState.error && !opts.exporting) appendCatalogError(panel);
+            renderKpiRow();
+            renderFilterBanner();
+            if (tab === 'growth') growthBuckets = getActiveGrowthBuckets();
+            const analytics = tab === 'profile' ? getDisplayAnalytics() : currentAnalytics;
+            const specs = getEnabledSpecs().filter(function (spec) { return spec.tab === tab; });
+            for (let i = 0; i < specs.length; i += 1) {
+                const spec = specs[i];
+                if (currentTab !== tab) currentTab = tab;
+                drawSpec(spec, analytics, opts);
+                if (opts.progress) updateProgress(t('loadingDraw'), 1);
+                if (opts.progress || opts.exporting) await yieldToUI();
+            }
+            if (opts.progress) cleanupPlaceholders(panel);
+            if (tab === 'growth' && selectedPeriodKey) renderGrowthDrawer(panel);
+            if (tab === 'contest' && selectedSessionId) renderSessionDrawer(panel);
+        } catch (err) {
+            console.error('Failed to render tab ' + tab, err);
+            if (!opts.exporting) {
+                panel.innerHTML = '';
+                const msg = document.createElement('div');
+                msg.className = 'cf-muted';
+                msg.style.cssText = 'width:100%; padding:18px 0;';
+                msg.textContent = t('fetchError');
+                panel.appendChild(msg);
+            }
+        } finally {
+            if (currentTab !== previousTab) {
+                currentTab = previousTab;
+                applyActivePanelDisplay();
+                updateTabButtons();
+            }
+        }
+    }
+
+    async function redrawCurrent(options) {
+        const opts = options || {};
+        try {
+            initDashboardContainer();
+            const wrapper = document.getElementById('cf-analytics-wrapper');
+            if (wrapper) applyWrapperTheme(wrapper);
+            if (!currentAnalytics || !currentSubmissions) return;
+            lastRenderedData = currentAnalytics;
+            rebuildContestSessions();
+            renderKpiRow();
+            renderFilterBanner();
+            await renderTab(currentTab, Object.assign({ progress: false }, opts));
+        } catch (err) {
+            console.error('Failed to redraw dashboard', err);
+        }
     }
 
     // --- 数据获取与本地缓存 ---
@@ -1151,9 +2927,25 @@
         return json.result;
     }
 
+    async function fetchRatings(handle) {
+        const response = await fetch('https://codeforces.com/api/user.rating?handle=' + encodeURIComponent(handle));
+        if (!response.ok) throw new Error('API Error: ' + response.status);
+        const json = await response.json();
+        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
+            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        }
+        return normalizeRatings(json.result);
+    }
+
     async function saveCache(handle, submissions, analytics) {
         try {
-            await putProfile({ handle, submissions, analytics, latestId: latestSubmissionId(submissions) });
+            await putProfile({
+                handle: handle,
+                submissions: submissions,
+                analytics: analytics,
+                latestId: latestSubmissionId(submissions),
+                ratings: currentRatings || []
+            });
         } catch (err) {
             console.warn('Failed to save profile cache', err);
         }
@@ -1165,9 +2957,16 @@
         disposeCharts();
         currentAnalytics = null;
         currentSubmissions = null;
+        currentRatings = [];
+        contestSessions = [];
+        lastRenderedData = null;
         setControlsDisabled(true);
-        const dashboard = document.getElementById('cf-analytics-dashboard');
-        dashboard.innerHTML = '';
+        const kpiRow = document.getElementById('cf-kpi-row');
+        if (kpiRow) kpiRow.innerHTML = '';
+        renderFilterBanner();
+        clearAllPanels();
+        const panel = document.getElementById('cf-panel-' + currentTab);
+        if (!panel) return;
         const card = document.createElement('div');
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         card.style.cssText = 'width: 100%; padding: 1.5em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; text-align: center;';
@@ -1178,27 +2977,39 @@
         button.type = 'button';
         button.textContent = t('retry');
         button.style.cssText = 'padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ' + tokens.loadingAccent + '; background: ' + tokens.loadingAccent + '; color: ' + tokens.loadingCard + '; font-weight: bold;';
-        button.addEventListener('click', () => {
+        button.addEventListener('click', function () {
             if (typeof onRetry === 'function') onRetry();
         });
         card.appendChild(text);
         card.appendChild(button);
-        dashboard.appendChild(card);
+        panel.appendChild(card);
     }
 
     async function fetchAllAndRender(generation) {
         showPlaceholders();
-        beginProgress(2 + getEnabledSpecs().length, t('loadingFetch'));
+        beginProgress(2 + activeTabSpecCount(), t('loadingFetch'));
         updateProgress(t('loadingFetch'), 1);
         try {
-            const rawSubmissions = await fetchAllStatus(currentHandle);
+            const results = await Promise.all([
+                fetchAllStatus(currentHandle),
+                fetchRatings(currentHandle).catch(function (err) {
+                    console.warn('Failed to load ratings', err);
+                    return [];
+                })
+            ]);
             if (generation !== loadGeneration) return;
+            const rawSubmissions = results[0];
+            const ratings = results[1];
             updateProgress(t('loadingProcess'), 1);
             const submissions = normalizeSubmissions(rawSubmissions);
             const analytics = processSubmissions(submissions);
             currentSubmissions = submissions;
             currentAnalytics = analytics;
-            await drawCharts(analytics, { progress: true, preservePlaceholders: true });
+            currentRatings = normalizeRatings(ratings);
+            lastRenderedData = analytics;
+            resetViewState();
+            rebuildContestSessions();
+            await renderTab(currentTab, { progress: true, preservePlaceholders: true });
             if (generation !== loadGeneration) return;
             await saveCache(currentHandle, submissions, analytics);
             updateProgress(t('loadingComplete'), 0);
@@ -1207,7 +3018,7 @@
             console.error('Failed to load CF Data:', err);
             if (generation !== loadGeneration) return;
             endProgress();
-            renderErrorState(t('fetchError'), () => loadInitial());
+            renderErrorState(t('fetchError'), function () { loadInitial(); });
         }
     }
 
@@ -1215,8 +3026,18 @@
         const handle = currentHandle;
         beginProgress(1, t('cachedLoaded') + ' · ' + t('checking'));
         try {
-            const page = await fetchStatusPage(handle, 1, INCREMENTAL_PAGE_SIZE);
+            const results = await Promise.all([
+                fetchStatusPage(handle, 1, INCREMENTAL_PAGE_SIZE),
+                fetchRatings(handle).then(function (ratings) {
+                    return { ok: true, ratings: ratings };
+                }).catch(function (err) {
+                    console.warn('Failed to load ratings', err);
+                    return { ok: false, ratings: null };
+                })
+            ]);
             if (generation !== loadGeneration) return;
+            const page = results[0];
+            const ratingsResult = results[1];
             const normalizedPage = normalizeSubmissions(page);
             const cachedLatest = cached.latestId !== undefined && cached.latestId !== null ? Number(cached.latestId) : null;
             const pageLatest = latestSubmissionId(normalizedPage);
@@ -1225,16 +3046,19 @@
             if (!changed) {
                 const cachedById = new Map();
                 const cachedByKey = new Map();
-                cached.submissions.forEach(sub => {
+                cached.submissions.forEach(function (sub) {
                     if (sub.id !== undefined && sub.id !== null) cachedById.set(String(sub.id), sub);
                     cachedByKey.set(submissionKey(sub), sub);
                 });
-                changed = normalizedPage.some(sub => {
+                changed = normalizedPage.some(function (sub) {
                     const old = (sub.id !== undefined && sub.id !== null && cachedById.get(String(sub.id))) || cachedByKey.get(submissionKey(sub));
                     return !old || !isSameSubmission(sub, old);
                 });
             }
-            if (!changed) {
+            const cachedRatings = normalizeRatings(cached.ratings || []);
+            const ratingsChanged = ratingsResult.ok && JSON.stringify(ratingsResult.ratings) !== JSON.stringify(cachedRatings);
+            if (!changed && !ratingsChanged) {
+                if (ratingsResult.ok) currentRatings = ratingsResult.ratings;
                 updateProgress(t('upToDate'), 1);
                 progressActive = false;
                 setControlsDisabled(false);
@@ -1242,7 +3066,7 @@
                 progressHideTimer = setTimeout(endProgress, 1500);
                 return;
             }
-            await fetchIncrementalAndRender(cached, handle, generation, page);
+            await fetchIncrementalAndRender(cached, handle, generation, page, ratingsResult);
         } catch (err) {
             console.error('Failed to check CF updates:', err);
             if (generation !== loadGeneration) return;
@@ -1251,9 +3075,9 @@
         }
     }
 
-    async function fetchIncrementalAndRender(cached, handle, generation, firstPage) {
+    async function fetchIncrementalAndRender(cached, handle, generation, firstPage, ratingsResult) {
         showPlaceholders();
-        beginProgress(2 + getEnabledSpecs().length, t('loadingFetch'));
+        beginProgress(2 + activeTabSpecCount(), t('loadingFetch'));
         updateProgress(t('loadingFetch'), 1);
         try {
             const cachedLatest = cached.latestId !== undefined && cached.latestId !== null ? Number(cached.latestId) : null;
@@ -1265,7 +3089,7 @@
                 if (!page) page = await fetchStatusPage(handle, from, INCREMENTAL_PAGE_SIZE);
                 if (generation !== loadGeneration) return;
                 incoming.push(...page);
-                if (cachedLatest !== null && page.some(item => Number(item.id) === cachedLatest)) {
+                if (cachedLatest !== null && page.some(function (item) { return Number(item.id) === cachedLatest; })) {
                     anchorFound = true;
                     break;
                 }
@@ -1285,11 +3109,20 @@
                 if (generation !== loadGeneration) return;
                 merged = normalizeSubmissions(fullRaw);
             }
+            let nextRatings = normalizeRatings(cached.ratings || currentRatings || []);
+            if (ratingsResult && ratingsResult.ok) nextRatings = ratingsResult.ratings;
             updateProgress(t('loadingProcess'), 1);
             const analytics = processSubmissions(merged);
             currentSubmissions = merged;
             currentAnalytics = analytics;
-            await drawCharts(analytics, { progress: true, preservePlaceholders: true });
+            currentRatings = nextRatings;
+            lastRenderedData = analytics;
+            sliceCache = { key: null, analytics: null };
+            rebuildContestSessions();
+            if (selectedSessionId && !contestSessions.some(function (session) { return session.sessionId === selectedSessionId; })) {
+                selectedSessionId = null;
+            }
+            await renderTab(currentTab, { progress: true, preservePlaceholders: true });
             if (generation !== loadGeneration) return;
             await saveCache(handle, merged, analytics);
             updateProgress(t('loadingComplete'), 0);
@@ -1300,7 +3133,11 @@
             endProgress();
             currentSubmissions = cached.submissions;
             currentAnalytics = cached.analytics;
-            await drawCharts(cached.analytics);
+            currentRatings = normalizeRatings(cached.ratings || []);
+            lastRenderedData = cached.analytics;
+            sliceCache = { key: null, analytics: null };
+            rebuildContestSessions();
+            renderTab(currentTab, { progress: false }).catch(function (renderErr) { console.error(renderErr); });
             flashStatus(t('refreshFailed'), true);
         }
     }
@@ -1308,15 +3145,21 @@
     async function loadInitial() {
         const handle = currentHandle;
         const generation = ++loadGeneration;
-        const cached = await getProfile(handle).catch(err => {
+        const cached = await getProfile(handle).catch(function (err) {
             console.warn('Failed to read profile cache', err);
             return null;
         });
         if (generation !== loadGeneration) return;
         if (cached && cached.analytics && Array.isArray(cached.submissions)) {
+            initDashboardContainer();
             let cachedAnalytics = cached.analytics;
+            const cachedRatings = normalizeRatings(cached.ratings || []);
+            currentSubmissions = cached.submissions;
+            currentRatings = cachedRatings;
+            resetViewState();
             if (!cachedAnalytics.tagStats) {
                 cachedAnalytics = processSubmissions(cached.submissions);
+                currentAnalytics = cachedAnalytics;
                 await saveCache(handle, cached.submissions, cachedAnalytics);
                 if (generation !== loadGeneration) return;
             }
@@ -1324,11 +3167,13 @@
                 handle: cached.handle,
                 submissions: cached.submissions,
                 analytics: cachedAnalytics,
-                latestId: cached.latestId
+                latestId: cached.latestId,
+                ratings: cachedRatings
             };
-            currentSubmissions = cached.submissions;
             currentAnalytics = cachedAnalytics;
-            await drawCharts(cachedAnalytics);
+            lastRenderedData = cachedAnalytics;
+            rebuildContestSessions();
+            await redrawCurrent();
             if (generation !== loadGeneration) return;
             await checkForUpdates(cacheEntry, generation);
         } else {
