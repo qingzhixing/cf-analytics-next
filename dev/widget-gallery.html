@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CF Analytics Next · 控件测试页</title>
+  <style>
+    :root { --line: #d0d0d0; --ink: #1f1f1f; --muted: #666; --paper: #fff; --bg: #f2f2f2; --accent: #0b6bcb; --danger: #b00020; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif; }
+    .gallery-top { border-bottom: 1px solid var(--line); background: var(--paper); padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .gallery-title { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: 0.02em; }
+    .gallery-sub { font-size: 12px; color: var(--muted); margin: 3px 0 0; }
+    .gallery-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .gallery-actions button { border: 1px solid var(--line); border-radius: 0; background: var(--paper); color: var(--ink); padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+    .gallery-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .gallery-actions button:disabled { opacity: 0.5; cursor: default; }
+    #gallery-status { font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
+    #gallery-status[data-state="error"] { color: var(--danger); border-left-color: var(--danger); }
+    #pageContent { max-width: 1480px; margin: 0 auto; padding: 12px 18px 40px; }
+  </style>
+</head>
+<body>
+  <header class="gallery-top">
+    <div>
+      <h1 class="gallery-title">CF Analytics Next · 控件测试页</h1>
+      <p class="gallery-sub">离线模拟数据 · 全部 33 个控件和标题栏设置可在此页直接试用</p>
+    </div>
+    <div class="gallery-actions">
+      <span id="gallery-status" data-state="loading">正在准备模拟数据…</span>
+      <button type="button" id="gallery-show-all" disabled>显示全部控件</button>
+      <button type="button" id="gallery-default-layout" disabled>恢复默认布局</button>
+    </div>
+  </header>
+  <main id="pageContent"></main>
+  <script src="../lib/echarts.min.js"></script>
+  <script src="../lib/html2canvas.min.js"></script>
+  <script src="../src/analytics.js"></script>
+  <script src="../src/chart-catalog.js"></script>
+  <script src="../src/theme.js"></script>
+  <script src="../src/download.js"></script>
+  <script src="../src/cache.js"></script>
+  <script src="../src/periods.js"></script>
+  <script src="../src/mle.js"></script>
+  <script src="../src/contest.js"></script>
+  <script src="../src/pie-merge.js"></script>
+  <script src="gallery-flag.js"></script>
+  <script src="gallery-data.js"></script>
+  <script src="../content.js"></script>
+  <script src="gallery.js"></script>
+</body>
+</html>

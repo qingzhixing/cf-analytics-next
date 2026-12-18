@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -390,10 +390,26 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 旧布局 `attemptsParticipantChartPie(half)` + `attemptsParticipantChartHBar(full)` + `participantChartHBar(full)` 迁移为 `attemptsChartPie`、`participantChartPie`、`attemptsChartHBar`、`participantChartHBar`（保留 half/full 宽度并去重），横向两个控件标题分别为 `Attempts per Solved Problem · Horizontal` 与 `Participant Type · Horizontal`，各只有一个图表实例；旧 `growthChart`→`growthVolumeChart` 同时验证。
 - 验证局限：本轮仅执行 Chrome strict smoke（60 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
+### 11.18 离线控件测试页与饼图尾部合并（2026-12-18，未发布）
+
+需求（m02356）：提供测试页面一次性验收所有控件；饼图合并后的余项过大，要求只合并最稀疏的尾部，让余项只占很小比例。
+
+- 新增 `dev/widget-gallery.html`（配套 `dev/gallery-flag.js`、`gallery-data.js`、`gallery.js`）：直接打开即可离线加载真实 `content.js`、主题与交互代码，不访问 Codeforces API、不读写 IndexedDB；合成数据含 9 场比赛、8 条 rating、919 条提交/410 道已解、16 个难度桶、14 个标签，覆盖全部 33 种控件及 4 类参赛类型、4 档尝试次数、6 档解题耗时和 4 档错误测试分布；页面顶部可一键显示全部控件或恢复默认 7 控件布局。
+- `content.js` 在脚本尾部检测 `__CF_WIDGET_GALLERY__` 后暴露 `CFWidgetGallery.mount/showAll/resetLayout` 并跳过真实初始化；`gallery.js` 负责挂载、状态统计与按钮控制。
+- 新增 `src/pie-merge.js`（UMD，全局 `CFPieMerge`），`content.js` 的 `mergePieEntries` 调用 `CFPieMerge.mergeEntries(entries, { otherLabel: t('otherSlices') })`；`manifest.json` 脚本顺序在 `src/contest.js` 与 `content.js` 之间插入 `src/pie-merge.js`。
+- 合并规则：按值降序保留前 8 个切片；仅在尾部从最小切片开始累计，若合并后 Other 占总值不超过 5% 则接受，达到上限后停止；可行合并数少于 2 时不生成 Other，直接保留排序后的全部切片。弱点饼图仍以尾部合并标签的 tries/solved 加权计算 Other。
+- 自动化：`node --test tests/*.test.mjs` 83/83 通过（新增 `tests/pie-merge.test.mjs`、`tests/gallery.test.mjs`）；`node --check` 覆盖 `content.js`、`popup.js`、`src/*.js`、`scripts/*.mjs`、`dev/*.js`；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108 strict smoke（CDP 直接打开本地测试页）22/22 通过，无控制台错误/warning、无异常、无 dialog：
+  - 测试页初始 33 张控件卡、32 个 ECharts canvas 与 14 个未解决题 DOM 标签，状态为“已渲染 33 / 33 个控件 · 410 道已解题目 · 919 条提交”；“恢复默认布局”回到 7 个默认控件，“显示全部控件”恢复 33 个。
+  - 控件库为 1120×840 大窗口，33 张预览卡/33 个预览宿主/32 个 canvas，全部控件显示“已在仪表盘”。
+  - 难度饼图输入 16 个桶，输出 14 片（保留前 8，尾部最小 3 桶并入 Other，其余尾部桶保持独立，Other 最后），Other=13/410=3.17%，图例最后一行 `Other : 13`；标签饼图输入 14 个标签且尾部最小项合并即超 5%，因此不生成 Other（符合规则）。
+  - 截图人工检查：测试页顶部、饼图区域与控件库弹窗均正常；难度饼图图例 14 行由 `.cf-pie-legend` 内部滚动承载（400px 卡片高度下约显示 12 行，其余可滚动查看）。
+- 验证局限：本轮仅执行 Chrome strict smoke（22 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。未创建新 tag 或发布。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；DevTools Console 无错误。
 3. 打开设置切换主题并刷新页面确认设置持久化；切换中英文；执行导出并用看图工具确认长图包含当前可见控件且布局恢复。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。

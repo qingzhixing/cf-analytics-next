@@ -168,6 +168,7 @@ test('manifest loads helper modules before content.js', () => {
         'src/periods.js',
         'src/mle.js',
         'src/contest.js',
+        'src/pie-merge.js',
         'content.js',
     ]);
 });

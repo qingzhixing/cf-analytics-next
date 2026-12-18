@@ -85,15 +85,14 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /cf-pie-legend/);
   assert.match(content, /entry\.label \+ ' : ' \+ entry\.value/);
   assert.match(content, /overflow-y: auto/);
-  assert.match(content, /const PIE_TOP_N = 8;/);
+  assert.match(content, /const pieMerge = globalThis\.CFPieMerge;/);
   assert.match(content, /function mergePieEntries\(entries\)/);
+  assert.match(content, /return pieMerge\.mergeEntries\(entries, \{ otherLabel: t\('otherSlices'\) \}\);/);
+  assert.doesNotMatch(content, /const PIE_TOP_N = 8;/);
   assert.match(content, /function renderPieBody\(/);
   assert.match(content, /itemStyle: \{ borderWidth: 2, borderColor: tokens\.card \}/);
   assert.doesNotMatch(content, /border: 2px solid ' \+ tokens\.axis/);
   assert.match(content, /width: 12px; height: 12px; border-radius: 2px;/);
-  assert.match(content, /const weighted = tail\.every\(function \(entry\) \{ return typeof entry\.solved === 'number' && typeof entry\.tries === 'number'; \}\);/);
-  assert.match(content, /value: solved > 0 \? tries \/ solved : 0/);
-  assert.match(content, /mergedCount: tail\.length/);
   assert.match(content, /legend: \{ show: false \}/);
   assert.match(content, /function drawLangStatsChart\(/);
   assert.match(content, /case 'langStats':/);

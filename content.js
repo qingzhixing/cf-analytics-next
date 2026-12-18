@@ -3,6 +3,7 @@
 
     const { processSubmissions, ANALYTICS_VERSION } = globalThis.CFAnalytics;
     const chartCatalog = globalThis.CFChartCatalog;
+    const pieMerge = globalThis.CFPieMerge;
     const { downloadBlob } = globalThis.CFDownload;
     const { FLAT_COLORS, pieColors } = globalThis.CFTheme;
     const {
@@ -2224,47 +2225,8 @@
         });
     }
 
-    const PIE_TOP_N = 8;
-
     function mergePieEntries(entries) {
-        const normalized = (Array.isArray(entries) ? entries : []).map(function (entry) {
-            if (Array.isArray(entry)) {
-                return { label: String(entry[0] === undefined ? '' : entry[0]), value: Number(entry[1]) || 0 };
-            }
-            if (!entry || typeof entry !== 'object') return null;
-            const copy = Object.assign({}, entry);
-            if (copy.label === undefined && copy[0] !== undefined) copy.label = copy[0];
-            if (copy.value === undefined && copy[1] !== undefined) copy.value = copy[1];
-            copy.label = String(copy.label === undefined ? '' : copy.label);
-            copy.value = Number(copy.value) || 0;
-            return copy;
-        }).filter(function (entry) { return entry && entry.value > 0; });
-        normalized.sort(function (a, b) { return b.value - a.value; });
-        if (normalized.length <= PIE_TOP_N) return normalized;
-        const head = normalized.slice(0, PIE_TOP_N);
-        const tail = normalized.slice(PIE_TOP_N);
-        const weighted = tail.every(function (entry) { return typeof entry.solved === 'number' && typeof entry.tries === 'number'; });
-        if (weighted) {
-            const solved = tail.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
-            const tries = tail.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
-            head.push({
-                label: t('otherSlices'),
-                value: solved > 0 ? tries / solved : 0,
-                isOther: true,
-                mergedCount: tail.length,
-                solved: solved,
-                tries: tries
-            });
-        } else {
-            const value = tail.reduce(function (sum, entry) { return sum + entry.value; }, 0);
-            head.push({
-                label: t('otherSlices'),
-                value: value,
-                isOther: true,
-                mergedCount: tail.length
-            });
-        }
-        return head;
+        return pieMerge.mergeEntries(entries, { otherLabel: t('otherSlices') });
     }
 
     function renderPieBody(host, titleText, entries, options) {
@@ -4363,6 +4325,48 @@
         if (!handle) return;
         currentHandle = handle;
         await loadInitial();
+    }
+
+    if (globalThis.__CF_WIDGET_GALLERY__) {
+        const buildAllWidgetLayout = function () {
+            return chartCatalog.map(function (spec) { return { id: spec.id, width: spec.defaultWidth }; });
+        };
+        const buildDefaultWidgetLayout = function () {
+            return chartCatalog.defaultWidgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
+        };
+        globalThis.CFWidgetGallery = {
+            widgetCount: chartCatalog.length,
+            mount: async function (data) {
+                const sample = data && typeof data === 'object' ? data : {};
+                currentHandle = sample.handle || 'gallery';
+                currentSubmissions = normalizeSubmissions(sample.submissions || []);
+                currentAnalytics = processSubmissions(currentSubmissions);
+                currentRatings = normalizeRatings(sample.ratings || []);
+                catalogState.problemsByContest = buildProblemsMap(sample.problemsByContest || {});
+                catalogState.contestsById = buildContestsMap(sample.contests || []);
+                catalogState.loaded = true;
+                catalogState.loading = false;
+                catalogState.error = null;
+                lastRenderedData = null;
+                resetViewState();
+                widgetLayout = buildAllWidgetLayout();
+                persistWidgetLayout();
+                rebuildContestSessions();
+                await redrawCurrent();
+                return currentAnalytics;
+            },
+            showAll: async function () {
+                widgetLayout = buildAllWidgetLayout();
+                persistWidgetLayout();
+                await redrawCurrent();
+            },
+            resetLayout: async function () {
+                widgetLayout = buildDefaultWidgetLayout();
+                persistWidgetLayout();
+                await redrawCurrent();
+            }
+        };
+        return;
     }
 
     if (darkModeQuery) {
