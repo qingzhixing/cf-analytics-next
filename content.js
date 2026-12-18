@@ -1373,14 +1373,15 @@
             ['max', 'metricMax'],
             ['solved', 'metricSolved'],
             ['acRate', 'metricAcRate'],
-            ['contests', 'metricContests']
+            ['contests', 'metricContests'],
+            ['submissions', 'metricSubmissions']
         ].map(function (pair) {
             return {
                 label: t(pair[1]),
                 active: !!growthMetrics[pair[0]],
                 onClick: function () {
                     growthMetrics[pair[0]] = !growthMetrics[pair[0]];
-                    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests) {
+                    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {
                         growthMetrics[pair[0]] = true;
                     }
                     userSettings.growthMetrics = Object.assign({}, growthMetrics);
@@ -2222,8 +2223,8 @@
                 redrawChartCard('weaknessChart');
             });
         }
-        const totalTries = entries.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
-        const totalSolved = entries.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
+        const totalTries = eligible.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
+        const totalSolved = eligible.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
         const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
         if (weaknessView === 'pie') {
             const pieEntries = shown.map(function (entry) {
@@ -2433,10 +2434,13 @@
             if (growthMetrics.acRate) {
                 rows.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>' + deltaHtml(bucket.deltas && bucket.deltas.acRate, bucket.isCurrentPeriod, false, tokens));
             }
-            if (growthMetrics.contests) {
-                rows.push(t('metricContests') + ': ' + bucket.contestCount + ' · VP: ' + bucket.vpCount);
+            if (growthMetrics.submissions) {
+                rows.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));
             }
-            rows.push(t('kpiTotal') + ': ' + bucket.submissionCount);
+            if (growthMetrics.contests) {
+                rows.push(t('metricContests') + ': <b>' + bucket.contestCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.contestCount, bucket.isCurrentPeriod, true, tokens));
+                rows.push(t('modeVp') + ': <b>' + bucket.vpCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.vpCount, bucket.isCurrentPeriod, true, tokens));
+            }
             return rows.join('<br/>');
         };
     }
@@ -2483,6 +2487,16 @@
                 barMaxWidth: 34,
                 itemStyle: { color: tokens.accent, opacity: 0.24 },
                 data: buckets.map(function (bucket) { return bucket.solvedCount; })
+            });
+        }
+        if (growthMetrics.submissions) {
+            series.push({
+                name: t('metricSubmissions'),
+                type: 'bar',
+                yAxisIndex: 1,
+                barMaxWidth: 18,
+                itemStyle: { color: '#90a4ae', opacity: 0.45 },
+                data: buckets.map(function (bucket) { return bucket.submissionCount; })
             });
         }
         if (growthMetrics.contests) {
@@ -3024,13 +3038,15 @@
         card.appendChild(header);
         const meta = document.createElement('div');
         meta.className = 'cf-meta-row';
+        const tokens = getTheme();
         const parts = [];
-        parts.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>');
-        if (bucket.avgProblemRating !== undefined) parts.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>');
-        if (bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) parts.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b>');
-        parts.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>');
-        parts.push(t('kpiTotal') + ': <b>' + bucket.submissionCount + '</b>');
-        if (bucket.contestCount || bucket.vpCount) parts.push(t('kpiContests') + ': <b>' + bucket.contestCount + '</b> · VP: ' + bucket.vpCount);
+        parts.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.solvedCount, bucket.isCurrentPeriod, true, tokens));
+        if (bucket.avgProblemRating !== undefined) parts.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.avgProblemRating, bucket.isCurrentPeriod, false, tokens));
+        if (bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) parts.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.maxProblemRating, bucket.isCurrentPeriod, false, tokens));
+        parts.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>' + deltaHtml(bucket.deltas && bucket.deltas.acRate, bucket.isCurrentPeriod, false, tokens));
+        parts.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));
+        if (bucket.contestCount) parts.push(t('metricContests') + ': <b>' + bucket.contestCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.contestCount, bucket.isCurrentPeriod, true, tokens));
+        if (bucket.vpCount) parts.push(t('modeVp') + ': <b>' + bucket.vpCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.vpCount, bucket.isCurrentPeriod, true, tokens));
         meta.innerHTML = parts.map(function (part) { return '<span>' + part + '</span>'; }).join('');
         card.appendChild(meta);
         if (bucket.maxProblem) {

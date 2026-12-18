@@ -290,3 +290,28 @@ test('categorical charts use three modes, pair card hosts two instances, and old
   assert.match(content, /if \(spec\.kind === 'categorical' \|\| spec\.kind === 'categoricalPair'\) return '400px';/);
   assert.doesNotMatch(content, /spec\.kind === 'segmentedPair'/);
 });
+
+test('growth chart adds submissions and shows deltas for every metric, and weakness average uses eligible tags', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes("['submissions', 'metricSubmissions']"));
+  assert.ok(content.includes("if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {"));
+  assert.match(content, /name: t\('metricSubmissions'\)[\s\S]{0,220}type: 'bar'[\s\S]{0,120}yAxisIndex: 1[\s\S]{0,120}barMaxWidth: 18[\s\S]{0,160}opacity: 0\.45/);
+  assert.match(content, /itemStyle: \{ color: '#90a4ae', opacity: 0\.45 \}/);
+  assert.ok(content.includes("data: buckets.map(function (bucket) { return bucket.submissionCount; })"));
+  assert.ok(!content.includes("rows.push(t('kpiTotal') + ': ' + bucket.submissionCount);"));
+  assert.ok(content.includes("rows.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));"));
+  assert.ok(content.includes("rows.push(t('metricContests') + ': <b>' + bucket.contestCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.contestCount, bucket.isCurrentPeriod, true, tokens));"));
+  assert.ok(content.includes("rows.push(t('modeVp') + ': <b>' + bucket.vpCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.vpCount, bucket.isCurrentPeriod, true, tokens));"));
+
+  assert.ok(content.includes("parts.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.solvedCount, bucket.isCurrentPeriod, true, tokens));"));
+  assert.ok(content.includes("parts.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.avgProblemRating, bucket.isCurrentPeriod, false, tokens));"));
+  assert.ok(content.includes("parts.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.maxProblemRating, bucket.isCurrentPeriod, false, tokens));"));
+  assert.ok(content.includes("parts.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>' + deltaHtml(bucket.deltas && bucket.deltas.acRate, bucket.isCurrentPeriod, false, tokens));"));
+  assert.ok(content.includes("parts.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));"));
+  assert.ok(content.includes("if (bucket.contestCount) parts.push(t('metricContests') + ': <b>' + bucket.contestCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.contestCount, bucket.isCurrentPeriod, true, tokens));"));
+  assert.ok(content.includes("if (bucket.vpCount) parts.push(t('modeVp') + ': <b>' + bucket.vpCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.vpCount, bucket.isCurrentPeriod, true, tokens));"));
+
+  assert.ok(content.includes("const totalTries = eligible.reduce(function (sum, entry) { return sum + entry.tries; }, 0);"));
+  assert.ok(content.includes("const totalSolved = eligible.reduce(function (sum, entry) { return sum + entry.solved; }, 0);"));
+  assert.ok(content.includes("return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };"));
+});
