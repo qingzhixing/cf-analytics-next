@@ -121,6 +121,8 @@
             btnEditLayout: 'Edit layout',
             btnDoneEditing: 'Done editing',
             layoutLibrary: 'Widget library',
+            libraryHint: 'Preview every widget · add the ones you need',
+            widgetOnDashboard: 'On dashboard',
             layoutReset: 'Reset layout',
             layoutHint: 'Drag cards to reorder · choose a width on each card',
             widgetWidth: 'Width',
@@ -299,6 +301,8 @@
             btnEditLayout: '编辑布局',
             btnDoneEditing: '完成编辑',
             layoutLibrary: '控件库',
+            libraryHint: '预览全部控件 · 添加你需要的图表',
+            widgetOnDashboard: '已在仪表盘',
             layoutReset: '重置布局',
             layoutHint: '拖动卡片排序 · 在卡片上调整宽度',
             widgetWidth: '宽度',
@@ -481,6 +485,7 @@
     }
     let layoutEditing = false;
     let dragWidgetId = null;
+    let libraryPreviewCharts = [];
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
@@ -580,6 +585,57 @@
         return '400px';
     }
 
+    function getWidgetIntrinsicHeight(card) {
+        const stored = card.getAttribute('data-cf-intrinsic-height') || '';
+        const parsed = parseFloat(stored);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+        const bar = card.querySelector('.cf-card-edit-bar');
+        const previousHeight = card.style.height;
+        card.style.height = 'auto';
+        const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);
+        card.style.height = previousHeight;
+        return measured;
+    }
+
+    function equalizeWidgetRowHeights() {
+        const dashboard = getDashboardEl();
+        if (!dashboard) return;
+        const cards = Array.prototype.slice.call(dashboard.querySelectorAll('[data-cf-widget-id]'));
+        if (cards.length === 0) return;
+        cards.forEach(function (card) {
+            const intrinsic = getWidgetIntrinsicHeight(card);
+            card.setAttribute('data-cf-base-height', intrinsic + 'px');
+            card.style.height = intrinsic + 'px';
+        });
+        const entries = cards.map(function (card) {
+            const top = card.getBoundingClientRect().top;
+            return { card: card, top: top, height: getWidgetIntrinsicHeight(card) };
+        });
+        const groups = [];
+        entries.forEach(function (entry) {
+            const current = groups.find(function (current) { return Math.abs(entry.top - current.top) <= 2; });
+            if (current) current.entries.push(entry);
+            else groups.push({ top: entry.top, entries: [entry] });
+        });
+        groups.forEach(function (group) {
+            if (group.entries.length < 2) return;
+            const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));
+            group.entries.forEach(function (entry) {
+                entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');
+                entry.card.style.height = rowHeight + 'px';
+            });
+        });
+        cards.forEach(function (card) {
+            const bar = card.querySelector('.cf-card-edit-bar');
+            if (!bar) return;
+            const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');
+            if (Number.isFinite(baseHeight)) card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';
+        });
+        chartInstances.forEach(function (chart) {
+            try { chart.resize(); } catch (err) { /* ignore */ }
+        });
+    }
+
     function yieldToUI() {
         return new Promise(function (resolve) { setTimeout(resolve, 0); });
     }
@@ -602,6 +658,7 @@
         resizeBreakpointTimer = setTimeout(function () {
             resizeBreakpointTimer = null;
             if (exportViewportWidth !== null) return;
+            equalizeWidgetRowHeights();
             if (layoutEditing) syncCardEditBars();
             const compactNow = getEffectiveViewportWidth() < 800;
             const compactBefore = lastCompactViewport;
@@ -756,62 +813,372 @@
         toolbar.appendChild(resetBtn);
     }
 
-    function openLibraryModal() {
+    function closeLibraryModal() {
+        disposeLibraryPreviews();
         const existing = document.getElementById('cf-library-modal');
         if (existing) existing.remove();
+    }
+
+    function disposeLibraryPreviews() {
+        libraryPreviewCharts.forEach(function (chart) {
+            try { chart.dispose(); } catch (err) { /* ignore */ }
+        });
+        libraryPreviewCharts = [];
+    }
+
+    function buildWidgetPreviewOption(spec, tokens) {
+        const axisLabel = { color: tokens.muted, fontSize: 10 };
+        function splitLine() {
+            return { lineStyle: { color: tokens.split } };
+        }
+        function xAxis(labels, extra) {
+            return Object.assign({
+                type: 'category',
+                data: labels,
+                axisLabel: Object.assign({}, axisLabel, { interval: 0, hideOverlap: true }),
+                axisLine: { lineStyle: { color: tokens.border } },
+                axisTick: { show: false }
+            }, extra || {});
+        }
+        function yAxis(extra) {
+            return Object.assign({
+                type: 'value',
+                axisLabel: Object.assign({}, axisLabel),
+                splitLine: splitLine(),
+                axisLine: { show: false },
+                axisTick: { show: false }
+            }, extra || {});
+        }
+        function line(name, data, color, extra) {
+            return Object.assign({
+                name: name,
+                type: 'line',
+                data: data,
+                symbol: 'none',
+                lineStyle: { width: 1.5, color: color },
+                itemStyle: { color: color }
+            }, extra || {});
+        }
+        function pieOption(entries, title) {
+            const colors = pieColors(entries.length);
+            const option = {
+                animation: false,
+                tooltip: { show: false },
+                series: [{
+                    type: 'pie',
+                    radius: ['46%', '72%'],
+                    center: ['50%', '54%'],
+                    label: { show: false },
+                    labelLine: { show: false },
+                    data: entries.map(function (entry, index) {
+                        return { name: entry[0], value: entry[1], itemStyle: { color: colors[index % colors.length] } };
+                    })
+                }]
+            };
+            if (title) {
+                option.title = { text: title, left: 'center', top: 2, textStyle: { color: tokens.muted, fontSize: 10, fontWeight: 'normal' } };
+            }
+            return option;
+        }
+        function verticalBars(entries, colors, horizontal, title) {
+            const labels = entries.map(function (entry) { return entry[0]; });
+            const values = entries.map(function (entry, index) {
+                return { value: entry[1], itemStyle: { color: colors ? colors[index % colors.length] : tokens.accent } };
+            });
+            if (horizontal) {
+                const option = {
+                    animation: false,
+                    tooltip: { show: false },
+                    grid: { left: 56, right: 14, top: title ? 24 : 12, bottom: 20, containLabel: false },
+                    xAxis: yAxis(),
+                    yAxis: {
+                        type: 'category',
+                        inverse: true,
+                        data: labels,
+                        axisLabel: Object.assign({}, axisLabel),
+                        axisLine: { show: false },
+                        axisTick: { show: false }
+                    },
+                    series: [{ type: 'bar', barMaxWidth: 10, data: values }]
+                };
+                if (title) {
+                    option.title = { text: title, left: 'center', top: 2, textStyle: { color: tokens.muted, fontSize: 10, fontWeight: 'normal' } };
+                }
+                return option;
+            }
+            const option = {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 34, right: 14, top: title ? 24 : 12, bottom: 22, containLabel: false },
+                xAxis: xAxis(labels),
+                yAxis: yAxis(),
+                series: [{ type: 'bar', barMaxWidth: 14, data: values }]
+            };
+            if (title) {
+                option.title = { text: title, left: 'center', top: 2, textStyle: { color: tokens.muted, fontSize: 10, fontWeight: 'normal' } };
+            }
+            return option;
+        }
+        const labels = ['1', '2', '3', '4', '5', '6'];
+        if (spec.kind === 'growth') {
+            const option = {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 38, right: 14, top: 14, bottom: 24, containLabel: false },
+                xAxis: xAxis(labels),
+                yAxis: yAxis(),
+                series: []
+            };
+            if (growthSpecHasMetric(spec, 'solved')) {
+                option.series.push({ name: 'Solved', type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.accent }, data: [4, 7, 3, 9, 6, 8] });
+            }
+            if (growthSpecHasMetric(spec, 'submissions')) {
+                option.series.push(line('Submissions', [12, 21, 9, 27, 18, 24], '#90a4ae'));
+            }
+            if (growthSpecHasMetric(spec, 'avg')) {
+                option.series.push(line('Avg', [1100, 1250, 1180, 1400, 1350, 1500], tokens.accent));
+            }
+            if (growthSpecHasMetric(spec, 'max')) {
+                option.series.push(line('Max', [1400, 1600, 1500, 1800, 1750, 1900], '#ff867c'));
+            }
+            if (growthSpecHasMetric(spec, 'acRate')) {
+                option.yAxis.max = 100;
+                option.series.push(line('AC Rate', [42, 55, 48, 63, 58, 71], '#2da44e'));
+            }
+            if (growthSpecHasMetric(spec, 'contests')) {
+                option.series.push({ name: 'Contests', type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.accent }, data: [1, 3, 2, 4, 2, 3] });
+            }
+            return option;
+        }
+        if (spec.kind === 'cumulative') {
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 38, right: 14, top: 14, bottom: 24, containLabel: false },
+                xAxis: xAxis(labels),
+                yAxis: yAxis(),
+                series: [line('Cumulative', [3, 7, 12, 18, 25, 31], tokens.accent, { areaStyle: { color: tokens.accentSoft } })]
+            };
+        }
+        if (spec.kind === 'contestTrajectory') {
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 42, right: 14, top: 14, bottom: 24, containLabel: false },
+                xAxis: xAxis(labels),
+                yAxis: yAxis({ scale: true }),
+                series: [
+                    line('Official', [1400, 1430, 1470, 1520, 1550, 1590], '#2da44e', { symbol: 'circle', symbolSize: 4 }),
+                    line('Simulated', [1380, 1410, 1460, 1500, 1540, 1570], '#ff867c', { lineStyle: { width: 1.5, type: 'dashed', color: '#ff867c' } })
+                ]
+            };
+        }
+        if (spec.kind === 'contestAbility') {
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 34, right: 34, top: 14, bottom: 24, containLabel: false },
+                xAxis: xAxis(['1', '2', '3', '4', '5']),
+                yAxis: [yAxis(), yAxis({ position: 'right', splitLine: { show: false } })],
+                series: [
+                    { name: 'Solved', type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.accent }, data: [3, 5, 4, 6, 7] },
+                    line('Rating', [1450, 1520, 1480, 1600, 1650], '#ff867c', { yAxisIndex: 1, symbol: 'circle', symbolSize: 3 })
+                ]
+            };
+        }
+        if (spec.kind === 'rating') {
+            const entries = [['800', 2], ['1100', 6], ['1400', 9], ['1700', 7], ['2000', 4], ['2300', 1]];
+            if (spec.view === 'pie') return pieOption(entries);
+            return verticalBars(entries, entries.map(function (entry) { return getRatingColor(Number(entry[0])); }), false);
+        }
+        if (spec.kind === 'tagsBar' || spec.kind === 'weakness') {
+            const entries = spec.kind === 'tagsBar'
+                ? [['DP', 18], ['Greedy', 14], ['Math', 11], ['Graph', 8], ['String', 6]]
+                : [['DP', 2.1], ['Greedy', 1.8], ['Math', 1.6], ['Graph', 1.4], ['String', 1.2]];
+            if (spec.view === 'pie') return pieOption(entries);
+            return verticalBars(entries, spec.kind === 'weakness' ? ['#ff867c', '#ffa270', '#ffd95b', '#8e99f3', '#64d8cb'] : null, true);
+        }
+        if (spec.kind === 'langStats') {
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 32, right: 34, top: 14, bottom: 24, containLabel: false },
+                xAxis: xAxis(['C++', 'Py', 'Java', 'C#', 'Rust']),
+                yAxis: [yAxis(), yAxis({ position: 'right', splitLine: { show: false } })],
+                series: [
+                    { name: 'Solved', type: 'bar', barMaxWidth: 14, itemStyle: { color: tokens.accent }, data: [42, 28, 12, 8, 5] },
+                    line('Avg', [1350, 1200, 1150, 1300, 1600], '#ff867c', { yAxisIndex: 1, symbol: 'diamond', symbolSize: 5, lineStyle: { width: 1.5, type: 'dashed', color: '#ff867c' } })
+                ]
+            };
+        }
+        if (spec.kind === 'categorical') {
+            let entries = [];
+            let title = '';
+            if (spec.dataKey === 'verdicts') entries = [['OK', 42], ['WA', 18], ['TLE', 7], ['MLE', 3]];
+            else if (spec.dataKey === 'speedAnalysis' || spec.dataKey === 'attempts') {
+                entries = [[t('try1'), 12], [t('try2'), 8], [t('try3_5'), 5], [t('tryMore'), 2]];
+                title = spec.dataKey === 'attempts' ? t('attempts') : '';
+            } else if (spec.dataKey === 'participantType') {
+                entries = [[t('typeContestant'), 15], [t('typeVirtual'), 8], [t('typePractice'), 4], [t('typeOther'), 1]];
+                title = t('participant');
+            } else if (spec.dataKey === 'errorDiagnosis') {
+                entries = [['WA 1', 9], ['WA 2', 6], ['RE', 4], ['TLE', 2]];
+            } else {
+                entries = [['A', 4], ['B', 2], ['C', 1]];
+            }
+            if (spec.view === 'pie') return pieOption(entries, title);
+            return verticalBars(entries, null, spec.view === 'hBar', title);
+        }
+        if (spec.kind === 'scatter') {
+            const memory = spec.metric === 'memory';
+            const xs = [900, 1100, 1300, 1500, 1700, 1900, 2100, 2300];
+            const ys = memory ? [12000, 18000, 9000, 22000, 15000, 26000, 14000, 20000] : [12, 25, 18, 45, 30, 62, 40, 55];
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 42, right: 14, top: 14, bottom: 24, containLabel: false },
+                xAxis: yAxis({ min: 800, max: 2400 }),
+                yAxis: yAxis({ scale: true }),
+                series: [{
+                    type: 'scatter',
+                    symbolSize: 5,
+                    itemStyle: { color: tokens.accent },
+                    data: xs.map(function (x, index) { return [x, ys[index]]; })
+                }]
+            };
+        }
+        if (spec.kind === 'timeOfDay') {
+            const values = [1, 0, 0, 0, 0, 1, 2, 4, 6, 7, 8, 9, 7, 6, 8, 10, 11, 9, 12, 15, 14, 11, 7, 3];
+            return {
+                animation: false,
+                tooltip: { show: false },
+                grid: { left: 30, right: 12, top: 12, bottom: 22, containLabel: false },
+                xAxis: xAxis(values.map(function (_, index) { return String(index); }), {
+                    axisLabel: { color: tokens.muted, fontSize: 10, interval: 5 }
+                }),
+                yAxis: yAxis(),
+                series: [{ type: 'bar', barMaxWidth: 8, itemStyle: { color: tokens.accent }, data: values }]
+            };
+        }
+        return pieOption([['A', 3], ['B', 2], ['C', 1]]);
+    }
+
+    function createLibraryPreview(spec, host, tokens) {
+        if (spec.kind === 'unsolved') {
+            host.style.display = 'flex';
+            host.style.flexWrap = 'wrap';
+            host.style.alignContent = 'center';
+            host.style.justifyContent = 'center';
+            host.style.gap = '6px';
+            host.style.padding = '10px';
+            ['1873D', '1920E', '2004C', '2105F', '1975C', '2048E'].forEach(function (code) {
+                const chip = document.createElement('span');
+                chip.textContent = code;
+                chip.style.cssText = 'padding: 2px 7px; font-size: 0.78em; border: 1px solid ' + tokens.unsolvedBorder + '; background: ' + tokens.unsolvedBg + '; color: ' + tokens.unsolvedLink + ';';
+                host.appendChild(chip);
+            });
+            return;
+        }
+        if (spec.kind === 'categoricalPair') {
+            const pair = document.createElement('div');
+            pair.style.cssText = 'display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; width: 100%; height: 100%;';
+            host.appendChild(pair);
+            const parts = [
+                Object.assign({}, spec, { kind: 'categorical', dataKey: 'attempts' }),
+                Object.assign({}, spec, { kind: 'categorical', dataKey: 'participantType' })
+            ];
+            parts.forEach(function (part) {
+                const cell = document.createElement('div');
+                cell.style.cssText = 'min-width: 0; height: 100%;';
+                pair.appendChild(cell);
+                const chart = echarts.init(cell);
+                chart.setOption(buildWidgetPreviewOption(part, tokens));
+                libraryPreviewCharts.push(chart);
+            });
+            return;
+        }
+        const chart = echarts.init(host);
+        chart.setOption(buildWidgetPreviewOption(spec, tokens));
+        libraryPreviewCharts.push(chart);
+    }
+
+    function openLibraryModal() {
+        const existing = document.getElementById('cf-library-modal');
+        if (existing) {
+            disposeLibraryPreviews();
+            existing.remove();
+        }
         const tokens = getTheme();
         const overlay = document.createElement('div');
         overlay.id = 'cf-library-modal';
         overlay.style.cssText = 'position: fixed; inset: 0; background: ' + tokens.modalOverlay + '; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 20px;';
         const modal = document.createElement('div');
-        modal.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 8px; padding: 20px; width: min(620px, 100%); max-height: 80vh; overflow: auto; box-sizing: border-box;';
+        modal.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 0; padding: 20px; width: min(1120px, 100%); height: min(840px, calc(100vh - 40px)); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;';
         const heading = document.createElement('h3');
         heading.textContent = t('layoutLibrary');
-        heading.style.cssText = 'margin: 0 0 12px; font-size: 1.15em;';
+        heading.style.cssText = 'margin: 0 0 6px; font-size: 1.15em; flex: 0 0 auto;';
         modal.appendChild(heading);
+        const hint = document.createElement('div');
+        hint.className = 'cf-muted';
+        hint.style.cssText = 'font-size: 0.85em; margin-bottom: 10px; flex: 0 0 auto;';
+        hint.textContent = t('libraryHint');
+        modal.appendChild(hint);
         const list = document.createElement('div');
-        list.style.cssText = 'display: flex; flex-direction: column; gap: 4px;';
-        const hidden = [];
+        list.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; flex: 1 1 auto; padding: 2px;';
+        const previewQueue = [];
         chartCatalog.forEach(function (spec) {
-            if (layoutEntryIndex(spec.id) === -1) hidden.push(spec);
-        });
-        if (hidden.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'cf-muted';
-            empty.style.cssText = 'padding: 12px 0;';
-            empty.textContent = t('libraryEmpty');
-            list.appendChild(empty);
-        }
-        hidden.forEach(function (spec) {
+            const onDashboard = layoutEntryIndex(spec.id) !== -1;
             const row = document.createElement('div');
-            row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid ' + tokens.border + ';';
-            const label = document.createElement('span');
+            row.setAttribute('data-cf-library-card', spec.id);
+            row.style.cssText = 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.background + '; min-width: 0; box-sizing: border-box;';
+            const preview = document.createElement('div');
+            preview.setAttribute('data-cf-library-preview', spec.id);
+            preview.setAttribute('data-cf-preview-kind', spec.kind);
+            preview.style.cssText = 'height: 140px; width: 100%; min-width: 0; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; overflow: hidden; box-sizing: border-box;';
+            row.appendChild(preview);
+            const label = document.createElement('div');
             label.textContent = getSpecTitle(spec);
-            const addBtn = document.createElement('button');
-            addBtn.type = 'button';
-            addBtn.className = 'cf-chip-btn';
-            addBtn.textContent = t('widgetAdd');
-            addBtn.setAttribute('data-cf-library-add', spec.id);
-            addBtn.addEventListener('click', function () { addWidgetToLayout(spec.id); });
+            label.style.cssText = 'font-size: 0.9em; font-weight: bold; line-height: 1.35; flex: 1 1 auto;';
             row.appendChild(label);
-            row.appendChild(addBtn);
+            if (layoutEntryIndex(spec.id) === -1) {
+                const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.className = 'cf-chip-btn';
+                addBtn.textContent = t('widgetAdd');
+                addBtn.setAttribute('data-cf-library-add', spec.id);
+                addBtn.style.cssText = 'align-self: flex-start; padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.card + '; color: ' + tokens.modalText + '; cursor: pointer; border-radius: 0; font-size: 0.85em;';
+                addBtn.addEventListener('click', function () { addWidgetToLayout(spec.id); });
+                row.appendChild(addBtn);
+            } else {
+                const active = document.createElement('span');
+                active.className = 'cf-chip-btn';
+                active.setAttribute('data-cf-library-active', spec.id);
+                active.textContent = t('widgetOnDashboard');
+                active.style.cssText = 'align-self: flex-start; padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.background + '; color: ' + tokens.muted + '; border-radius: 0; font-size: 0.85em;';
+                row.appendChild(active);
+            }
             list.appendChild(row);
+            previewQueue.push({ spec: spec, host: preview });
         });
         modal.appendChild(list);
         const footer = document.createElement('div');
-        footer.style.cssText = 'display: flex; justify-content: flex-end; margin-top: 14px;';
+        footer.style.cssText = 'display: flex; justify-content: flex-end; margin-top: 12px; flex: 0 0 auto;';
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.className = 'cf-chip-btn';
         closeBtn.textContent = t('close');
-        closeBtn.addEventListener('click', function () { overlay.remove(); });
+        closeBtn.style.cssText = 'padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.modalCancelBg + '; color: ' + tokens.modalCancelText + '; cursor: pointer; border-radius: 0; font-size: 0.85em;';
+        closeBtn.addEventListener('click', closeLibraryModal);
         footer.appendChild(closeBtn);
         modal.appendChild(footer);
         overlay.appendChild(modal);
         overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) overlay.remove();
+            if (event.target === overlay) closeLibraryModal();
         });
         document.body.appendChild(overlay);
+        previewQueue.forEach(function (entry) {
+            createLibraryPreview(entry.spec, entry.host, tokens);
+        });
     }
 
     function addWidgetToLayout(id) {
@@ -1240,6 +1607,7 @@
         const width = getWidgetWidth(spec);
         const height = getPlaceholderHeight(spec);
         card.setAttribute('data-cf-base-height', height);
+        card.setAttribute('data-cf-intrinsic-height', height);
         card.style.cssText = 'width: ' + width + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
         const titleText = escapeHtml(getSpecTitle(spec));
         const bodyText = escapeHtml(t('processing'));
@@ -1258,6 +1626,7 @@
         getLayoutSpecs().forEach(function (spec) {
             dashboard.appendChild(createPlaceholder(spec));
         });
+        equalizeWidgetRowHeights();
     }
 
     function createChartContainer(id, widthStr, heightStr) {
@@ -1282,6 +1651,7 @@
             existing.style.flexDirection = 'column';
             if (widgetId) existing.setAttribute('data-cf-widget-id', widgetId);
             existing.setAttribute('data-cf-base-height', finalHeight);
+            existing.setAttribute('data-cf-intrinsic-height', finalHeight);
             return existing;
         }
         const card = document.createElement('div');
@@ -1289,6 +1659,7 @@
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         if (widgetId) card.setAttribute('data-cf-widget-id', widgetId);
         card.setAttribute('data-cf-base-height', finalHeight);
+        card.setAttribute('data-cf-intrinsic-height', finalHeight);
         card.style.cssText = 'width: ' + finalWidth + '; height: ' + finalHeight + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
         panel.appendChild(card);
         return card;
@@ -1319,6 +1690,8 @@
             if (layoutEditing) appendCardEditBar(newCard, spec);
             if (nextSibling && nextSibling.parentNode === dashboard) dashboard.insertBefore(newCard, nextSibling);
             else if (!nextSibling) dashboard.appendChild(newCard);
+            equalizeWidgetRowHeights();
+            if (layoutEditing) syncCardEditBars();
         }
         restoreScrollPosition(scrollY);
         return !!newCard;
@@ -3783,6 +4156,7 @@
                 if (opts.progress || opts.exporting) await yieldToUI();
             }
             if (opts.progress) cleanupPlaceholders(dashboard);
+            equalizeWidgetRowHeights();
             if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();
             if (!opts.exporting && selectedPeriodKey) renderGrowthDrawer(dashboard);
             if (!opts.exporting && selectedSessionId) renderSessionDrawer(dashboard);

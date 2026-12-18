@@ -474,3 +474,51 @@ test('charts initialized directly on cards use a dedicated flex host', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.match(content, /function initChartOn\(dom\) \{[\s\S]*?if \(dom\.hasAttribute\('data-cf-widget-id'\)\) \{[\s\S]*?dom = createCardChartHost\(dom\);/);
 });
+
+test('widgets in the same row share the tallest intrinsic height', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /function getWidgetIntrinsicHeight\(card\) \{/);
+  assert.match(content, /function equalizeWidgetRowHeights\(\) \{/);
+  assert.ok(content.includes("const stored = card.getAttribute('data-cf-intrinsic-height') || '';"));
+  assert.ok(content.includes("card.style.height = 'auto';"));
+  assert.ok(content.includes("const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);"));
+  assert.ok(content.includes("const top = card.getBoundingClientRect().top;"));
+  assert.ok(content.includes('Math.abs(entry.top - current.top) <= 2'));
+  assert.ok(content.includes("const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));"));
+  assert.ok(content.includes("entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');"));
+  assert.ok(content.includes("entry.card.style.height = rowHeight + 'px';"));
+  assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', height);"));
+  assert.ok(content.includes("existing.setAttribute('data-cf-intrinsic-height', finalHeight);"));
+  assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', finalHeight);"));
+  assert.ok(content.includes("getLayoutSpecs().forEach(function (spec) {\n            dashboard.appendChild(createPlaceholder(spec));\n        });\n        equalizeWidgetRowHeights();"));
+  assert.match(content, /if \(opts\.progress\) cleanupPlaceholders\(dashboard\);\s*equalizeWidgetRowHeights\(\);\s*if \(layoutEditing && !opts\.exporting && !opts\.progress\) syncCardEditBars\(\);/);
+  assert.match(content, /equalizeWidgetRowHeights\(\);\s*if \(layoutEditing\) syncCardEditBars\(\);/);
+});
+
+test('widget library previews every widget in a larger modal', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /function closeLibraryModal\(\) \{/);
+  assert.match(content, /function disposeLibraryPreviews\(\) \{/);
+  assert.match(content, /function createLibraryPreview\(spec, host, tokens\) \{/);
+  assert.match(content, /function buildWidgetPreviewOption\(spec, tokens\) \{/);
+  assert.ok(content.includes('let libraryPreviewCharts = [];'));
+  assert.ok(content.includes("width: min(1120px, 100%)"));
+  assert.ok(content.includes("height: min(840px, calc(100vh - 40px))"));
+  assert.ok(content.includes("display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));"));
+  assert.ok(content.includes("row.setAttribute('data-cf-library-card', spec.id);"));
+  assert.ok(content.includes("preview.setAttribute('data-cf-library-preview', spec.id);"));
+  assert.ok(content.includes("height: 140px; width: 100%;"));
+  assert.ok(content.includes("libraryPreviewCharts.push(chart);"));
+  assert.ok(content.includes("libraryPreviewCharts.forEach(function (chart) {"));
+  assert.ok(content.includes("if (spec.kind === 'unsolved') {"));
+  assert.ok(content.includes("if (spec.kind === 'categoricalPair') {"));
+  assert.ok(content.includes('animation: false'));
+  assert.ok(content.includes("libraryHint: 'Preview every widget · add the ones you need',"));
+  assert.ok(content.includes("libraryHint: '预览全部控件 · 添加你需要的图表',"));
+  assert.ok(content.includes("widgetOnDashboard: 'On dashboard',"));
+  assert.ok(content.includes("widgetOnDashboard: '已在仪表盘',"));
+  assert.ok(!content.includes('if (layoutEntryIndex(spec.id) === -1) hidden.push(spec);'));
+  assert.ok(content.includes("const onDashboard = layoutEntryIndex(spec.id) !== -1;"));
+  assert.ok(content.includes("active.setAttribute('data-cf-library-active', spec.id);"));
+  assert.ok(content.includes("addBtn.setAttribute('data-cf-library-add', spec.id);"));
+});

@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16），Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -364,10 +364,23 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 周期粒度胶囊仍为全局状态，切换后通过 `redrawGrowthWidgets` 重绘所有 growth/cumulative 控件；原卡片内指标开关已移除。
 - 验证局限：本轮仅执行 Chrome strict smoke（54 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
+### 11.16 同行控件等高与控件库例图预览（2026-12-18，未发布）
+
+前置说明：在 11.15 的 30 控件单页仪表盘上调整卡片等高与控件库窗口；仍未创建新 tag，历史 `v1.2.0-rc.1`、`v1.1.0`、`v1.0.0` 未移动。
+
+- 自动化：`node --test tests/*.test.mjs` 76/76 通过；`node --check` 覆盖 `content.js`、`popup.js`、`src/*.js`、`scripts/*.mjs`；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：strict smoke 59/59 通过，无控制台错误/warning、无异常、无 dialog。
+  - 占位与成品卡片写入 `data-cf-intrinsic-height`；`getWidgetIntrinsicHeight` 读取固有高度，缺失（如未解决题自动高度）时临时设 `height:auto` 测量并扣减编辑栏高度；`equalizeWidgetRowHeights` 将卡片重置为固有高度，按顶部距离 2px 内分行，取本行最大值写回 `data-cf-base-height` 与行内高度，并在编辑态叠加编辑栏高度、调用 `chart.resize()`。
+  - 等高已接入占位渲染、`renderDashboard` 完成、`redrawChartCard` 单卡重绘及视口/宽度防抖重绘；初始默认 7 控件两行等高、编辑态等高且图表宿主高度不变、Show all 后与添加控件后仍保持等高。
+  - 控件库弹窗扩大为 `width: min(1120px, 100%)`、`height: min(840px, calc(100vh - 40px))`，内容为 `repeat(auto-fill, minmax(240px, 1fr))` 网格与独立滚动列表，展示全部 30 个控件。
+  - 每个控件有 140px 预览：普通控件使用 `buildWidgetPreviewOption` 的静态 ECharts 小图（`animation:false`），未解决题为 DOM 题号标签，尝试/参赛类型双分布为两个并排子图，共 32 个预览图表实例；已在面板的控件显示“已在仪表盘”徽标，其余显示“添加”，添加后弹窗重建并刷新状态；关闭/重开/重建前通过 `disposeLibraryPreviews` 释放实例。
+  - 人工查看 1440×901 截图：弹窗居中、4 列网格、预览与名称/按钮清晰，弹窗高度适配视口且内部滚动正常；新弹窗保持零圆角与平面主题。
+- 验证局限：本轮仅执行 Chrome strict smoke（59 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 30 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；DevTools Console 无错误。
 3. 打开设置切换主题并刷新页面确认设置持久化；切换中英文；执行导出并用看图工具确认长图包含当前可见控件且布局恢复。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
