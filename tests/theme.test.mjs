@@ -315,3 +315,29 @@ test('growth chart adds submissions and shows deltas for every metric, and weakn
   assert.ok(content.includes("const totalSolved = eligible.reduce(function (sum, entry) { return sum + entry.solved; }, 0);"));
   assert.ok(content.includes("return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };"));
 });
+
+test('responsive layout follows the effective viewport, resolves widths per tab, and overrides the viewport for export', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes('let exportViewportWidth = null;'));
+  assert.match(content, /function getEffectiveViewportWidth\(\) \{\s*return exportViewportWidth \|\| window\.innerWidth;\s*\}/);
+  assert.ok(content.includes("const width = getEffectiveViewportWidth() < 800 ? '100%' : spec.width;"));
+  assert.ok(content.includes("const finalWidth = getEffectiveViewportWidth() < 800 ? '100%' : (widthStr || '48%');"));
+  assert.ok(content.includes("const width = getEffectiveViewportWidth() < 800 ? '100%' : (spec.width || '48%');"));
+  assert.doesNotMatch(content, /window\.innerWidth\s*<\s*800/);
+  assert.ok(content.includes('chartCatalog.resolveEffectiveWidths(scoped)'));
+  assert.ok(content.includes('return Object.assign({}, spec, { width: width || spec.width });'));
+  assert.match(content, /function getEnabledSpecs\(\) \{[\s\S]*?chartCatalog\.resolveEffectiveWidths\(scoped\)/);
+  assert.ok(content.includes('let resizeBreakpointTimer = null;'));
+  assert.ok(content.includes('let lastCompactViewport = getEffectiveViewportWidth() < 800;'));
+  assert.ok(content.includes('if (compactNow === compactBefore) return;'));
+  assert.ok(content.includes('if (!currentAnalytics || !currentSubmissions || progressActive) return;'));
+  assert.ok(content.includes('}, 150);'));
+  assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
+  assert.ok(content.includes('const previousExportViewportWidth = exportViewportWidth;'));
+  assert.ok(content.includes('exportViewportWidth = 1200;'));
+  assert.ok(content.includes('exportViewportWidth = previousExportViewportWidth;'));
+  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,1200}await redrawCurrent\(\);/);
+  assert.ok(content.includes("if (spec.kind === 'categorical' || spec.kind === 'categoricalPair') return '400px';"));
+  assert.ok(content.includes("if (pieEntries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px', controls);"));
+  assert.ok((content.match(/getEffectiveViewportWidth\(\) < 800/g) || []).length >= 8);
+});

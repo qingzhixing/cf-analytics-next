@@ -528,8 +528,25 @@
         return '#CCCCCC';
     }
 
+    let exportViewportWidth = null;
+
+    function getEffectiveViewportWidth() {
+        return exportViewportWidth || window.innerWidth;
+    }
+
     function getEnabledSpecs() {
-        return chartCatalog.filter(function (spec) { return spec.always || isChartEnabled(spec.id); });
+        const enabled = chartCatalog.filter(function (spec) { return spec.always || isChartEnabled(spec.id); });
+        const widths = new Map();
+        TABS.forEach(function (tabName) {
+            const scoped = enabled.filter(function (spec) { return spec.tab === tabName; });
+            chartCatalog.resolveEffectiveWidths(scoped).forEach(function (width, id) {
+                widths.set(id, width);
+            });
+        });
+        return enabled.map(function (spec) {
+            const width = widths.get(spec.id);
+            return Object.assign({}, spec, { width: width || spec.width });
+        });
     }
 
     function getPlaceholderHeight(spec) {
@@ -555,10 +572,24 @@
         redrawCurrent();
     }
 
+    let lastCompactViewport = getEffectiveViewportWidth() < 800;
+    let resizeBreakpointTimer = null;
+
     window.addEventListener('resize', function () {
         chartInstances.forEach(function (chart) {
             try { chart.resize(); } catch (err) { /* ignore */ }
         });
+        if (resizeBreakpointTimer) clearTimeout(resizeBreakpointTimer);
+        resizeBreakpointTimer = setTimeout(function () {
+            resizeBreakpointTimer = null;
+            if (exportViewportWidth !== null) return;
+            const compactNow = getEffectiveViewportWidth() < 800;
+            const compactBefore = lastCompactViewport;
+            lastCompactViewport = compactNow;
+            if (compactNow === compactBefore) return;
+            if (!currentAnalytics || !currentSubmissions || progressActive) return;
+            redrawCurrent();
+        }, 150);
     });
 
     // --- 容器与头部 ---
@@ -931,7 +962,7 @@
         card.id = spec.id;
         card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
         card.setAttribute('data-cf-placeholder', 'true');
-        const width = window.innerWidth < 800 ? '100%' : spec.width;
+        const width = getEffectiveViewportWidth() < 800 ? '100%' : spec.width;
         const height = getPlaceholderHeight(spec);
         card.style.cssText = 'width: ' + width + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
         const titleText = escapeHtml(t(spec.labelKey, spec.settingsParams || {}));
@@ -957,7 +988,7 @@
         const tokens = getTheme();
         const panel = renderTargetPanel || document.getElementById('cf-panel-' + currentTab) || document.getElementById('cf-analytics-dashboard');
         if (!panel) return null;
-        const finalWidth = window.innerWidth < 800 ? '100%' : (widthStr || '48%');
+        const finalWidth = getEffectiveViewportWidth() < 800 ? '100%' : (widthStr || '48%');
         const finalHeight = heightStr || '400px';
         let existing = panel.querySelector('#' + id);
         if (existing && existing.getAttribute('data-cf-placeholder') === 'true') {
@@ -1077,6 +1108,7 @@
         const originalTitle = titleEl ? titleEl.textContent : '';
         const originalWidth = wrapper.style.width;
         const originalMaxWidth = wrapper.style.maxWidth;
+        const previousExportViewportWidth = exportViewportWidth;
         const originalHeaderDisplay = headerActions ? headerActions.style.display : '';
         const originalProgressDisplay = progressRow ? progressRow.style.display : '';
         btn.textContent = t('generating');
@@ -1092,6 +1124,7 @@
             if (titleEl) titleEl.textContent = t('titleText') + (currentHandle ? ' @' + currentHandle : '');
             wrapper.style.width = '1200px';
             wrapper.style.maxWidth = '1200px';
+            exportViewportWidth = 1200;
             renderKpiRow();
             renderFilterBanner();
             disposeCharts();
@@ -1116,6 +1149,8 @@
             wrapper.classList.remove('cf-export-mode');
             wrapper.style.width = originalWidth;
             wrapper.style.maxWidth = originalMaxWidth;
+            exportViewportWidth = previousExportViewportWidth;
+            lastCompactViewport = getEffectiveViewportWidth() < 800;
             if (titleEl) titleEl.textContent = originalTitle || t('titleText');
             if (headerActions) headerActions.style.display = originalHeaderDisplay || 'flex';
             if (progressRow) progressRow.style.display = originalProgressDisplay || '';
@@ -1124,10 +1159,14 @@
             btn.style.opacity = originalOpacity;
             updateTabButtons();
             applyActivePanelDisplay();
-            chartInstances.forEach(function (chart) {
-                try { chart.resize(); } catch (err) { /* ignore */ }
-            });
             renderFilterBanner();
+            if (currentAnalytics && currentSubmissions && !progressActive) {
+                await redrawCurrent();
+            } else {
+                chartInstances.forEach(function (chart) {
+                    try { chart.resize(); } catch (err) { /* ignore */ }
+                });
+            }
         }
     }
 
@@ -1881,7 +1920,7 @@
         }
         if (!isSpeed) entries = entries.filter(function (entry) { return entry.value > 0; });
         if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px', controls);
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const axisName = isSpeed ? t('submissions') : t('count');
         const height = view === 'hBar' ? Math.max(400, 96 + entries.length * 26) + 'px' : '400px';
         const chartDom = createChartContainer(spec.id, width, height);
@@ -2014,7 +2053,7 @@
             showEmptyChart(spec.id, titleText, width, '400px', controls);
             return;
         }
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const attemptsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + attempts.length * 26) : (compact ? 240 : 300);
         const participantsHeight = view === 'hBar' ? Math.max(compact ? 180 : 220, 44 + participants.length * 26) : (compact ? 240 : 300);
         const bodyHeight = compact ? attemptsHeight + participantsHeight : (view === 'hBar' ? Math.max(attemptsHeight, participantsHeight) : attemptsHeight);
@@ -2098,7 +2137,7 @@
     function drawTagBarChart(id, titleText, tagsData, width) {
         const tokens = getTheme();
         const allEntries = Object.entries(tagsData || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return (b[1] - a[1]) || a[0].localeCompare(b[0]); });
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const visibleCount = compact ? 8 : 15;
         const controls = [buildTagsViewControls()];
         if (tagsView !== 'pie' && allEntries.length > visibleCount) {
@@ -2204,7 +2243,7 @@
             const avg = Number(raw) || 0;
             return { tag: tag, solved: 0, tries: 0, avg: avg };
         }).filter(function (entry) { return entry.avg > 0; });
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const visibleCount = compact ? 10 : 15;
         const controls = [buildWeaknessViewControls()];
         if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
@@ -2451,7 +2490,7 @@
         const controls = [buildGrowthControls()];
         if (buckets.length === 0) return showEmptyChart(id, titleText, width, '520px', controls);
         const tokens = getTheme();
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const card = createChartContainer(id, width, '520px');
         if (!card) return;
         resetCard(card);
@@ -2867,7 +2906,7 @@
         });
         if (buckets.length === 0) return showEmptyChart(id, titleText, width, '580px', controls);
         const tokens = getTheme();
-        const compact = window.innerWidth < 800;
+        const compact = getEffectiveViewportWidth() < 800;
         const labels = buckets.map(function (bucket) { return (bucket.hasGapBefore ? '// ' : '') + bucket.label; });
         const metric = contestAbilityMetric;
         const tierDefs = [
@@ -3464,7 +3503,7 @@
         const title = t(spec.labelKey, params);
         const raw = analytics ? analytics[spec.dataKey] : undefined;
         const data = spec.localizeKeys ? localizeData(raw) : raw;
-        const width = spec.width || '48%';
+        const width = getEffectiveViewportWidth() < 800 ? '100%' : (spec.width || '48%');
         switch (spec.kind) {
             case 'growth':
                 drawGrowthChart(spec.id, title, width);
