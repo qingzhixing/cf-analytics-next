@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布候选（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20），Firefox 对当前单页界面的回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20），Firefox 对当前单页界面的回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -424,6 +424,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 本候选（manifest 保持 `1.2.0`，tag `v1.2.0-rc.2`）打包 11.14–11.19 的单页控件仪表盘功能：默认 7 个/共 33 个控件、带实时例图的 1120×840 控件库、布局编辑与同行等高、四个周期成长控件、拆分后的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮；`v1.2.0-rc.1` 的初始三 Tab 构建保留为历史候选。
 - 自动化：`node --test tests/*.test.mjs` 84/84 通过（补充 v1.2.0-rc.2 发布说明断言）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
 - 浏览器：沿用 11.14–11.19 在当前代码上的 Chrome 158 strict smoke 记录（50/50、54/54、59/59、60/60、22/22、18/18，均无控制台错误/warning/异常/dialog）；离线测试页 33 个控件、32 个 ECharts canvas、14 个未解决题 DOM 标签，难度饼图 16 桶输出 14 片、Other=13/410=3.17% 并在图例展开 3 项，标签饼图不生成 Other。
+- 发布结果：2026-12-19 tag `v1.2.0-rc.2`（annotated tag 对象 `012ece96908b4d4e81508d4663599d2866a68de9`，指向提交 `39e8b3c7d88250f9700333bb923d12d653143c14`）已推送；Actions run `50348964386` 成功（build 23s、publish 13s、`submit-amo` skipped、AMO 隐私政策步骤 skipped，无 AMO/商店上传），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.2 （2026-12-18T17:25:14Z 发布）；资产 `cf-analytics-next-1.2.0-rc.2.zip`（454,796 B）、`cf-analytics-next-1.2.0-rc.2-source.zip`（896,065 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；manifest 保持 `1.2.0`，历史 tag 未移动。
 - 验证局限：Firefox 162.0.1 的 11.11 记录针对 `v1.2.0-rc.1` 三 Tab 构建；当前单页控件界面的 Firefox 与真实 Edge 回归仍待补，稳定 `v1.2.0` 发布前需完成 Firefox 回归。本候选只发布 GitHub prerelease，不提交 AMO、Chrome Web Store 或 Microsoft Edge Add-ons。
 
 ## 12. 后续手动验收步骤（建议）
