@@ -223,10 +223,16 @@
                 const prevMaxRating = previous.maxProblem ? Number(previous.maxProblem.rating) : undefined;
                 const maxDelta = makeDelta(maxProblem ? Number(maxProblem.rating) : undefined, prevMaxRating, 0);
                 const acDelta = makeDelta(acRate, previous.acRate, 1);
+                const submissionDelta = makeDelta(bucket.submissionCount, previous.submissionCount, 0);
+                const contestDelta = makeDelta(bucket.contestCount, previous.contestCount, 0);
+                const vpDelta = makeDelta(bucket.vpCount, previous.vpCount, 0);
                 if (solvedDelta) deltas.solvedCount = solvedDelta;
                 if (avgDelta) deltas.avgProblemRating = avgDelta;
                 if (maxDelta) deltas.maxProblemRating = maxDelta;
                 if (acDelta) deltas.acRate = acDelta;
+                if (submissionDelta) deltas.submissionCount = submissionDelta;
+                if (contestDelta) deltas.contestCount = contestDelta;
+                if (vpDelta) deltas.vpCount = vpDelta;
             }
             const out = {
                 bucketKey: range.bucketKey,

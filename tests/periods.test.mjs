@@ -160,7 +160,10 @@ test('buildActiveBuckets computes active periods, ratings, deltas and gaps', () 
     solvedCount: { diff: -2, direction: 'down' },
     avgProblemRating: { diff: 500, direction: 'up' },
     maxProblemRating: { diff: 300, direction: 'up' },
-    acRate: { diff: 20, direction: 'up' }
+    acRate: { diff: 20, direction: 'up' },
+    submissionCount: { diff: -3, direction: 'down' },
+    contestCount: { diff: 0, direction: 'flat' },
+    vpCount: { diff: -1, direction: 'down' }
   });
 
   const cumulative = periods.buildCumulativeSeries(buckets);

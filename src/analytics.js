@@ -7,6 +7,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    const ANALYTICS_VERSION = 2;
+
     function calculateMaxStreak(submissions) {
         if (!Array.isArray(submissions) || submissions.length === 0) return 0;
 
@@ -44,6 +46,7 @@
         const sortedSubmissions = [...submissions].sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
 
         const res = {
+            analyticsVersion: ANALYTICS_VERSION,
             rating: {},
             tags: {},
             lang: {},
@@ -174,8 +177,8 @@
                         acRatingsTimeline.push({ date: date, rating: problem.rating });
                     }
 
-                    // Tag weakness analysis
-                    if (problem.tags) {
+                    // Tag weakness analysis excludes first-try solves.
+                    if (problem.tags && pState.tries > 1) {
                         problem.tags.forEach(tag => {
                             if (!tagTriesAgg[tag]) tagTriesAgg[tag] = { tries: 0, ac: 0 };
                             tagTriesAgg[tag].tries += pState.tries;
@@ -245,5 +248,5 @@
         return res;
     }
 
-    return { processSubmissions, calculateMaxStreak };
+    return { processSubmissions, calculateMaxStreak, ANALYTICS_VERSION };
 });

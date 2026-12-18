@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { processSubmissions, calculateMaxStreak } = require('../src/analytics.js');
+const { processSubmissions, calculateMaxStreak, ANALYTICS_VERSION } = require('../src/analytics.js');
 
 const baseSec = Date.UTC(2024, 0, 15, 2, 0, 0) / 1000;
 
@@ -103,6 +103,8 @@ test('processSubmissions aggregates all analytics without mutating the input arr
 
     const res = processSubmissions(input);
 
+    assert.equal(ANALYTICS_VERSION, 2);
+    assert.equal(res.analyticsVersion, 2);
     assert.deepEqual(input.map(item => item.creationTimeSeconds), originalOrder);
 
     assert.equal(res.stats.totalSubmissions, 7);
@@ -139,11 +141,9 @@ test('processSubmissions aggregates all analytics without mutating the input arr
         [4096, 1600, '300C'],
     ]);
     assert.deepEqual(res.movingAverage.map(item => item[1]), [800, 1000, 1200]);
-    assert.deepEqual(res.tagAttemptsAvg, { greedy: 1, dp: 2, graphs: 1 });
+    assert.deepEqual(res.tagAttemptsAvg, { dp: 3 });
     assert.deepEqual(res.tagStats, {
-        greedy: { solved: 1, tries: 1, avg: 1 },
-        dp: { solved: 2, tries: 4, avg: 2 },
-        graphs: { solved: 1, tries: 1, avg: 1 },
+        dp: { solved: 1, tries: 3, avg: 3 },
     });
     assert.deepEqual(res.langDifficulty, { 'GNU C++17': 1200, 'PyPy 3': 1200 });
 });
