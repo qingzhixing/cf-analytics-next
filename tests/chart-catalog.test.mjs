@@ -7,8 +7,8 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'growthChart', 'contestAbility', 'cumulativeChart', 'contestTrajectory',
-    'ratingChart', 'tagsChart', 'weaknessChart', 'langChart',
+    'growthChart', 'contestAbility', 'contestTrajectory',
+    'cumulativeChart', 'ratingChart', 'tagsChart', 'weaknessChart', 'langChart',
     'verdictChart', 'speedChart', 'attemptsParticipantChart', 'errorDiagChart',
     'performanceChart', 'memoryChart', 'timeOfDayChart', 'unsolvedChart',
 ];
@@ -44,6 +44,9 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.id === 'growthChart').tab, 'growth');
     assert.equal(catalog.find(item => item.id === 'contestAbility').tab, 'growth');
     assert.equal(catalog.find(item => item.id === 'contestTrajectory').tab, 'profile');
+    assert.equal(catalog.find(item => item.id === 'cumulativeChart').tab, 'profile');
+    assert.equal(catalog.filter(item => item.tab === 'growth').length, 2);
+    assert.equal(catalog.filter(item => item.tab === 'profile').length, 14);
     assert.equal(catalog.find(item => item.id === 'weaknessChart').dataKey, 'tagStats');
     assert.equal(catalog.indexOf(catalog.find(item => item.id === 'weaknessChart')), catalog.indexOf(catalog.find(item => item.id === 'tagsChart')) + 1);
 });

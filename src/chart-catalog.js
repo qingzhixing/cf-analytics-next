@@ -10,8 +10,8 @@
     return [
         { id: 'growthChart', labelKey: 'growthTrend', kind: 'growth', dataKey: 'periods', width: '100%', tab: 'growth' },
         { id: 'contestAbility', labelKey: 'contestAbility', kind: 'contestAbility', dataKey: 'contest', width: '100%', tab: 'growth' },
-        { id: 'cumulativeChart', labelKey: 'cumulativeSolved', kind: 'cumulative', dataKey: 'periods', width: '100%', tab: 'growth' },
         { id: 'contestTrajectory', labelKey: 'contestTrajectory', kind: 'contestTrajectory', dataKey: 'contest', width: '100%', tab: 'profile' },
+        { id: 'cumulativeChart', labelKey: 'cumulativeSolved', kind: 'cumulative', dataKey: 'periods', width: '100%', tab: 'profile' },
         { id: 'ratingChart', labelKey: 'ratings', kind: 'bar', dataKey: 'rating', width: '100%', tab: 'profile' },
         { id: 'tagsChart', labelKey: 'tags', kind: 'tagsBar', dataKey: 'tags', width: '100%', tab: 'profile' },
         { id: 'weaknessChart', labelKey: 'weakness', kind: 'weakness', dataKey: 'tagStats', width: '100%', tab: 'profile' },

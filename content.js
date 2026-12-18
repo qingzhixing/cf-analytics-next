@@ -100,7 +100,7 @@
             genErrorAlert: 'Failed to generate image. Please try again.',
             maRating: 'Moving Avg Rating (20)',
             weakness: 'Weakness Analysis (Average Tries per Tag)',
-            weaknessSubtitle: 'Top {shown} of {total} tags · ≥{min} solved · 1.0 = first-try AC',
+            weaknessSubtitle: 'All {shown} tags · ≥{min} solved · 1.0 = first-try AC · scroll to view',
             weaknessSolvedShort: 'solved',
             weaknessAvg: 'Average tries',
             weaknessSolved: 'Solved problems',
@@ -260,7 +260,7 @@
             genErrorAlert: '生成图片失败，请重试。',
             maRating: '20题移动平均 Rating',
             weakness: '弱点分析 (各标签平均尝试次数)',
-            weaknessSubtitle: '前 {shown} / 共 {total} 个标签 · 至少 {min} 题 · 1.0 = 首次通过',
+            weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 1.0 = 首次通过 · 滚动查看',
             weaknessSolvedShort: '题',
             weaknessAvg: '平均尝试次数',
             weaknessSolved: '已解决题目',
@@ -414,6 +414,10 @@
         }
     }
 
+    function saveUserSettings() {
+        try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
+    }
+
     const chartInstances = [];
     let userSettings = loadSettings();
     let lastRenderedData = null;
@@ -422,17 +426,28 @@
     let currentHandle = '';
     let currentRatings = [];
     let contestSessions = [];
-    let currentTab = 'growth';
-    let growthGranularity = 'month';
+    const GRANULARITY_OPTIONS = ['14d', 'month', 'quarter'];
+    const CONTEST_MODE_OPTIONS = ['contest', 'vp', 'all'];
+    const ABILITY_METRIC_OPTIONS = ['ratings', 'speed', 'oneShot', 'liveUpsolve'];
+    let currentTab = TABS.indexOf(userSettings.activeTab) !== -1 ? userSettings.activeTab : 'growth';
+    let growthGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.growthGranularity) !== -1 ? userSettings.growthGranularity : 'month';
     const growthMetrics = { avg: true, max: true, solved: true, acRate: false, contests: false };
-    let contestAbilityMode = 'all';
-    let contestAbilityGranularity = 'month';
-    let contestAbilityMetric = 'ratings';
-    let contestTrajectoryMode = 'all';
+    if (userSettings.growthMetrics && typeof userSettings.growthMetrics === 'object') {
+        Object.keys(growthMetrics).forEach(function (key) {
+            if (typeof userSettings.growthMetrics[key] === 'boolean') growthMetrics[key] = userSettings.growthMetrics[key];
+        });
+    }
+    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests) growthMetrics.avg = true;
+    let contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestAbilityMode) !== -1 ? userSettings.contestAbilityMode : 'all';
+    let contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.contestAbilityGranularity) !== -1 ? userSettings.contestAbilityGranularity : 'month';
+    let contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(userSettings.contestAbilityMetric) !== -1 ? userSettings.contestAbilityMetric : 'ratings';
+    let contestTrajectoryMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestTrajectoryMode) !== -1 ? userSettings.contestTrajectoryMode : 'all';
     let tagsView = userSettings.tagsChartView === 'pie' ? 'pie' : 'bar';
+    let weaknessView = userSettings.weaknessChartView === 'pie' ? 'pie' : 'bar';
     let timeFilter = null;
     let selectedPeriodKey = null;
     let selectedSessionId = null;
+    let renderTargetPanel = null;
     let catalogState = { loaded: false, loading: false, error: null, problemsByContest: new Map(), contestsById: new Map() };
     let catalogPromise = null;
     let progressActive = false;
@@ -736,7 +751,7 @@
                 userSettings[checkbox.getAttribute('data-cf-setting-id')] = checkbox.checked;
             });
             userSettings.theme = select.value;
-            try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
+            saveUserSettings();
             overlay.remove();
             redrawCurrent();
         });
@@ -882,7 +897,7 @@
 
     function createChartContainer(id, widthStr, heightStr) {
         const tokens = getTheme();
-        const panel = document.getElementById('cf-panel-' + currentTab) || document.getElementById('cf-analytics-dashboard');
+        const panel = renderTargetPanel || document.getElementById('cf-panel-' + currentTab) || document.getElementById('cf-analytics-dashboard');
         if (!panel) return null;
         const finalWidth = window.innerWidth < 800 ? '100%' : (widthStr || '48%');
         const finalHeight = heightStr || '400px';
@@ -931,15 +946,62 @@
         });
     }
 
+    function restoreScrollPosition(scrollY) {
+        if (!Number.isFinite(scrollY)) return;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo(0, Math.min(scrollY, maxScroll));
+    }
+
+    function redrawChartCard(id) {
+        const safeId = String(id || '');
+        const spec = getEnabledSpecs().find(function (item) { return item.id === safeId; });
+        if (!spec) return false;
+        const panel = document.getElementById('cf-panel-' + spec.tab);
+        if (!panel) return false;
+        const oldCard = panel.querySelector('#' + safeId);
+        if (!oldCard || oldCard.getAttribute('data-cf-placeholder') === 'true') return false;
+        const scrollY = window.scrollY;
+        const nextSibling = oldCard.nextSibling;
+        disposeCharts(oldCard);
+        oldCard.remove();
+        const analytics = spec.tab === 'profile' ? getDisplayAnalytics() : currentAnalytics;
+        const previousTarget = renderTargetPanel;
+        renderTargetPanel = panel;
+        try {
+            drawSpec(spec, analytics, {});
+        } finally {
+            renderTargetPanel = previousTarget;
+        }
+        const newCard = panel.querySelector('#' + safeId);
+        if (newCard) {
+            if (nextSibling && nextSibling.parentNode === panel) panel.insertBefore(newCard, nextSibling);
+            else if (!nextSibling) panel.appendChild(newCard);
+        }
+        restoreScrollPosition(scrollY);
+        return !!newCard;
+    }
+
+    function redrawChartCardOrTab(id, tab) {
+        if (redrawChartCard(id)) return;
+        renderTab(tab, { progress: false }).catch(function (err) { console.error(err); });
+    }
+
     async function switchTab(tab) {
         if (TABS.indexOf(tab) === -1) return;
         if (progressActive) return;
         if (currentTab === tab) return;
+        const scrollY = window.scrollY;
         currentTab = tab;
+        userSettings.activeTab = tab;
+        saveUserSettings();
         updateTabButtons();
         applyActivePanelDisplay();
-        if (!currentAnalytics || !currentSubmissions) return;
-        await renderTab(tab, { progress: false });
+        if (!currentAnalytics || !currentSubmissions) {
+            restoreScrollPosition(scrollY);
+            return;
+        }
+        await renderTab(tab, { progress: false, scrollY: scrollY });
+        restoreScrollPosition(scrollY);
     }
 
     // --- 导出（临时展开所有面板） ---
@@ -1230,17 +1292,21 @@
 
     function buildGrowthControls() {
         const row = buildControlsRow();
-        appendChipGroup(row, t('granularityLabel'), ['14d', 'month', 'quarter'].map(function (granularity) {
+        appendChipGroup(row, t('granularityLabel'), GRANULARITY_OPTIONS.map(function (granularity) {
             return {
                 label: granularityLabel(granularity),
                 active: growthGranularity === granularity,
                 onClick: function () {
                     if (growthGranularity === granularity) return;
                     growthGranularity = granularity;
+                    userSettings.growthGranularity = growthGranularity;
+                    saveUserSettings();
                     selectedPeriodKey = null;
                     if (timeFilter && timeFilter.source === 'click') timeFilter = null;
+                    const drawer = document.getElementById('cf-growth-drawer');
+                    if (drawer) drawer.remove();
                     renderFilterBanner();
-                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                    redrawChartCardOrTab('growthChart', 'growth');
                 }
             };
         }));
@@ -1259,7 +1325,9 @@
                     if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests) {
                         growthMetrics[pair[0]] = true;
                     }
-                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                    userSettings.growthMetrics = Object.assign({}, growthMetrics);
+                    saveUserSettings();
+                    redrawChartCardOrTab('growthChart', 'growth');
                 }
             };
         }));
@@ -1280,8 +1348,12 @@
                 onClick: function () {
                     if (contestTrajectoryMode === pair[0]) return;
                     contestTrajectoryMode = pair[0];
+                    userSettings.contestTrajectoryMode = contestTrajectoryMode;
+                    saveUserSettings();
                     selectedSessionId = null;
-                    renderTab('profile', { progress: false }).catch(function (err) { console.error(err); });
+                    const drawer = document.getElementById('cf-session-drawer');
+                    if (drawer) drawer.remove();
+                    redrawChartCardOrTab('contestTrajectory', 'profile');
                 }
             };
         }));
@@ -1290,29 +1362,29 @@
 
     function buildAbilityControls() {
         const topRow = buildControlsRow();
-        appendChipGroup(topRow, t('contestModeLabel'), [
-            ['contest', 'modeContest'],
-            ['vp', 'modeVp'],
-            ['all', 'modeAll']
-        ].map(function (pair) {
+        appendChipGroup(topRow, t('contestModeLabel'), CONTEST_MODE_OPTIONS.map(function (mode) {
             return {
-                label: t(pair[1]),
-                active: contestAbilityMode === pair[0],
+                label: t(mode === 'contest' ? 'modeContest' : (mode === 'vp' ? 'modeVp' : 'modeAll')),
+                active: contestAbilityMode === mode,
                 onClick: function () {
-                    if (contestAbilityMode === pair[0]) return;
-                    contestAbilityMode = pair[0];
-                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                    if (contestAbilityMode === mode) return;
+                    contestAbilityMode = mode;
+                    userSettings.contestAbilityMode = contestAbilityMode;
+                    saveUserSettings();
+                    redrawChartCardOrTab('contestAbility', 'growth');
                 }
             };
         }));
-        appendChipGroup(topRow, t('granularityLabel'), ['14d', 'month', 'quarter'].map(function (granularity) {
+        appendChipGroup(topRow, t('granularityLabel'), GRANULARITY_OPTIONS.map(function (granularity) {
             return {
                 label: granularityLabel(granularity),
                 active: contestAbilityGranularity === granularity,
                 onClick: function () {
                     if (contestAbilityGranularity === granularity) return;
                     contestAbilityGranularity = granularity;
-                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                    userSettings.contestAbilityGranularity = contestAbilityGranularity;
+                    saveUserSettings();
+                    redrawChartCardOrTab('contestAbility', 'growth');
                 }
             };
         }));
@@ -1329,14 +1401,16 @@
                 onClick: function () {
                     if (contestAbilityMetric === pair[0]) return;
                     contestAbilityMetric = pair[0];
-                    renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+                    userSettings.contestAbilityMetric = contestAbilityMetric;
+                    saveUserSettings();
+                    redrawChartCardOrTab('contestAbility', 'growth');
                 }
             };
         }));
         return [topRow, metricRow];
     }
 
-    function buildTagsViewControls() {
+    function buildViewSwitchControls(currentView, onSelect) {
         const row = buildControlsRow();
         appendChipGroup(row, t('chartTypeLabel'), [
             ['bar', 'chartBar'],
@@ -1344,17 +1418,32 @@
         ].map(function (pair) {
             return {
                 label: t(pair[1]),
-                active: tagsView === pair[0],
+                active: currentView === pair[0],
                 onClick: function () {
-                    if (tagsView === pair[0]) return;
-                    tagsView = pair[0];
-                    userSettings.tagsChartView = tagsView;
-                    try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
-                    renderTab(currentTab, { progress: false }).catch(function (err) { console.error(err); });
+                    if (currentView === pair[0]) return;
+                    onSelect(pair[0]);
                 }
             };
         }));
         return row;
+    }
+
+    function buildTagsViewControls() {
+        return buildViewSwitchControls(tagsView, function (view) {
+            tagsView = view;
+            userSettings.tagsChartView = tagsView;
+            saveUserSettings();
+            redrawChartCardOrTab('tagsChart', 'profile');
+        });
+    }
+
+    function buildWeaknessViewControls() {
+        return buildViewSwitchControls(weaknessView, function (view) {
+            weaknessView = view;
+            userSettings.weaknessChartView = weaknessView;
+            saveUserSettings();
+            redrawChartCardOrTab('weaknessChart', 'profile');
+        });
     }
 
     // --- 基础图表 ---
@@ -1460,7 +1549,7 @@
         });
     }
 
-    function drawPieCard(id, titleText, entries, width, height, extraControls) {
+    function drawPieCard(id, titleText, entries, width, height, extraControls, options) {
         const tokens = getTheme();
         const card = createChartContainer(id, width, height);
         if (!card) return;
@@ -1480,10 +1569,10 @@
             const row = document.createElement('div');
             row.style.cssText = 'display: flex; align-items: flex-start; gap: 7px; font-size: 0.82em; color: ' + tokens.text + '; line-height: 1.35;';
             const swatch = document.createElement('span');
-            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; border: 1px solid rgba(0,0,0,0.25); box-sizing: border-box;';
+            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; border: 2px solid ' + tokens.axis + '; box-sizing: border-box;';
             const text = document.createElement('span');
             text.style.cssText = 'min-width: 0; word-break: break-word;';
-            text.textContent = entry[0] + ' : ' + entry[1];
+            text.textContent = options && typeof options.legendFormatter === 'function' ? options.legendFormatter(entry) : entry[0] + ' : ' + entry[1];
             row.appendChild(swatch);
             row.appendChild(text);
             legendList.appendChild(row);
@@ -1498,7 +1587,7 @@
             animation: false,
             color: sliceColors,
             title: getTitleStyle(titleText, tokens),
-            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'item', formatter: '{b} : {c} ({d}%)' }),
+            tooltip: Object.assign({}, getTooltipStyle(tokens), { trigger: 'item', formatter: options && typeof options.tooltipFormatter === 'function' ? options.tooltipFormatter : '{b} : {c} ({d}%)' }),
             legend: { show: false },
             series: [{
                 name: titleText,
@@ -1506,7 +1595,7 @@
                 radius: ['42%', '70%'],
                 center: ['50%', '56%'],
                 avoidLabelOverlap: true,
-                itemStyle: { borderWidth: 0 },
+                itemStyle: { borderWidth: 2, borderColor: tokens.axis },
                 label: { show: false },
                 labelLine: { show: false },
                 emphasis: { scale: false },
@@ -1678,6 +1767,7 @@
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
+        const maxSolved = Math.max.apply(null, allEntries.map(function (entry) { return entry[1]; }).concat([1]));
         const visibleCount = compact ? 8 : 15;
         const zoomEnd = allEntries.length > visibleCount ? (visibleCount / allEntries.length) * 100 : 100;
         const subtext = t('tagsSubtitle', { total: allEntries.length });
@@ -1728,7 +1818,7 @@
             }),
             grid: { left: '3%', right: compact ? 44 : 78, top: 54, bottom: '3%', containLabel: true },
             dataZoom: dataZoom,
-            xAxis: valueAxis(tokens, { minInterval: 1 }),
+            xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { min: 0, max: maxSolved }),
             yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: allEntries.map(function (entry) { return entry[0]; }),
@@ -1759,25 +1849,82 @@
             const avg = Number(raw) || 0;
             return { tag: tag, solved: 0, tries: 0, avg: avg };
         }).filter(function (entry) { return entry.avg > 0; });
-        if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px');
+        const controls = [buildWeaknessViewControls()];
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
         const countAtLeast = function (min) { return entries.filter(function (entry) { return entry.solved >= min; }).length; };
         const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);
         const eligible = entries.filter(function (entry) { return entry.solved >= minSolved; });
         eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0); });
+        if (eligible.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
         const compact = window.innerWidth < 800;
-        const shown = eligible.slice(0, compact ? 10 : 15);
+        const shown = eligible;
         const tokens = getTheme();
-        const chartDom = createChartContainer(id, width, '480px');
-        const myChart = initChartOn(chartDom);
-        if (!myChart) return;
         const totalTries = entries.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
         const totalSolved = entries.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
         const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
+        if (weaknessView === 'pie') {
+            const pieEntries = shown.map(function (entry) { return [entry.tag, Number(entry.avg.toFixed(2))]; });
+            drawPieCard(id, titleText, pieEntries, width, '480px', controls, {
+                legendFormatter: function (entry) { return entry[0] + ' : ' + entry[1].toFixed(2) + '×'; },
+                tooltipFormatter: function (params) {
+                    const entry = shown.find(function (item) { return item.tag === params.name; }) || shown[params.dataIndex];
+                    if (!entry) return '';
+                    return [
+                        '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(entry.tag) + '</div>',
+                        t('weaknessAvg') + ': <b>' + entry.avg.toFixed(2) + '×</b>',
+                        t('weaknessSolved') + ': ' + entry.solved,
+                        t('weaknessTries') + ': ' + entry.tries,
+                        t('weaknessExtra') + ': ' + Math.max(0, entry.tries - entry.solved)
+                    ].join('<br/>');
+                }
+            });
+            return;
+        }
+        const chartDom = createChartContainer(id, width, '480px');
+        if (!chartDom) return;
+        resetCard(chartDom);
+        appendCardControls(chartDom, controls);
+        const host = createCardChartHost(chartDom);
+        const myChart = initChartOn(host);
+        if (!myChart) return;
         const maxAvg = Math.max.apply(null, shown.map(function (entry) { return entry.avg; }).concat([overallAvg, 1]));
         const axisMax = Math.max(1.2, Math.ceil(maxAvg * 10) / 10);
         const yData = shown.map(function (entry) { return entry.tag; });
         const barData = shown.map(function (entry) { return { value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }; });
         const xAxisBase = valueAxis(tokens);
+        const visibleCount = compact ? 10 : 15;
+        const zoomEnd = shown.length > visibleCount ? (visibleCount / shown.length) * 100 : 100;
+        const dataZoom = shown.length > visibleCount ? [
+            {
+                type: 'slider',
+                yAxisIndex: 0,
+                filterMode: 'filter',
+                right: compact ? 2 : 6,
+                top: 60,
+                bottom: 12,
+                width: 12,
+                start: 0,
+                end: zoomEnd,
+                zoomLock: true,
+                brushSelect: false,
+                showDetail: false,
+                showDataShadow: false,
+                borderColor: tokens.border,
+                fillerColor: 'rgba(128,214,255,0.18)',
+                handleSize: '100%'
+            },
+            {
+                type: 'inside',
+                yAxisIndex: 0,
+                filterMode: 'filter',
+                start: 0,
+                end: zoomEnd,
+                zoomLock: false,
+                zoomOnMouseWheel: false,
+                moveOnMouseWheel: true,
+                moveOnMouseMove: true
+            }
+        ] : [];
         myChart.setOption({
             animation: false,
             title: Object.assign({}, getTitleStyle(titleText, tokens), {
@@ -1791,7 +1938,7 @@
                 formatter: function (params) {
                     const first = Array.isArray(params) ? params[0] : params;
                     if (!first) return '';
-                    const entry = shown[first.dataIndex];
+                    const entry = shown.find(function (item) { return item.tag === first.name; }) || shown[first.dataIndex];
                     if (!entry) return '';
                     return [
                         '<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(entry.tag) + '</div>',
@@ -1803,6 +1950,7 @@
                 }
             }),
             grid: { left: '3%', right: compact ? 76 : 132, top: 52, bottom: '3%', containLabel: true },
+            dataZoom: dataZoom,
             xAxis: Object.assign({}, xAxisBase, {
                 min: 1,
                 max: axisMax,
@@ -1825,7 +1973,7 @@
                     fontWeight: 'bold',
                     color: tokens.text,
                     formatter: function (params) {
-                        const entry = shown[params.dataIndex];
+                        const entry = shown.find(function (item) { return item.tag === params.name; }) || shown[params.dataIndex];
                         if (!entry) return '';
                         const avgText = entry.avg.toFixed(2) + '×';
                         return compact ? avgText : avgText + ' · ' + entry.solved + ' ' + t('weaknessSolvedShort');
@@ -1895,7 +2043,7 @@
         }
         selectedSessionId = null;
         renderFilterBanner();
-        renderTab('growth', { progress: false }).catch(function (err) { console.error(err); });
+        renderTab(currentTab, { progress: false }).catch(function (err) { console.error(err); });
     }
 
     function growthTooltipFormatter(buckets, tokens) {
@@ -3024,6 +3172,8 @@
         const panel = document.getElementById('cf-panel-' + tab);
         if (!panel) return;
         const previousTab = currentTab;
+        const requestedScroll = opts.scrollY === undefined || opts.scrollY === null ? NaN : Number(opts.scrollY);
+        const scrollY = !opts.exporting ? (Number.isFinite(requestedScroll) ? requestedScroll : window.scrollY) : null;
         let preserve = !!opts.preservePlaceholders;
         try {
             if (tabNeedsCatalog(tab) && !catalogState.loaded && !opts.exporting && !opts.skipCatalogEnsure) {
@@ -3051,7 +3201,7 @@
             if (tabNeedsCatalog(tab) && catalogState.error && !opts.exporting) appendCatalogError(panel, tab);
             renderKpiRow();
             renderFilterBanner();
-            if (tab === 'growth') growthBuckets = getActiveGrowthBuckets();
+            growthBuckets = getActiveGrowthBuckets();
             const analytics = tab === 'profile' ? getDisplayAnalytics() : currentAnalytics;
             const specs = getEnabledSpecs().filter(function (spec) { return spec.tab === tab; });
             for (let i = 0; i < specs.length; i += 1) {
@@ -3062,7 +3212,7 @@
                 if (opts.progress || opts.exporting) await yieldToUI();
             }
             if (opts.progress) cleanupPlaceholders(panel);
-            if (tab === 'growth' && selectedPeriodKey) renderGrowthDrawer(panel);
+            if (selectedPeriodKey && (tab === 'growth' || !opts.exporting)) renderGrowthDrawer(panel);
             if (tab === 'profile' && selectedSessionId) renderSessionDrawer(panel);
         } catch (err) {
             console.error('Failed to render tab ' + tab, err);
@@ -3080,11 +3230,14 @@
                 applyActivePanelDisplay();
                 updateTabButtons();
             }
+            if (scrollY !== null) restoreScrollPosition(scrollY);
         }
     }
 
     async function redrawCurrent(options) {
         const opts = options || {};
+        const requestedScroll = opts.scrollY === undefined || opts.scrollY === null ? NaN : Number(opts.scrollY);
+        const scrollY = !opts.exporting ? (Number.isFinite(requestedScroll) ? requestedScroll : window.scrollY) : null;
         try {
             initDashboardContainer();
             const wrapper = document.getElementById('cf-analytics-wrapper');
@@ -3094,9 +3247,11 @@
             rebuildContestSessions();
             renderKpiRow();
             renderFilterBanner();
-            await renderTab(currentTab, Object.assign({ progress: false }, opts));
+            await renderTab(currentTab, Object.assign({ progress: false }, opts, { scrollY: scrollY }));
         } catch (err) {
             console.error('Failed to redraw dashboard', err);
+        } finally {
+            if (scrollY !== null) restoreScrollPosition(scrollY);
         }
     }
 
