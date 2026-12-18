@@ -7,17 +7,16 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'growthChart', 'cumulativeChart', 'contestTrajectory', 'contestAbility',
-    'ratingChart', 'tagsChart', 'langChart', 'langDiffChart',
-    'verdictChart', 'attemptsChart', 'participantChart', 'speedChart',
-    'errorDiagChart', 'performanceChart', 'memoryChart', 'timeOfDayChart',
-    'weaknessChart', 'unsolvedChart',
+    'growthChart', 'contestAbility', 'cumulativeChart', 'contestTrajectory',
+    'ratingChart', 'tagsChart', 'weaknessChart', 'langChart',
+    'verdictChart', 'speedChart', 'attemptsParticipantChart', 'errorDiagChart',
+    'performanceChart', 'memoryChart', 'timeOfDayChart', 'unsolvedChart',
 ];
 
 test('chart catalog preserves render order and contract', () => {
-    assert.equal(catalog.length, 18);
+    assert.equal(catalog.length, 16);
     assert.deepEqual(catalog.map(item => item.id), expectedIds);
-    assert.equal(new Set(catalog.map(item => item.id)).size, 18);
+    assert.equal(new Set(catalog.map(item => item.id)).size, 16);
 
     for (const item of catalog) {
         assert.ok(item.id);
@@ -32,17 +31,21 @@ test('chart catalog preserves render order and contract', () => {
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'performance').metric, 'time');
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'memoryPerformance').metric, 'memory');
     assert.deepEqual(catalog.find(item => item.id === 'unsolvedChart').settingsParams, { n: '?' });
-    assert.equal(catalog.find(item => item.id === 'attemptsChart').localizeKeys, true);
+    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').kind, 'segmentedPair');
+    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'attemptsParticipantChart').labelKey, 'attemptsParticipant');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').localizeKeys, true);
     assert.equal(catalog.find(item => item.id === 'tagsChart').width, '100%');
-    assert.equal(catalog.find(item => item.id === 'langDiffChart').width, '49%');
-    assert.equal(catalog.find(item => item.id === 'langDiffChart').kind, 'langDiff');
+    assert.equal(catalog.find(item => item.id === 'langChart').width, '100%');
+    assert.equal(catalog.find(item => item.id === 'langChart').kind, 'langStats');
     assert.equal(catalog.find(item => item.id === 'errorDiagChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'growthChart').width, '100%');
     assert.equal(catalog.find(item => item.id === 'tagsChart').kind, 'tagsBar');
     assert.equal(catalog.find(item => item.id === 'growthChart').tab, 'growth');
-    assert.equal(catalog.find(item => item.id === 'contestTrajectory').tab, 'contest');
+    assert.equal(catalog.find(item => item.id === 'contestAbility').tab, 'growth');
+    assert.equal(catalog.find(item => item.id === 'contestTrajectory').tab, 'profile');
     assert.equal(catalog.find(item => item.id === 'weaknessChart').dataKey, 'tagStats');
+    assert.equal(catalog.indexOf(catalog.find(item => item.id === 'weaknessChart')), catalog.indexOf(catalog.find(item => item.id === 'tagsChart')) + 1);
 });
 
 test('half-width charts pair up without leaving an orphan row', () => {
@@ -64,7 +67,7 @@ test('every chart is configurable and optional', () => {
     assert.deepEqual(always, []);
 
     const settingsItems = catalog.filter(item => !item.always);
-    assert.equal(settingsItems.length, 18);
+    assert.equal(settingsItems.length, 16);
     assert.ok(settingsItems.every(item => item.dataKey && item.width && item.tab));
 });
 

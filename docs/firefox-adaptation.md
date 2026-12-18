@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，再次通过双浏览器 smoke（见 11.11）。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab，当前版本的 Chrome smoke 见 11.12，Firefox 回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -188,7 +188,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11；两 Tab 布局与图表交互调整（未发布）的 Chrome 回归见 11.12。
 
 ### 11.1 自动化
 
@@ -314,12 +314,24 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 验证局限：真实 `https://codeforces.com/profile/*` 页面在本机仍被 Cloudflare 挑战拦截，双浏览器均通过本地 mock 页面验证真实 Codeforces API 与扩展渲染；真实 CF 页面的 DOM 结构、侧边栏/页脚关系仍需正式发布前/后人工复核。Firefox 内容脚本运行在隔离世界，页面脚本无法读取 ECharts option，图表 option、点击周期/VP 点、brush 框选等交互由 Chrome 冒烟覆盖；Firefox 覆盖 DOM/canvas/导出/缓存/响应式。
 - 发布记录（2026-12-18）：提交 `40f5ce4ddea92918921a2562a3b0725d9ba6c8d3` 已打 `v1.2.0-rc.1`（tag 对象 `a8849b9167948e1368f7b0b3f8299ada0ee5a143`，未移动历史 tag）；Actions run `50209334695` 成功（build 28s、publish 7s、`submit-amo` skipped、隐私政策 PATCH skipped，AMO 与 Chrome/Edge 均未收到上传）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.1 ，资产 `cf-analytics-next-1.2.0-rc.1.zip`（441,246 B，SHA-256 `c70fa9353c0c56d151a619aba997de0a89f3f0247530223957df21ed320417d6`）、`cf-analytics-next-1.2.0-rc.1-source.zip`（804,017 B，SHA-256 `192a778fdda7377fd59e1873a07bf485fc68e5e1ae42b6dead611bd50480dc02`）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO 版本 6877813 与历史 tag 未动，稳定 `v1.2.0` 尚未发布。
 
+### 11.12 两 Tab 布局与图表交互调整（2026-12-18，未发布）
+
+前置说明：在 `v1.2.0-rc.1` 之后按用户反馈将仪表盘从三 Tab 整合为两 Tab（周期数据 / 全局画像），共 16 张可配置图表；这些改动尚未创建 `v1.2.0-rc.2` 或稳定版 tag，历史 `v1.2.0-rc.1`、`v1.1.0` 与 `v1.0.0` tag 未移动。
+
+- 自动化：`node --test tests/*.test.mjs` 65/65 通过；`node --check content.js popup.js src/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：60/60 项冒烟检查通过，控制台无错误、无 dialog。
+  - 仅 `Periodic Data` / `Profile` 两 Tab；8 项 KPI；周期数据 3 卡（周期成长/赛时能力/累计解题），控件全部内嵌对应卡片（周期卡 1 行 8 胶囊，能力卡 2 行 6+4，轨迹卡 1 行 3），无顶部全局控件。
+  - 全局画像 13 卡：轨迹、Rating、标签、弱点、语言题量与平均难度、判定、速度、尝试与参赛类型、错误诊断、时间/内存散点、时段、未解决题；弱点与标签相邻；语言图双轴（26 项题量 bar + 22 项平均难度 line）；尝试次数与参赛类型合并为双列分段条。
+  - 标签图 39 个标签全显示，柱状图 `dataZoom` 为垂直方向，滚轮平移 range（slider + inside，inside `zoomLock: false`、`zoomOnMouseWheel: false`、`moveOnMouseWheel: true`）；可切饼图（39 行滚动图例）并切回柱状图。能力模式/粒度/指标与轨迹模式互不影响。
+  - 导出 `Codeforces_Analytics_Next_tourist.png`（2,400×12,714，2,965,731 B）后恢复 Profile、14 canvas（周期 3 + 画像 11）、标题/按钮/宽度/进度行并移除导出样式；设置 16 项；900px 重载仅请求 `user.status?handle=tourist&from=1&count=100` 与 `user.rating` 并复用 catalog；420px 无横向溢出（卡片 347px）。
+- 验证局限：本轮仅执行 Chrome 冒烟；Firefox 162.0.1 的 11.11 记录针对三 Tab 的 `v1.2.0-rc.1` 构建，不能代表当前两 Tab 实现。正式发布前需用当前代码补齐 Firefox 回归（至少覆盖两 Tab、标签滚动/柱饼切换、合并图卡、导出、900px 增量与 500px 最小窗口）。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI、成长 / 赛时竞技 / 全局画像三个 Tab 与 18 张图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI、周期数据 / 全局画像两个 Tab 与 16 张图表、统计摘要、未解决问题列表、布局与滚动正常；DevTools Console 无错误。
 3. 打开设置关闭任意图表并刷新页面，确认设置持久化；切换中英文；执行导出并用看图工具确认长图完整。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始候选，仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 尚未发布，待候选验证通过后再推送稳定 tag 自动提交 AMO 并创建正式 GitHub Release。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变，不可覆盖。
+7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，仅作为 GitHub prerelease 发布，不提交任何商店；主分支当前两 Tab 调整尚未发布新候选，待补齐 Firefox 等验证后再发布下一 RC/稳定版。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变，不可覆盖。

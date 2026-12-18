@@ -86,9 +86,9 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /entry\[0\] \+ ' : ' \+ entry\[1\]/);
   assert.match(content, /overflow-y: auto/);
   assert.match(content, /legend: \{ show: false \}/);
-  assert.match(content, /function drawLangDifficultyChart\(/);
-  assert.match(content, /case 'langDiff':/);
-  assert.match(content, /drawLangDifficultyChart\(spec\.id, title, data, width\)/);
+  assert.match(content, /function drawLangStatsChart\(/);
+  assert.match(content, /case 'langStats':/);
+  assert.match(content, /drawLangStatsChart\(spec\.id, title, analytics \? analytics\.lang : \{\}, analytics \? analytics\.langDifficulty : \{\}, width\)/);
   assert.match(content, /interval: entries\.length <= 6 \? 0 : 'auto'/);
   assert.match(content, /rotate: entries\.length > 8 \? 28 : 0,/);
   assert.match(content, /if \(progressActive\) return;/);
