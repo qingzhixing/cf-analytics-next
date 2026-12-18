@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const catalog = require('../src/chart-catalog.js');
 
 const expectedIds = [
-    'growthChart', 'contestAbility',
+    'growthVolumeChart', 'growthRatingChart', 'growthAcRateChart', 'growthContestsChart', 'contestAbility',
     'ratingChartBar', 'ratingChartPie',
     'tagsChartBar', 'tagsChartPie',
     'weaknessChartBar', 'weaknessChartPie',
@@ -20,7 +20,7 @@ const expectedIds = [
 ];
 
 const expectedDefaults = [
-    { id: 'growthChart', width: 'full' },
+    { id: 'growthVolumeChart', width: 'full' },
     { id: 'ratingChartBar', width: 'half' },
     { id: 'tagsChartBar', width: 'half' },
     { id: 'cumulativeChart', width: 'full' },
@@ -40,9 +40,9 @@ const viewItems = [
 ];
 
 test('chart catalog lists independent widgets in display order', () => {
-    assert.equal(catalog.length, 27);
+    assert.equal(catalog.length, 30);
     assert.deepEqual(catalog.map(item => item.id), expectedIds);
-    assert.equal(new Set(catalog.map(item => item.id)).size, 27);
+    assert.equal(new Set(catalog.map(item => item.id)).size, 30);
 
     for (const item of catalog) {
         assert.ok(item.id);
@@ -54,6 +54,15 @@ test('chart catalog lists independent widgets in display order', () => {
         assert.equal(item.tab, undefined, `${item.id} should not keep tabs`);
         assert.equal(item.always, undefined, `${item.id} should be optional`);
     }
+
+    const growthSpecs = catalog.filter(item => item.kind === 'growth');
+    assert.deepEqual(growthSpecs.map(item => item.id), [
+        'growthVolumeChart', 'growthRatingChart', 'growthAcRateChart', 'growthContestsChart',
+    ]);
+    assert.deepEqual(growthSpecs.map(item => item.metrics), [
+        ['solved', 'submissions'], ['avg', 'max'], ['acRate'], ['contests'],
+    ]);
+    for (const spec of growthSpecs) assert.equal(spec.dataKey, 'periods');
 
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'performance').metric, 'time');
     assert.equal(catalog.find(item => item.kind === 'scatter' && item.dataKey === 'memoryPerformance').metric, 'memory');
@@ -99,13 +108,20 @@ test('width presets and persisted layout normalization are deterministic', () =>
         { id: 'tagsChartPie', width: 'full' },
         { id: 'missingWidget', width: 'full' },
         null,
-        { id: 'growthChart', width: 'bogus' },
+        { id: 'growthVolumeChart', width: 'bogus' },
         'bad',
     ];
     assert.deepEqual(catalog.normalizeWidgetLayout(raw), [
         { id: 'tagsChartPie', width: 'third' },
-        { id: 'growthChart', width: 'full' },
+        { id: 'growthVolumeChart', width: 'full' },
     ]);
+    assert.deepEqual(catalog.normalizeWidgetLayout([{ id: 'growthChart', width: 'half' }]), [
+        { id: 'growthVolumeChart', width: 'half' },
+    ]);
+    assert.deepEqual(catalog.normalizeWidgetLayout([
+        { id: 'growthChart', width: 'full' },
+        { id: 'growthVolumeChart', width: 'half' },
+    ]), [{ id: 'growthVolumeChart', width: 'full' }]);
     assert.equal(catalog.normalizeWidgetLayout(null), null);
     assert.equal(catalog.normalizeWidgetLayout('x'), null);
     assert.deepEqual(catalog.normalizeWidgetLayout([]), []);

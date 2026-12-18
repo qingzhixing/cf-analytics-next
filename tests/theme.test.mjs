@@ -190,8 +190,10 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /const \{ processSubmissions, ANALYTICS_VERSION \} = globalThis\.CFAnalytics;/);
   assert.match(content, /function normalizeLanguage\(value\)/);
   assert.match(content, /currentLang = normalizeLanguage\(userSettings\.language\);/);
-  assert.match(content, /const growthMetrics = \{ avg: true, max: true, solved: true, acRate: false, contests: false, submissions: true \};/);
-  assert.match(content, /!growthMetrics\.submissions/);
+  assert.match(content, /function growthSpecHasMetric\(spec, key\)/);
+  assert.match(content, /growthVolumeChart: 'growthChart',/);
+  assert.doesNotMatch(content, /const growthMetrics =/);
+  assert.doesNotMatch(content, /userSettings\.growthMetrics =/);
   assert.match(content, /let tagsChartShowAll = userSettings\.tagsChartShowAll;/);
   assert.match(content, /let weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
   assert.match(content, /let widgetLayout = chartCatalog\.normalizeWidgetLayout\(userSettings\.widgetLayout\);/);
@@ -409,10 +411,26 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok((content.match(/getEffectiveViewportWidth\(\) < 800/g) || []).length >= 6);
 });
 
-test('growth chart draws weekly submissions as a line and shows deltas for every metric while weakness uses eligible tags', () => {
+test('growth widgets split series into independent charts and weekly submissions stays a line', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.ok(content.includes("['submissions', 'metricSubmissions']"));
-  assert.ok(content.includes("if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {"));
+  assert.match(content, /function growthSpecHasMetric\(spec, key\)/);
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'submissions')) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'solved')) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'avg')) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'max')) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'acRate')) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'contests')) {"));
+  assert.doesNotMatch(content, /growthMetrics\.(solved|avg|max|acRate|contests|submissions)/);
+  assert.doesNotMatch(content, /appendChipGroup\(row, t\('metricLabel'\)/);
+  assert.match(content, /function growthTooltipFormatter\(buckets, tokens, spec\)/);
+  assert.ok(content.includes('formatter: growthTooltipFormatter(buckets, tokens, spec)'));
+  assert.match(content, /function drawGrowthChart\(spec, titleText, width\)/);
+  assert.match(content, /const hasRating = growthSpecHasMetric\(spec, 'avg'\) \|\| growthSpecHasMetric\(spec, 'max'\);/);
+  assert.match(content, /const hasCount = growthSpecHasMetric\(spec, 'solved'\) \|\| growthSpecHasMetric\(spec, 'submissions'\) \|\| growthSpecHasMetric\(spec, 'contests'\);/);
+  assert.match(content, /const hasAcRate = growthSpecHasMetric\(spec, 'acRate'\);/);
+  assert.match(content, /function redrawGrowthWidgets\(\)/);
+  assert.ok(content.includes("if (spec.kind === 'growth' || spec.kind === 'cumulative') redrawChartCard(spec.id);"));
+  assert.match(content, /drawGrowthChart\(spec, title, width\);/);
   assert.match(content, /name: t\('metricSubmissions'\)[\s\S]{0,160}type: 'line'[\s\S]{0,160}lineStyle: \{ width: 1\.5, color: '#90a4ae' \}[\s\S]{0,120}itemStyle: \{ color: '#90a4ae' \},[\s\S]{0,120}symbol: 'none',/);
   assert.doesNotMatch(content, /name: t\('metricSubmissions'\)[\s\S]{0,160}type: 'bar'/);
   assert.ok(content.includes("data: buckets.map(function (bucket) { return bucket.submissionCount; })"));

@@ -353,10 +353,21 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
   - 窄视口（600px）所有控件整宽；有效视口跨 800px 时 150ms 防抖重绘；导出在有效视口 1200px 下重绘当前布局（PNG 宽 2400px），隐藏编辑控件并在结束后恢复布局与编辑模式。
 - 验证局限：本轮仅执行 Chrome strict smoke（50 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
 
+### 11.15 周成长控件拆分（2026-12-18，未发布）
+
+前置说明：在 11.14 的单页控件仪表盘上继续拆分周成长图；仍未创建新 tag，历史 `v1.2.0-rc.1`、`v1.1.0`、`v1.0.0` 未移动。
+
+- 自动化：`node --test tests/*.test.mjs` 74/74 通过；`node --check` 覆盖 `content.js`、`popup.js`、`src/*.js`、`scripts/*.mjs`；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：strict smoke 54/54 通过，无控制台错误/warning、无异常、无 dialog。
+  - `src/chart-catalog.js` 由 27 项扩展为 30 项：`growthVolumeChart`（solved/submissions）、`growthRatingChart`（avg/max）、`growthAcRateChart`（acRate）、`growthContestsChart`（contests）；默认布局仍为 7 项且首项为 `growthVolumeChart`，其余三个成长控件在控件库中。`normalizeWidgetLayout` 将旧布局里的 `growthChart` 迁移为 `growthVolumeChart`。
+  - 每个成长控件的 Y 轴按自身指标动态构建：解题与提交趋势为单计数轴（提交数仍为 `#90a4ae` 折线，yAxisIndex 0，宽 1.5，symbol none）；难度趋势为单难度轴（平均/最大难度两条线）；AC 率趋势为右侧 0–100% 轴；参赛趋势为单计数轴柱状。tooltip 只列出该控件声明的指标。
+  - 周期粒度胶囊仍为全局状态，切换后通过 `redrawGrowthWidgets` 重绘所有 growth/cumulative 控件；原卡片内指标开关已移除。
+- 验证局限：本轮仅执行 Chrome strict smoke（54 项）与 Node 自动化；Firefox 及真实 Edge 回归仍待补，下一候选发布前需重新回归。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 7 个控件（首项为解题与提交趋势）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；DevTools Console 无错误。
 3. 打开设置切换主题并刷新页面确认设置持久化；切换中英文；执行导出并用看图工具确认长图包含当前可见控件且布局恢复。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。

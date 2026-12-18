@@ -16,7 +16,10 @@
     };
 
     const catalog = [
-        { id: 'growthChart', labelKey: 'growthTrend', kind: 'growth', dataKey: 'periods', defaultWidth: 'full' },
+        { id: 'growthVolumeChart', labelKey: 'growthVolume', kind: 'growth', dataKey: 'periods', defaultWidth: 'full', metrics: ['solved', 'submissions'] },
+        { id: 'growthRatingChart', labelKey: 'growthRating', kind: 'growth', dataKey: 'periods', defaultWidth: 'full', metrics: ['avg', 'max'] },
+        { id: 'growthAcRateChart', labelKey: 'growthAcRate', kind: 'growth', dataKey: 'periods', defaultWidth: 'full', metrics: ['acRate'] },
+        { id: 'growthContestsChart', labelKey: 'growthContests', kind: 'growth', dataKey: 'periods', defaultWidth: 'full', metrics: ['contests'] },
         { id: 'contestAbility', labelKey: 'contestAbility', kind: 'contestAbility', dataKey: 'contest', defaultWidth: 'full' },
         { id: 'ratingChartBar', labelKey: 'ratings', kind: 'rating', dataKey: 'rating', view: 'bar', viewLabelKey: 'chartBar', defaultWidth: 'half' },
         { id: 'ratingChartPie', labelKey: 'ratings', kind: 'rating', dataKey: 'rating', view: 'pie', viewLabelKey: 'chartPie', defaultWidth: 'half' },
@@ -50,8 +53,12 @@
         byId[item.id] = item;
     });
 
+    const legacyWidgetIds = {
+        growthChart: 'growthVolumeChart'
+    };
+
     const defaultWidgetLayout = [
-        { id: 'growthChart', width: 'full' },
+        { id: 'growthVolumeChart', width: 'full' },
         { id: 'ratingChartBar', width: 'half' },
         { id: 'tagsChartBar', width: 'half' },
         { id: 'cumulativeChart', width: 'full' },
@@ -71,7 +78,8 @@
         const entries = [];
         raw.forEach(function (item) {
             if (!item || typeof item !== 'object') return;
-            const id = String(item.id || '');
+            let id = String(item.id || '');
+            if (!byId[id] && legacyWidgetIds[id]) id = legacyWidgetIds[id];
             const spec = byId[id];
             if (!spec || seen.has(id)) return;
             seen.add(id);

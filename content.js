@@ -138,7 +138,10 @@
             themeLight: 'Light',
             themeDark: 'Dark',
             statsSummary: 'Statistics Summary',
-            growthTrend: 'Periodic Growth Trend',
+            growthVolume: 'Solved & Submissions Trend',
+            growthRating: 'Problem Rating Trend',
+            growthAcRate: 'AC Rate Trend',
+            growthContests: 'Contest Activity',
             cumulativeSolved: 'Cumulative Solved Trend',
             contestTrajectory: 'Rating & Performance',
             contestAbility: 'Contest Ability by Period',
@@ -146,8 +149,8 @@
             granMonth: 'Monthly',
             granQuarter: 'Quarterly',
             granularityLabel: 'Granularity',
-            metricLabel: 'Metrics',
             contestModeLabel: 'Mode',
+            metricLabel: 'Metrics',
             metricAvg: 'Avg Rating',
             metricMax: 'Max Rating',
             metricSolved: 'Solved',
@@ -313,7 +316,10 @@
             themeLight: '浅色',
             themeDark: '深色',
             statsSummary: '数据总览',
-            growthTrend: '周期成长趋势',
+            growthVolume: '解题与提交趋势',
+            growthRating: '难度趋势',
+            growthAcRate: 'AC 率趋势',
+            growthContests: '参赛趋势',
             cumulativeSolved: '累计解题趋势',
             contestTrajectory: 'Rating 与单场表现',
             contestAbility: '周期赛时战力',
@@ -321,8 +327,8 @@
             granMonth: '月度',
             granQuarter: '季度',
             granularityLabel: '粒度',
-            metricLabel: '指标',
             contestModeLabel: '模式',
+            metricLabel: '指标',
             metricAvg: '平均难度',
             metricMax: '最高难度',
             metricSolved: '题量',
@@ -458,7 +464,7 @@
     if (typeof userSettings.tagsChartShowAll !== 'boolean') userSettings.tagsChartShowAll = false;
     if (typeof userSettings.weaknessChartShowAll !== 'boolean') userSettings.weaknessChartShowAll = false;
     const LEGACY_WIDGET_FLAGS = {
-        growthChart: 'growthChart',
+        growthVolumeChart: 'growthChart',
         ratingChartBar: 'ratingChart',
         tagsChartBar: 'tagsChart',
         cumulativeChart: 'cumulativeChart',
@@ -485,18 +491,6 @@
     const CONTEST_MODE_OPTIONS = ['contest', 'vp', 'all'];
     const ABILITY_METRIC_OPTIONS = ['ratings', 'speed', 'oneShot', 'liveUpsolve'];
     let growthGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.growthGranularity) !== -1 ? userSettings.growthGranularity : 'month';
-    const growthMetrics = { avg: true, max: true, solved: true, acRate: false, contests: false, submissions: true };
-    if (userSettings.growthMetrics && typeof userSettings.growthMetrics === 'object') {
-        Object.keys(growthMetrics).forEach(function (key) {
-            if (typeof userSettings.growthMetrics[key] === 'boolean') growthMetrics[key] = userSettings.growthMetrics[key];
-        });
-    }
-    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {
-        growthMetrics.avg = true;
-        growthMetrics.max = true;
-        growthMetrics.solved = true;
-        growthMetrics.submissions = true;
-    }
     let contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestAbilityMode) !== -1 ? userSettings.contestAbilityMode : 'all';
     let contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.contestAbilityGranularity) !== -1 ? userSettings.contestAbilityGranularity : 'month';
     let contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(userSettings.contestAbilityMetric) !== -1 ? userSettings.contestAbilityMetric : 'ratings';
@@ -1628,6 +1622,16 @@
         return host;
     }
 
+    function growthSpecHasMetric(spec, key) {
+        return !!spec && Array.isArray(spec.metrics) && spec.metrics.indexOf(key) !== -1;
+    }
+
+    function redrawGrowthWidgets() {
+        getLayoutSpecs().forEach(function (spec) {
+            if (spec.kind === 'growth' || spec.kind === 'cumulative') redrawChartCard(spec.id);
+        });
+    }
+
     function buildGrowthControls() {
         const row = buildControlsRow();
         appendChipGroup(row, t('granularityLabel'), GRANULARITY_OPTIONS.map(function (granularity) {
@@ -1644,29 +1648,7 @@
                     const drawer = document.getElementById('cf-growth-drawer');
                     if (drawer) drawer.remove();
                     renderFilterBanner();
-                    redrawChartCard('growthChart');
-                }
-            };
-        }));
-        appendChipGroup(row, t('metricLabel'), [
-            ['avg', 'metricAvg'],
-            ['max', 'metricMax'],
-            ['solved', 'metricSolved'],
-            ['acRate', 'metricAcRate'],
-            ['contests', 'metricContests'],
-            ['submissions', 'metricSubmissions']
-        ].map(function (pair) {
-            return {
-                label: t(pair[1]),
-                active: !!growthMetrics[pair[0]],
-                onClick: function () {
-                    growthMetrics[pair[0]] = !growthMetrics[pair[0]];
-                    if (!growthMetrics.avg && !growthMetrics.max && !growthMetrics.solved && !growthMetrics.acRate && !growthMetrics.contests && !growthMetrics.submissions) {
-                        growthMetrics[pair[0]] = true;
-                    }
-                    userSettings.growthMetrics = Object.assign({}, growthMetrics);
-                    saveUserSettings();
-                    redrawChartCard('growthChart');
+                    redrawGrowthWidgets();
                 }
             };
         }));
@@ -2620,7 +2602,7 @@
         redrawCurrent().catch(function (err) { console.error(err); });
     }
 
-    function growthTooltipFormatter(buckets, tokens) {
+    function growthTooltipFormatter(buckets, tokens, spec) {
         return function (params) {
             const list = Array.isArray(params) ? params : [params];
             if (!list.length) return '';
@@ -2629,22 +2611,22 @@
             const rows = [];
             rows.push('<div style="font-weight:bold;margin-bottom:4px;">' + escapeHtml(bucket.label) +
                 (bucket.isCurrentPeriod ? ' <span style="color:' + tokens.muted + ';">(' + escapeHtml(t('inProgress')) + ')</span>' : '') + '</div>');
-            if (growthMetrics.solved) {
+            if (growthSpecHasMetric(spec, 'solved')) {
                 rows.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.solvedCount, bucket.isCurrentPeriod, true, tokens));
             }
-            if (growthMetrics.avg && bucket.avgProblemRating !== undefined) {
+            if (growthSpecHasMetric(spec, 'avg') && bucket.avgProblemRating !== undefined) {
                 rows.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.avgProblemRating, bucket.isCurrentPeriod, false, tokens));
             }
-            if (growthMetrics.max && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {
+            if (growthSpecHasMetric(spec, 'max') && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {
                 rows.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b> ' + escapeHtml(bucket.maxProblem.name || '') + deltaHtml(bucket.deltas && bucket.deltas.maxProblemRating, bucket.isCurrentPeriod, false, tokens));
             }
-            if (growthMetrics.acRate) {
+            if (growthSpecHasMetric(spec, 'acRate')) {
                 rows.push(t('metricAcRate') + ': <b>' + Number(bucket.acRate).toFixed(1) + '%</b>' + deltaHtml(bucket.deltas && bucket.deltas.acRate, bucket.isCurrentPeriod, false, tokens));
             }
-            if (growthMetrics.submissions) {
+            if (growthSpecHasMetric(spec, 'submissions')) {
                 rows.push(t('metricSubmissions') + ': <b>' + bucket.submissionCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.submissionCount, bucket.isCurrentPeriod, true, tokens));
             }
-            if (growthMetrics.contests) {
+            if (growthSpecHasMetric(spec, 'contests')) {
                 rows.push(t('metricContests') + ': <b>' + bucket.contestCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.contestCount, bucket.isCurrentPeriod, true, tokens));
                 rows.push(t('modeVp') + ': <b>' + bucket.vpCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.vpCount, bucket.isCurrentPeriod, true, tokens));
             }
@@ -2652,7 +2634,11 @@
         };
     }
 
-    function drawGrowthChart(id, titleText, width) {
+    function drawGrowthChart(spec, titleText, width) {
+        const id = spec.id;
+        const hasRating = growthSpecHasMetric(spec, 'avg') || growthSpecHasMetric(spec, 'max');
+        const hasCount = growthSpecHasMetric(spec, 'solved') || growthSpecHasMetric(spec, 'submissions') || growthSpecHasMetric(spec, 'contests');
+        const hasAcRate = growthSpecHasMetric(spec, 'acRate');
         const buckets = getActiveGrowthBuckets();
         growthBuckets = buckets;
         const controls = [buildGrowthControls()];
@@ -2677,52 +2663,59 @@
                 fontSize: compact ? 10 : 11
             }
         });
-        const yAxes = [
-            valueAxis(tokens, { name: t('rating'), scale: true, nameTextStyle: { color: tokens.muted } }),
-            valueAxis(tokens, { name: t('count'), min: 0, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } })
-        ];
-        if (growthMetrics.acRate) {
+        const yAxes = [];
+        const axisIndex = {};
+        if (hasRating) {
+            axisIndex.rating = yAxes.length;
+            yAxes.push(valueAxis(tokens, { name: t('rating'), scale: true, nameTextStyle: { color: tokens.muted } }));
+        }
+        if (hasCount) {
+            axisIndex.count = yAxes.length;
+            yAxes.push(valueAxis(tokens, { name: t('count'), min: 0, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } }));
+        }
+        if (hasAcRate) {
+            axisIndex.acRate = yAxes.length;
             yAxes.push(valueAxis(tokens, { name: '%', min: 0, max: 100, position: 'right', offset: 44, splitLine: { show: false }, nameTextStyle: { color: tokens.muted } }));
         }
         const series = [];
-        if (growthMetrics.solved) {
+        if (growthSpecHasMetric(spec, 'solved')) {
             series.push({
                 name: t('metricSolved'),
                 type: 'bar',
-                yAxisIndex: 1,
+                yAxisIndex: axisIndex.count,
                 stack: 'volume',
                 barMaxWidth: 34,
                 itemStyle: { color: tokens.accent, opacity: 0.24 },
                 data: buckets.map(function (bucket) { return bucket.solvedCount; })
             });
         }
-        if (growthMetrics.submissions) {
+        if (growthSpecHasMetric(spec, 'submissions')) {
             series.push({
                 name: t('metricSubmissions'),
                 type: 'line',
-                yAxisIndex: 1,
+                yAxisIndex: axisIndex.count,
                 lineStyle: { width: 1.5, color: '#90a4ae' },
                 itemStyle: { color: '#90a4ae' },
                 symbol: 'none',
                 data: buckets.map(function (bucket) { return bucket.submissionCount; })
             });
         }
-        if (growthMetrics.contests) {
+        if (growthSpecHasMetric(spec, 'contests')) {
             series.push({
                 name: t('metricContests'),
                 type: 'bar',
-                yAxisIndex: 1,
+                yAxisIndex: axisIndex.count,
                 stack: 'volume',
                 barMaxWidth: 34,
                 itemStyle: { color: '#ffb74d', opacity: 0.55 },
                 data: buckets.map(function (bucket) { return bucket.contestCount + bucket.vpCount; })
             });
         }
-        if (growthMetrics.avg) {
+        if (growthSpecHasMetric(spec, 'avg')) {
             series.push({
                 name: t('metricAvg'),
                 type: 'line',
-                yAxisIndex: 0,
+                yAxisIndex: axisIndex.rating,
                 connectNulls: false,
                 symbol: 'circle',
                 symbolSize: 6,
@@ -2731,11 +2724,11 @@
                 data: buckets.map(function (bucket) { return bucket.avgProblemRating !== undefined ? bucket.avgProblemRating : null; })
             });
         }
-        if (growthMetrics.max) {
+        if (growthSpecHasMetric(spec, 'max')) {
             series.push({
                 name: t('metricMax'),
                 type: 'line',
-                yAxisIndex: 0,
+                yAxisIndex: axisIndex.rating,
                 connectNulls: false,
                 symbol: 'diamond',
                 symbolSize: 7,
@@ -2744,11 +2737,11 @@
                 data: buckets.map(function (bucket) { return bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating)) ? Number(bucket.maxProblem.rating) : null; })
             });
         }
-        if (growthMetrics.acRate) {
+        if (growthSpecHasMetric(spec, 'acRate')) {
             series.push({
                 name: t('metricAcRate'),
                 type: 'line',
-                yAxisIndex: 2,
+                yAxisIndex: axisIndex.acRate,
                 connectNulls: false,
                 symbol: 'circle',
                 symbolSize: 5,
@@ -2763,7 +2756,7 @@
             tooltip: Object.assign({}, getTooltipStyle(tokens), {
                 trigger: 'axis',
                 axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
-                formatter: growthTooltipFormatter(buckets, tokens)
+                formatter: growthTooltipFormatter(buckets, tokens, spec)
             }),
             legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
             toolbox: {
@@ -2785,7 +2778,7 @@
                 throttleDelay: 300,
                 brushStyle: { borderColor: tokens.accent, color: tokens.accentSoft }
             },
-            grid: { left: '3%', right: growthMetrics.acRate ? 58 : 16, top: 72, bottom: '3%', containLabel: true },
+            grid: { left: '3%', right: hasAcRate ? 58 : 16, top: 72, bottom: '3%', containLabel: true },
             xAxis: xAxis,
             yAxis: yAxes,
             series: series
@@ -3671,7 +3664,7 @@
         const width = getWidgetWidth(spec);
         switch (spec.kind) {
             case 'growth':
-                drawGrowthChart(spec.id, title, width);
+                drawGrowthChart(spec, title, width);
                 break;
             case 'cumulative':
                 drawCumulativeChart(spec.id, title, width);
