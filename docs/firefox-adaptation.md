@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复（见 11.21、11.22）。Firefox 对当前单页界面的回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）。Firefox 对当前单页界面的回归待补。仍需在真实 codeforces.com profile 页面、about:addons 权限面板、AMO 后台做最终手动确认（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -447,6 +447,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 回归：`tests/gallery.test.mjs` 新增源码断言，覆盖两个按钮传入的前缀及不再使用函数身份比较；Chrome 158.0.8127.108 headless CDP strict smoke 7/7 通过（恢复默认布局后状态为“默认布局 · 已渲染 7 / 33 个控件 · 410 道已解题目 · 919 条提交”，7 卡片/7 canvas；显示全部恢复 33/33，无控制台错误/warning）。
 - 自动化：`node --test tests/*.test.mjs` 114/114；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
 - 验证局限：本轮仅 Chrome strict smoke 与 Node 自动化；Firefox/Edge 回归仍待补。
+- 发布结果：2026-12-19 tag `v1.2.0-rc.3`（annotated tag 对象 `7b9712a790cfbf117e49d4e9d4744a58597329fd`，指向提交 `6e0f323c450054dea24e611ad548fa25901d43ba`）已推送；Actions run `50475719304` 成功（build 21s、publish 14s、`submit-amo` skipped、AMO 隐私政策步骤 skipped，无 AMO/商店上传），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.3 （2026-12-19T10:22:29Z 发布）；资产 `cf-analytics-next-1.2.0-rc.3.zip`（457,777 B）、`cf-analytics-next-1.2.0-rc.3-source.zip`（913,344 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过，扩展 zip 含 `manifest.json` 版本 `1.2.0` 与四个新模块；manifest 保持 `1.2.0`，历史 tag 未移动。
 
 ## 12. 后续手动验收步骤（建议）
 

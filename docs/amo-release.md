@@ -79,12 +79,12 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
 - 说明：`v1.2.0-rc.1` 是初始三 Tab 候选；当前代码整合为单页控件仪表盘（33 个控件、默认 7 个），加入控件库实时例图、布局编辑、同行等高、成长/尝试次数/参赛类型拆分、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮。`v1.2.0-rc.2` 已于 2026-12-19 作为 GitHub prerelease 发布（run `50348964386`，无商店上传；结果见第 7 节）；稳定 `v1.2.0` 与 AMO 提交待候选验证后进行。
 
-2026-12-19（当前候选 `v1.2.0-rc.3`，模块拆分与控件测试页修复）：
+2026-12-19（`v1.2.0-rc.3`，模块拆分与控件测试页修复）：
 
 - `node --test tests/*.test.mjs`：114/114 通过；
 - `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
-- 说明：`v1.2.0-rc.3` 基于 `v1.2.0-rc.2`，将 `content.js` 拆分为 `src/i18n.js`、`src/format.js`、`src/chart-entries.js`、`src/widget-previews.js` 四个 UMD 模块，并修复离线控件测试页恢复默认布局后的状态文案；功能、样式、文案与存储键不变。测试数由 84 增至 114（新增 4 个模块测试文件）；仅创建 GitHub prerelease，不提交任何商店。
+- 说明：`v1.2.0-rc.3` 基于 `v1.2.0-rc.2`，将 `content.js` 拆分为 `src/i18n.js`、`src/format.js`、`src/chart-entries.js`、`src/widget-previews.js` 四个 UMD 模块，并修复离线控件测试页恢复默认布局后的状态文案；功能、样式、文案与存储键不变。测试数由 84 增至 114（新增 4 个模块测试文件）。`v1.2.0-rc.3` 已于 2026-12-19 作为 GitHub prerelease 发布（run `50475719304`，无商店上传；结果见第 7 节）；稳定 `v1.2.0` 与 AMO 提交待候选验证后进行。
 
 测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20、11.21、11.22）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 
@@ -186,6 +186,8 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 2026-12-18 发布结果：`v1.2.0-rc.1`（run `50209334695`，prerelease，无商店上传）成功（build 28s、publish 7s、`submit-amo` skipped、隐私政策 PATCH skipped）；tag 指向提交 `40f5ce4ddea92918921a2562a3b0725d9ba6c8d3`，GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.1 资产 `cf-analytics-next-1.2.0-rc.1.zip`（441,246 B）、`cf-analytics-next-1.2.0-rc.1-source.zip`（804,017 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO、Chrome/Edge 未收到上传，历史 tag 与 AMO 版本 6877813 未动；详见 `docs/firefox-adaptation.md` 11.11。
 
 2026-12-19 发布结果：`v1.2.0-rc.2`（run `50348964386`，prerelease，无商店上传）成功（build 23s、publish 13s、`submit-amo` skipped、隐私政策 PATCH skipped）；tag 指向提交 `39e8b3c7d88250f9700333bb923d12d653143c14`（tag 对象 `012ece96908b4d4e81508d4663599d2866a68de9`），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.2 资产 `cf-analytics-next-1.2.0-rc.2.zip`（454,796 B）、`cf-analytics-next-1.2.0-rc.2-source.zip`（896,065 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO、Chrome/Edge 未收到上传，历史 tag 与 AMO 版本 6877813 未动；详见 `docs/firefox-adaptation.md` 11.20。
+
+2026-12-19 发布结果：`v1.2.0-rc.3`（run `50475719304`，prerelease，无商店上传）成功（build 21s、publish 14s、`submit-amo` skipped、隐私政策 PATCH skipped）；tag 指向提交 `6e0f323c450054dea24e611ad548fa25901d43ba`（tag 对象 `7b9712a790cfbf117e49d4e9d4744a58597329fd`），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.3 资产 `cf-analytics-next-1.2.0-rc.3.zip`（457,777 B）、`cf-analytics-next-1.2.0-rc.3-source.zip`（913,344 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO、Chrome/Edge 未收到上传，历史 tag 与 AMO 版本 6877813 未动；详见 `docs/firefox-adaptation.md` 11.22。
 
 ### RC 预发布（如 `v1.2.0-rc.3`）
 
