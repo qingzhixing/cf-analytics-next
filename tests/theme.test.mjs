@@ -518,6 +518,7 @@ test('widgets in the same row share the tallest intrinsic height', () => {
 test('widget library previews every widget in a larger modal', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
+  const previewsSource = readFileSync(new URL('../src/widget-previews.js', import.meta.url), 'utf8');
   assert.match(content, /function closeLibraryModal\(\) \{/);
   assert.match(content, /function disposeLibraryPreviews\(\) \{/);
   assert.match(content, /function createLibraryPreview\(spec, host, tokens\) \{/);
@@ -533,7 +534,7 @@ test('widget library previews every widget in a larger modal', () => {
   assert.ok(content.includes("libraryPreviewCharts.forEach(function (chart) {"));
   assert.ok(content.includes("if (spec.kind === 'unsolved') {"));
   assert.ok(!content.includes("if (spec.kind === 'categoricalPair') {"));
-  assert.ok(content.includes("else if (spec.dataKey === 'participantType') {"));
+  assert.ok(previewsSource.includes("else if (spec.dataKey === 'participantType') {"));
   assert.ok(content.includes('animation: false'));
   assert.ok(i18nSource.includes("libraryHint: 'Preview every widget · add the ones you need',"));
   assert.ok(i18nSource.includes("libraryHint: '预览全部控件 · 添加你需要的图表',"));
