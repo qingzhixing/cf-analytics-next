@@ -969,6 +969,15 @@ test('keeps start, cutoff, and post-AC boundaries consistent', () => {
   assert.equal(model.overview.allTime.firstAcCount, 3);
   assert.equal(model.overview.allTime.unsolvedCount, 1);
   assert.equal(model.overview.previous.firstAcCount, 0);
+  assert.equal(model.difficulty.current.ratedCount, 1);
+  assert.equal(model.difficulty.current.unratedCount, 1);
+  assert.equal(model.difficulty.current.meanRating, 1200);
+  assert.deepEqual(model.difficulty.current.bins[1], { key: '1200-1399', count: 1, percent: 100 });
+  assert.equal(model.attempts.current.total, 2);
+  assert.deepEqual(model.attempts.current.bins[0], { key: '1', count: 1, percent: 50 });
+  assert.equal(model.speed.total, 2);
+  assert.equal(model.speed.validCount, 1);
+  assert.deepEqual(model.speed.bins[0], { key: '0-10min', count: 1, percent: 100 });
 
   assert.deepEqual(model.firstAcProblems, [
     {
@@ -1060,4 +1069,301 @@ test('throws coded errors and applies default granularity and detail settings', 
   assert.equal(bare.handle, '');
   assert.equal(bare.includeDetails, true);
   assert.deepEqual(bare.granularity, { requested: 'auto', resolved: 'day', segmentCount: 10 });
+});
+
+test('builds distributions, tags, languages, habits, and contest details from the core fixture', () => {
+  const model = dataExport.buildReportModel(coreInput(core));
+
+  assert.deepEqual(model.difficulty, {
+    current: {
+      ratedCount: 2,
+      unratedCount: 0,
+      bins: [
+        { key: '<1200', count: 0, percent: 0 },
+        { key: '1200-1399', count: 1, percent: 50 },
+        { key: '1400-1599', count: 0, percent: 0 },
+        { key: '1600-1799', count: 0, percent: 0 },
+        { key: '1800-1999', count: 1, percent: 50 },
+        { key: '2000-2199', count: 0, percent: 0 },
+        { key: '2200-2399', count: 0, percent: 0 },
+        { key: '>=2400', count: 0, percent: 0 }
+      ],
+      meanRating: 1500,
+      medianRating: 1500,
+      maxRating: 1800
+    },
+    allTime: {
+      ratedCount: 3,
+      unratedCount: 0,
+      bins: [
+        { key: '<1200', count: 0, percent: 0 },
+        { key: '1200-1399', count: 1, percent: 33.3 },
+        { key: '1400-1599', count: 1, percent: 33.3 },
+        { key: '1600-1799', count: 0, percent: 0 },
+        { key: '1800-1999', count: 1, percent: 33.3 },
+        { key: '2000-2199', count: 0, percent: 0 },
+        { key: '2200-2399', count: 0, percent: 0 },
+        { key: '>=2400', count: 0, percent: 0 }
+      ],
+      meanRating: 1466.7,
+      medianRating: 1400,
+      maxRating: 1800
+    }
+  });
+
+  assert.deepEqual(model.attempts, {
+    current: {
+      total: 2,
+      bins: [
+        { key: '1', count: 1, percent: 50 },
+        { key: '2', count: 0, percent: 0 },
+        { key: '3-5', count: 1, percent: 50 },
+        { key: '>5', count: 0, percent: 0 }
+      ]
+    },
+    allTime: {
+      total: 3,
+      bins: [
+        { key: '1', count: 2, percent: 66.7 },
+        { key: '2', count: 0, percent: 0 },
+        { key: '3-5', count: 1, percent: 33.3 },
+        { key: '>5', count: 0, percent: 0 }
+      ]
+    }
+  });
+
+  assert.deepEqual(model.speed, {
+    total: 2,
+    validCount: 2,
+    bins: [
+      { key: '0-10min', count: 1, percent: 50 },
+      { key: '10-30min', count: 0, percent: 0 },
+      { key: '30-60min', count: 1, percent: 50 },
+      { key: '1-2h', count: 0, percent: 0 },
+      { key: '2-4h', count: 0, percent: 0 },
+      { key: '>4h', count: 0, percent: 0 }
+    ]
+  });
+
+  assert.deepEqual(model.verdicts, {
+    total: 9,
+    rows: [
+      { code: 'WRONG_ANSWER', label: 'WA', count: 5, percent: 55.6 },
+      { code: 'OK', label: 'AC', count: 3, percent: 33.3 },
+      { code: 'TIME_LIMIT_EXCEEDED', label: 'TLE', count: 1, percent: 11.1 }
+    ]
+  });
+
+  assert.deepEqual(model.errorDiagnosis, {
+    total: 6,
+    rows: [
+      { key: 'test1_2', count: 1, percent: 16.7 },
+      { key: 'test3_10', count: 2, percent: 33.3 },
+      { key: 'test11_50', count: 2, percent: 33.3 },
+      { key: 'test50plus', count: 1, percent: 16.7 }
+    ]
+  });
+
+  assert.deepEqual(model.tags, [
+    { tag: 'dp', periodFirstAc: 1, periodOneShot: 0, periodOneShotRate: 0, periodAvgTries: 3, periodFailedSubmissions: 5, periodUnsolvedProblems: 2, allTimeFirstAc: 1, allTimeAvgTries: 3 },
+    { tag: 'math', periodFirstAc: 1, periodOneShot: 0, periodOneShotRate: 0, periodAvgTries: 3, periodFailedSubmissions: 2, periodUnsolvedProblems: 0, allTimeFirstAc: 1, allTimeAvgTries: 3 },
+    { tag: 'graphs', periodFirstAc: 1, periodOneShot: 1, periodOneShotRate: 100, periodAvgTries: 1, periodFailedSubmissions: 0, periodUnsolvedProblems: 0, allTimeFirstAc: 1, allTimeAvgTries: 1 },
+    { tag: 'implementation', periodFirstAc: 0, periodOneShot: 0, periodOneShotRate: 0, periodAvgTries: null, periodFailedSubmissions: 1, periodUnsolvedProblems: 0, allTimeFirstAc: 1, allTimeAvgTries: 1 }
+  ]);
+
+  assert.deepEqual(model.languages, [
+    { language: 'C++', validSubmissions: 6, acSubmissions: 2, firstAcCount: 1, avgFirstAcRating: 1200, oneShotRate: 0, avgAttempts: 3 },
+    { language: 'Python', validSubmissions: 2, acSubmissions: 1, firstAcCount: 1, avgFirstAcRating: 1800, oneShotRate: 100, avgAttempts: 1 },
+    { language: '', validSubmissions: 1, acSubmissions: 0, firstAcCount: 0, avgFirstAcRating: null, oneShotRate: 0, avgAttempts: null }
+  ]);
+
+  assert.deepEqual(model.habits, {
+    timeOfDay: [
+      { key: '00-03', count: 0, percent: 0 },
+      { key: '04-07', count: 0, percent: 0 },
+      { key: '08-11', count: 8, percent: 88.9 },
+      { key: '12-15', count: 1, percent: 11.1 },
+      { key: '16-19', count: 0, percent: 0 },
+      { key: '20-23', count: 0, percent: 0 }
+    ],
+    weekdays: [
+      { key: 'mon', count: 2, percent: 22.2 },
+      { key: 'tue', count: 0, percent: 0 },
+      { key: 'wed', count: 2, percent: 22.2 },
+      { key: 'thu', count: 1, percent: 11.1 },
+      { key: 'fri', count: 1, percent: 11.1 },
+      { key: 'sat', count: 1, percent: 11.1 },
+      { key: 'sun', count: 2, percent: 22.2 }
+    ]
+  });
+
+  assert.deepEqual(model.contests, {
+    current: { totalContestCount: 3, officialRatedCount: 2, otherContestCount: 1, vpCount: 1, allSessionCount: 4 },
+    previous: { totalContestCount: 1, officialRatedCount: 1, otherContestCount: 0, vpCount: 1, allSessionCount: 2 },
+    allTime: { totalContestCount: 4, officialRatedCount: 3, otherContestCount: 1, vpCount: 2, allSessionCount: 6 },
+    sessions: [
+      {
+        contestId: 1001,
+        name: 'Round 1',
+        url: 'https://codeforces.com/contest/1001',
+        participantType: 'CONTESTANT',
+        startSeconds: seconds(coreRound(12, 2, 15, 0)),
+        date: '2026-12-02',
+        solvedCount: 2,
+        upsolvedCount: 0,
+        estimatedPerf: 1500,
+        oldRating: 1250,
+        newRating: 1350,
+        ratingDelta: 100,
+        maxSolvedRating: 1800
+      },
+      {
+        contestId: 1002,
+        name: 'Round 2',
+        url: 'https://codeforces.com/contest/1002',
+        participantType: 'CONTESTANT',
+        startSeconds: seconds(coreRound(12, 6, 15, 0)),
+        date: '2026-12-06',
+        solvedCount: 0,
+        upsolvedCount: 0,
+        estimatedPerf: null,
+        oldRating: null,
+        newRating: null,
+        ratingDelta: null,
+        maxSolvedRating: null
+      },
+      {
+        contestId: 1003,
+        name: 'Out of Competition Round',
+        url: 'https://codeforces.com/contest/1003',
+        participantType: 'OUT_OF_COMPETITION',
+        startSeconds: seconds(coreRound(12, 8, 15, 0)),
+        date: '2026-12-08',
+        solvedCount: 0,
+        upsolvedCount: 0,
+        estimatedPerf: 1200,
+        oldRating: null,
+        newRating: null,
+        ratingDelta: null,
+        maxSolvedRating: null
+      },
+      {
+        contestId: 1004,
+        name: 'Virtual Round',
+        url: 'https://codeforces.com/contest/1004',
+        participantType: 'VIRTUAL',
+        startSeconds: seconds(coreRound(12, 9, 15, 0)),
+        date: '2026-12-09',
+        solvedCount: 0,
+        upsolvedCount: 0,
+        estimatedPerf: 1700,
+        oldRating: null,
+        newRating: null,
+        ratingDelta: null,
+        maxSolvedRating: null
+      }
+    ]
+  });
+});
+
+test('maps verdict labels and classifies error diagnosis boundaries', () => {
+  const P = problemMeta(20, 'A', 'Boundary Problem', 1200, ['dp']);
+  const rows = [
+    ['OK', undefined],
+    ['WRONG_ANSWER', 0],
+    ['WRONG_ANSWER', 1],
+    ['WRONG_ANSWER', 2],
+    ['WRONG_ANSWER', 9],
+    ['WRONG_ANSWER', 10],
+    ['TIME_LIMIT_EXCEEDED', 49],
+    ['TIME_LIMIT_EXCEEDED', 50],
+    ['TIME_LIMIT_EXCEEDED', 100],
+    ['MEMORY_LIMIT_EXCEEDED', undefined],
+    ['COMPILATION_ERROR', undefined],
+    ['RUNTIME_ERROR', undefined],
+    ['PASSED_PRETESTS', undefined],
+    ['RANDOM_VERDICT', undefined]
+  ];
+  const submissions = rows.map((entry, index) => {
+    const extra = { programmingLanguage: 'C++' };
+    if (entry[1] !== undefined) extra.passedTestCount = entry[1];
+    return coreSubmission(coreRound(12, 2, 1 + index, 0), entry[0], P, extra);
+  });
+  submissions.push(coreSubmission(coreRound(12, 2, 16, 0), 'TESTING', P, { programmingLanguage: 'C++' }));
+  submissions.push(coreSubmission(coreRound(12, 2, 17, 0), undefined, P, { programmingLanguage: 'C++' }));
+  const model = dataExport.buildReportModel({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    submissions: submissions,
+    ratings: [],
+    sessions: []
+  });
+  assert.equal(model.verdicts.total, 14);
+  assert.deepEqual(model.verdicts.rows, [
+    { code: 'WRONG_ANSWER', label: 'WA', count: 5, percent: 35.7 },
+    { code: 'TIME_LIMIT_EXCEEDED', label: 'TLE', count: 3, percent: 21.4 },
+    { code: 'OK', label: 'AC', count: 1, percent: 7.1 },
+    { code: 'COMPILATION_ERROR', label: 'CE', count: 1, percent: 7.1 },
+    { code: 'MEMORY_LIMIT_EXCEEDED', label: 'MLE', count: 1, percent: 7.1 },
+    { code: 'PASSED_PRETESTS', label: 'PRETEST', count: 1, percent: 7.1 },
+    { code: 'RANDOM_VERDICT', label: 'RANDOM_VERDICT', count: 1, percent: 7.1 },
+    { code: 'RUNTIME_ERROR', label: 'RE', count: 1, percent: 7.1 }
+  ]);
+  assert.deepEqual(model.errorDiagnosis, {
+    total: 8,
+    rows: [
+      { key: 'test1_2', count: 2, percent: 25 },
+      { key: 'test3_10', count: 2, percent: 25 },
+      { key: 'test11_50', count: 2, percent: 25 },
+      { key: 'test50plus', count: 2, percent: 25 }
+    ]
+  });
+});
+
+test('keeps only valid relative times and applies speed boundaries', () => {
+  const entries = [
+    { relative: -1 },
+    { relative: 2147483647 },
+    { relative: undefined },
+    { relative: 600 },
+    { relative: 601 },
+    { relative: 1800 },
+    { relative: 1801 },
+    { relative: 3600 },
+    { relative: 3601 },
+    { relative: 7200 },
+    { relative: 7201 },
+    { relative: 14400 },
+    { relative: 14401 }
+  ];
+  const submissions = entries.map((entry, index) => {
+    const problem = problemMeta(30 + index, 'A', 'Speed Problem ' + index, 1200, ['math']);
+    const extra = { programmingLanguage: 'C++' };
+    if (entry.relative !== undefined) extra.relativeTimeSeconds = entry.relative;
+    return coreSubmission(coreRound(12, 2, 0, index), 'OK', problem, extra);
+  });
+  const model = dataExport.buildReportModel({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    submissions: submissions,
+    ratings: [],
+    sessions: []
+  });
+  assert.equal(model.overview.current.firstAcCount, 13);
+  assert.deepEqual(model.speed, {
+    total: 13,
+    validCount: 10,
+    bins: [
+      { key: '0-10min', count: 1, percent: 10 },
+      { key: '10-30min', count: 2, percent: 20 },
+      { key: '30-60min', count: 2, percent: 20 },
+      { key: '1-2h', count: 2, percent: 20 },
+      { key: '2-4h', count: 2, percent: 20 },
+      { key: '>4h', count: 1, percent: 10 }
+    ]
+  });
 });

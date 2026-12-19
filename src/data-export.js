@@ -311,6 +311,22 @@
         };
     }
 
+    const DIFFICULTY_KEYS = ['<1200', '1200-1399', '1400-1599', '1600-1799', '1800-1999', '2000-2199', '2200-2399', '>=2400'];
+    const ATTEMPT_KEYS = ['1', '2', '3-5', '>5'];
+    const SPEED_KEYS = ['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'];
+    const TIME_OF_DAY_KEYS = ['00-03', '04-07', '08-11', '12-15', '16-19', '20-23'];
+    const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    const ERROR_DIAGNOSIS_KEYS = ['test1_2', 'test3_10', 'test11_50', 'test50plus'];
+    const VERDICT_LABELS = {
+        OK: 'AC',
+        WRONG_ANSWER: 'WA',
+        TIME_LIMIT_EXCEEDED: 'TLE',
+        MEMORY_LIMIT_EXCEEDED: 'MLE',
+        COMPILATION_ERROR: 'CE',
+        RUNTIME_ERROR: 'RE',
+        PASSED_PRETESTS: 'PRETEST'
+    };
+
     function roundTo(value, digits) {
         const factor = Math.pow(10, digits);
         return Math.round(value * factor) / factor;
@@ -474,8 +490,398 @@
             totalContestCount: official + other,
             officialRatedCount: official,
             otherContestCount: other,
-            vpCount: vp
+            vpCount: vp,
+            allSessionCount: official + other + vp
         };
+    }
+
+    function uniqueTags(tags) {
+        const result = [];
+        const seen = new Set();
+        if (!Array.isArray(tags)) return result;
+        for (const tag of tags) {
+            if (tag === undefined || tag === null || tag === '') continue;
+            const value = String(tag);
+            if (seen.has(value)) continue;
+            seen.add(value);
+            result.push(value);
+        }
+        return result;
+    }
+
+    function collectFirstAcRecords(solvedRecords, startSeconds, cutoffSeconds) {
+        const records = [];
+        if (!Array.isArray(solvedRecords)) return records;
+        for (const record of solvedRecords) {
+            if (!record) continue;
+            const time = Number(record.firstAcTimeSeconds);
+            if (!Number.isFinite(time) || time < startSeconds || time >= cutoffSeconds) continue;
+            records.push(record);
+        }
+        return records;
+    }
+
+    function collectValidSubmissionsInWindow(submissions, startSeconds, cutoffSeconds) {
+        const valid = [];
+        if (!Array.isArray(submissions)) return valid;
+        for (const submission of submissions) {
+            if (!isJudgeableSubmission(submission)) continue;
+            const time = Number(submission.creationTimeSeconds);
+            if (!Number.isFinite(time) || time < startSeconds || time >= cutoffSeconds) continue;
+            valid.push(submission);
+        }
+        return valid;
+    }
+
+    function difficultyBucketIndex(rating) {
+        if (rating < 1200) return 0;
+        if (rating < 1400) return 1;
+        if (rating < 1600) return 2;
+        if (rating < 1800) return 3;
+        if (rating < 2000) return 4;
+        if (rating < 2200) return 5;
+        if (rating < 2400) return 6;
+        return 7;
+    }
+
+    function buildDifficulty(records, stats) {
+        const rated = records.filter(record => Number.isFinite(Number(record.rating)) && Number(record.rating) > 0);
+        const counts = DIFFICULTY_KEYS.map(() => 0);
+        for (const record of rated) counts[difficultyBucketIndex(Number(record.rating))] += 1;
+        return {
+            ratedCount: rated.length,
+            unratedCount: records.length - rated.length,
+            bins: DIFFICULTY_KEYS.map((key, index) => ({
+                key: key,
+                count: counts[index],
+                percent: rated.length > 0 ? roundTo(counts[index] / rated.length * 100, 1) : 0
+            })),
+            meanRating: stats ? stats.avgRating : null,
+            medianRating: stats ? stats.medianRating : null,
+            maxRating: stats ? stats.maxRating : null
+        };
+    }
+
+    function attemptBucketIndex(attempts) {
+        if (attempts <= 1) return 0;
+        if (attempts === 2) return 1;
+        if (attempts <= 5) return 2;
+        return 3;
+    }
+
+    function buildAttempts(records) {
+        const total = records.length;
+        const counts = ATTEMPT_KEYS.map(() => 0);
+        for (const record of records) {
+            const attempts = 1 + (Number(record.wrongAttemptsBeforeAc) || 0);
+            counts[attemptBucketIndex(attempts)] += 1;
+        }
+        return {
+            total: total,
+            bins: ATTEMPT_KEYS.map((key, index) => ({
+                key: key,
+                count: counts[index],
+                percent: total > 0 ? roundTo(counts[index] / total * 100, 1) : 0
+            }))
+        };
+    }
+
+    function speedBucketIndex(minutes) {
+        if (minutes <= 10) return 0;
+        if (minutes <= 30) return 1;
+        if (minutes <= 60) return 2;
+        if (minutes <= 120) return 3;
+        if (minutes <= 240) return 4;
+        return 5;
+    }
+
+    function buildSpeed(records) {
+        const total = records.length;
+        const counts = SPEED_KEYS.map(() => 0);
+        let validCount = 0;
+        for (const record of records) {
+            if (record.relativeTimeSeconds === undefined || record.relativeTimeSeconds === null || record.relativeTimeSeconds === '') continue;
+            const relative = Number(record.relativeTimeSeconds);
+            if (!Number.isFinite(relative) || relative < 0 || relative >= 2147483647) continue;
+            counts[speedBucketIndex(relative / 60)] += 1;
+            validCount += 1;
+        }
+        return {
+            total: total,
+            validCount: validCount,
+            bins: SPEED_KEYS.map((key, index) => ({
+                key: key,
+                count: counts[index],
+                percent: validCount > 0 ? roundTo(counts[index] / validCount * 100, 1) : 0
+            }))
+        };
+    }
+
+    function verdictLabel(code) {
+        return Object.prototype.hasOwnProperty.call(VERDICT_LABELS, code) ? VERDICT_LABELS[code] : code;
+    }
+
+    function buildVerdicts(validSubmissions) {
+        const total = validSubmissions.length;
+        const counts = new Map();
+        for (const submission of validSubmissions) {
+            const code = submission.verdict;
+            if (!code) continue;
+            counts.set(code, (counts.get(code) || 0) + 1);
+        }
+        const rows = [];
+        counts.forEach((count, code) => {
+            rows.push({
+                code: code,
+                label: verdictLabel(code),
+                count: count,
+                percent: total > 0 ? roundTo(count / total * 100, 1) : 0
+            });
+        });
+        rows.sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            const labelDiff = String(a.label).localeCompare(String(b.label));
+            if (labelDiff !== 0) return labelDiff;
+            return String(a.code).localeCompare(String(b.code));
+        });
+        return { total: total, rows: rows };
+    }
+
+    function buildErrorDiagnosis(validSubmissions) {
+        const counts = ERROR_DIAGNOSIS_KEYS.map(() => 0);
+        let total = 0;
+        for (const submission of validSubmissions) {
+            if (submission.verdict !== 'WRONG_ANSWER' && submission.verdict !== 'TIME_LIMIT_EXCEEDED') continue;
+            const passed = Number(submission.passedTestCount) || 0;
+            let index = 0;
+            if (passed >= 50) index = 3;
+            else if (passed >= 10) index = 2;
+            else if (passed >= 2) index = 1;
+            counts[index] += 1;
+            total += 1;
+        }
+        return {
+            total: total,
+            rows: ERROR_DIAGNOSIS_KEYS.map((key, index) => ({
+                key: key,
+                count: counts[index],
+                percent: total > 0 ? roundTo(counts[index] / total * 100, 1) : 0
+            }))
+        };
+    }
+
+    function buildTags(currentFirstAcProblems, allTimeFirstAcRecords, currentValidSubmissions, unsolvedProblems) {
+        const rows = new Map();
+        function ensure(tag) {
+            let row = rows.get(tag);
+            if (!row) {
+                row = {
+                    tag: tag,
+                    periodFirstAc: 0,
+                    periodOneShot: 0,
+                    periodTriesSum: 0,
+                    periodTriesCount: 0,
+                    periodFailedSubmissions: 0,
+                    periodUnsolvedProblems: 0,
+                    allTimeFirstAc: 0,
+                    allTimeTriesSum: 0,
+                    allTimeTriesCount: 0
+                };
+                rows.set(tag, row);
+            }
+            return row;
+        }
+        for (const problem of currentFirstAcProblems) {
+            const wrong = Number(problem.wrongBeforeAc) || 0;
+            for (const tag of uniqueTags(problem.tags)) {
+                const row = ensure(tag);
+                row.periodFirstAc += 1;
+                if (wrong === 0) row.periodOneShot += 1;
+                row.periodTriesSum += 1 + wrong;
+                row.periodTriesCount += 1;
+            }
+        }
+        for (const submission of currentValidSubmissions) {
+            if (submission.verdict === 'OK') continue;
+            const tags = submission.problem && Array.isArray(submission.problem.tags) ? submission.problem.tags : [];
+            for (const tag of uniqueTags(tags)) ensure(tag).periodFailedSubmissions += 1;
+        }
+        for (const problem of unsolvedProblems) {
+            for (const tag of uniqueTags(problem.tags)) ensure(tag).periodUnsolvedProblems += 1;
+        }
+        for (const record of allTimeFirstAcRecords) {
+            const wrong = Number(record.wrongAttemptsBeforeAc) || 0;
+            for (const tag of uniqueTags(record.tags)) {
+                const row = ensure(tag);
+                row.allTimeFirstAc += 1;
+                row.allTimeTriesSum += 1 + wrong;
+                row.allTimeTriesCount += 1;
+            }
+        }
+        const result = [];
+        rows.forEach(row => {
+            if (row.periodFirstAc === 0 && row.periodFailedSubmissions === 0 && row.periodUnsolvedProblems === 0) return;
+            result.push({
+                tag: row.tag,
+                periodFirstAc: row.periodFirstAc,
+                periodOneShot: row.periodOneShot,
+                periodOneShotRate: row.periodFirstAc > 0 ? roundTo(row.periodOneShot / row.periodFirstAc * 100, 1) : 0,
+                periodAvgTries: row.periodTriesCount > 0 ? roundTo(row.periodTriesSum / row.periodTriesCount, 2) : null,
+                periodFailedSubmissions: row.periodFailedSubmissions,
+                periodUnsolvedProblems: row.periodUnsolvedProblems,
+                allTimeFirstAc: row.allTimeFirstAc,
+                allTimeAvgTries: row.allTimeTriesCount > 0 ? roundTo(row.allTimeTriesSum / row.allTimeTriesCount, 2) : null
+            });
+        });
+        result.sort((a, b) => {
+            if (b.periodFirstAc !== a.periodFirstAc) return b.periodFirstAc - a.periodFirstAc;
+            if (b.periodFailedSubmissions !== a.periodFailedSubmissions) return b.periodFailedSubmissions - a.periodFailedSubmissions;
+            return a.tag.localeCompare(b.tag);
+        });
+        return result;
+    }
+
+    function buildLanguages(currentValidSubmissions, currentFirstAcProblems) {
+        const groups = new Map();
+        function ensure(language) {
+            let row = groups.get(language);
+            if (!row) {
+                row = {
+                    language: language,
+                    validSubmissions: 0,
+                    acSubmissions: 0,
+                    firstAcCount: 0,
+                    firstAcRatingSum: 0,
+                    firstAcRatedCount: 0,
+                    oneShotCount: 0,
+                    firstAcTriesSum: 0
+                };
+                groups.set(language, row);
+            }
+            return row;
+        }
+        for (const submission of currentValidSubmissions) {
+            const language = submission.programmingLanguage === undefined || submission.programmingLanguage === null ? '' : String(submission.programmingLanguage);
+            const row = ensure(language);
+            row.validSubmissions += 1;
+            if (submission.verdict === 'OK') row.acSubmissions += 1;
+        }
+        for (const problem of currentFirstAcProblems) {
+            const language = problem.language === undefined || problem.language === null ? '' : String(problem.language);
+            const row = ensure(language);
+            const wrong = Number(problem.wrongBeforeAc) || 0;
+            row.firstAcCount += 1;
+            row.firstAcTriesSum += 1 + wrong;
+            if (wrong === 0) row.oneShotCount += 1;
+            const rating = Number(problem.rating);
+            if (problem.rating !== null && problem.rating !== undefined && Number.isFinite(rating)) {
+                row.firstAcRatingSum += rating;
+                row.firstAcRatedCount += 1;
+            }
+        }
+        const result = [];
+        groups.forEach(row => {
+            result.push({
+                language: row.language,
+                validSubmissions: row.validSubmissions,
+                acSubmissions: row.acSubmissions,
+                firstAcCount: row.firstAcCount,
+                avgFirstAcRating: row.firstAcRatedCount > 0 ? roundTo(row.firstAcRatingSum / row.firstAcRatedCount, 1) : null,
+                oneShotRate: row.firstAcCount > 0 ? roundTo(row.oneShotCount / row.firstAcCount * 100, 1) : 0,
+                avgAttempts: row.firstAcCount > 0 ? roundTo(row.firstAcTriesSum / row.firstAcCount, 2) : null
+            });
+        });
+        result.sort((a, b) => {
+            if (b.validSubmissions !== a.validSubmissions) return b.validSubmissions - a.validSubmissions;
+            return a.language.localeCompare(b.language);
+        });
+        return result;
+    }
+
+    function buildHabits(validSubmissions) {
+        const total = validSubmissions.length;
+        const timeCounts = TIME_OF_DAY_KEYS.map(() => 0);
+        const weekdayCounts = WEEKDAY_KEYS.map(() => 0);
+        for (const submission of validSubmissions) {
+            const date = new Date(Number(submission.creationTimeSeconds) * 1000);
+            timeCounts[Math.min(5, Math.floor(date.getHours() / 4))] += 1;
+            weekdayCounts[(date.getDay() + 6) % 7] += 1;
+        }
+        return {
+            timeOfDay: TIME_OF_DAY_KEYS.map((key, index) => ({
+                key: key,
+                count: timeCounts[index],
+                percent: total > 0 ? roundTo(timeCounts[index] / total * 100, 1) : 0
+            })),
+            weekdays: WEEKDAY_KEYS.map((key, index) => ({
+                key: key,
+                count: weekdayCounts[index],
+                percent: total > 0 ? roundTo(weekdayCounts[index] / total * 100, 1) : 0
+            }))
+        };
+    }
+
+    function finiteOrNull(value) {
+        if (value === undefined || value === null || value === '') return null;
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+    }
+
+    function positiveOrNull(value) {
+        const number = finiteOrNull(value);
+        return number !== null && number > 0 ? number : null;
+    }
+
+    function compareContestIds(a, b) {
+        const aNum = Number(a);
+        const bNum = Number(b);
+        if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) return aNum - bNum;
+        return String(a === undefined || a === null ? '' : a).localeCompare(String(b === undefined || b === null ? '' : b));
+    }
+
+    function contestWindowSummary(sessions, startSeconds, cutoffSeconds) {
+        const counts = countContests(sessions, startSeconds, cutoffSeconds);
+        return {
+            totalContestCount: counts.totalContestCount,
+            officialRatedCount: counts.officialRatedCount,
+            otherContestCount: counts.otherContestCount,
+            vpCount: counts.vpCount,
+            allSessionCount: counts.allSessionCount
+        };
+    }
+
+    function buildContestSessionDetails(sessions, startSeconds, cutoffSeconds) {
+        const result = [];
+        if (!Array.isArray(sessions)) return result;
+        for (const session of sessions) {
+            if (!session || typeof session !== 'object' || session.isGym) continue;
+            const time = Number(session.startTimeSeconds);
+            if (!Number.isFinite(time) || time < startSeconds || time >= cutoffSeconds) continue;
+            const hasId = session.contestId !== undefined && session.contestId !== null && session.contestId !== '';
+            const contestId = hasId ? session.contestId : null;
+            const name = session.contestName || (hasId ? 'Contest ' + String(session.contestId) : 'Contest');
+            const url = hasId ? 'https://codeforces.com/contest/' + encodeURIComponent(String(session.contestId)) : '';
+            const oldRating = finiteOrNull(session.oldRating);
+            const newRating = finiteOrNull(session.newRating);
+            const ratingDelta = session.isRatedOfficial && oldRating !== null && newRating !== null ? newRating - oldRating : null;
+            result.push({
+                contestId: contestId,
+                name: name,
+                url: url,
+                participantType: session.participantType || '',
+                startSeconds: time,
+                date: dateKey(localDateFromSeconds(time)),
+                solvedCount: Array.isArray(session.solvedProblems) ? session.solvedProblems.length : 0,
+                upsolvedCount: Array.isArray(session.upsolvedProblems) ? session.upsolvedProblems.length : 0,
+                estimatedPerf: finiteOrNull(session.estimatedPerf),
+                oldRating: oldRating,
+                newRating: newRating,
+                ratingDelta: ratingDelta,
+                maxSolvedRating: positiveOrNull(session.maxSolvedRating)
+            });
+        }
+        result.sort((a, b) => a.startSeconds - b.startSeconds || compareContestIds(a.contestId, b.contestId));
+        return result;
     }
 
     function maxConsecutiveDays(dayNumbers) {
@@ -862,6 +1268,29 @@
         });
         const firstAcProblems = buildFirstAcProblems(rangeValue, solvedAtCurrent, firstOkByProblem, attemptsByProblem);
         const unsolvedProblems = buildUnsolvedProblems(rangeValue, solvedAtCurrent, submissions);
+        const currentFirstAcRecords = collectFirstAcRecords(solvedAtCurrent, rangeValue.startSeconds, currentCutoff);
+        const allTimeFirstAcRecords = collectFirstAcRecords(solvedAtCurrent, allTimeStart, currentCutoff);
+        const currentValidSubmissions = collectValidSubmissionsInWindow(submissions, rangeValue.startSeconds, currentCutoff);
+        const difficulty = {
+            current: buildDifficulty(currentFirstAcRecords, currentStats),
+            allTime: buildDifficulty(allTimeFirstAcRecords, allTimeStats)
+        };
+        const attempts = {
+            current: buildAttempts(currentFirstAcRecords),
+            allTime: buildAttempts(allTimeFirstAcRecords)
+        };
+        const speed = buildSpeed(currentFirstAcRecords);
+        const verdicts = buildVerdicts(currentValidSubmissions);
+        const errorDiagnosis = buildErrorDiagnosis(currentValidSubmissions);
+        const tags = buildTags(firstAcProblems, allTimeFirstAcRecords, currentValidSubmissions, unsolvedProblems);
+        const languages = buildLanguages(currentValidSubmissions, firstAcProblems);
+        const habits = buildHabits(currentValidSubmissions);
+        const contests = {
+            current: contestWindowSummary(sessions, rangeValue.startSeconds, currentCutoff),
+            previous: rangeValue.previous ? contestWindowSummary(sessions, rangeValue.previous.startSeconds, rangeValue.previous.cutoffSeconds) : null,
+            allTime: contestWindowSummary(sessions, allTimeStart, currentCutoff),
+            sessions: buildContestSessionDetails(sessions, rangeValue.startSeconds, currentCutoff)
+        };
         const segments = granularityResult.segments.map(segment => {
             const stats = windowStats({
                 startSeconds: segment.startSeconds,
@@ -916,15 +1345,15 @@
                 allTime: allTimeStats
             },
             segments: segments,
-            difficulty: { current: null, allTime: null },
-            attempts: { current: null, allTime: null },
-            speed: { total: currentStats.firstAcCount, validCount: 0, bins: [] },
-            verdicts: { total: 0, rows: [] },
-            errorDiagnosis: { total: 0, rows: [] },
-            tags: [],
-            languages: [],
-            habits: { timeOfDay: [], weekdays: [] },
-            contests: { current: null, previous: null, allTime: null, sessions: [] },
+            difficulty: difficulty,
+            attempts: attempts,
+            speed: speed,
+            verdicts: verdicts,
+            errorDiagnosis: errorDiagnosis,
+            tags: tags,
+            languages: languages,
+            habits: habits,
+            contests: contests,
             firstAcProblems: firstAcProblems,
             unsolvedProblems: unsolvedProblems
         };
