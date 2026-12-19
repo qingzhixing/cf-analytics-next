@@ -19,6 +19,7 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /v1\.2\.0-rc\.1/);
   assert.match(notes, /v1\.2\.0-rc\.2/);
   assert.match(notes, /v1\.2\.0-rc\.3/);
+  assert.match(notes, /v1\.2\.0-rc\.4/);
   assert.match(read('docs/releases/v1.1.0-rc.1.md'), /预发布|prerelease/i);
   const rc1 = read('docs/releases/v1.2.0-rc.1.md');
   assert.match(rc1, /预发布|prerelease/i);
@@ -29,6 +30,9 @@ test('manifest version is valid SemVer and has release notes', () => {
   const rc3Next = read('docs/releases/v1.2.0-rc.3.md');
   assert.match(rc3Next, /预发布|prerelease/i);
   assert.match(rc3Next, /v1\.2\.0-rc\.3/);
+  const rc4Next = read('docs/releases/v1.2.0-rc.4.md');
+  assert.match(rc4Next, /预发布|prerelease/i);
+  assert.match(rc4Next, /v1\.2\.0-rc\.4/);
   const rc2 = read('docs/releases/v1.1.0-rc.2.md');
   assert.match(rc2, /预发布|prerelease/i);
   assert.match(rc2, /v1\.1\.0-rc\.2/);

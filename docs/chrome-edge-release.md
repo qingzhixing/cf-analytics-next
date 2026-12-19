@@ -2,12 +2,12 @@
 
 > 状态：截至 2026-12-19，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
 
 ## 0. 发布线与版本注意
 
 - 本 fork 是 **Codeforces Analytics Next**，是 **Codeforces Analytics (Pro Max)** 的独立 fork；上游原作者为 Wentao Tong，当前维护者为 qingzhixing。
-- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.2.0**，稳定目标标签为 `v1.2.0`（尚未发布）；RC 标签（`v1.2.0-rc.N`，已发布初始三 Tab 构建 `v1.2.0-rc.1`，单页控件界面候选 `v1.2.0-rc.2` 与当前候选 `v1.2.0-rc.3`）只用于 GitHub prerelease，不得上传到商店。
+- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.2.0**，稳定目标标签为 `v1.2.0`（尚未发布）；RC 标签（`v1.2.0-rc.N`，已发布初始三 Tab 构建 `v1.2.0-rc.1`，单页控件界面候选 `v1.2.0-rc.2`、`v1.2.0-rc.3` 与当前候选 `v1.2.0-rc.4`）只用于 GitHub prerelease，不得上传到商店。
 - 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.2.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，v1.1.0 已作为稳定版本发布但从未在 Chrome/Edge 上架）。
 - Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.2.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
 - Firefox AMO 的 Extension ID 固定为 `cf-analytics-next@qingzhixing.dev`（manifest 中已配置）。Chrome/Edge 的扩展 ID 由商店生成，不写入 manifest。
@@ -24,7 +24,7 @@
 
 素材说明：
 
-- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前 1.2.0 主分支为单页控件仪表盘：默认 7 个/共 33 个控件、带实时例图的控件库、布局编辑、同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮，并保留选择与布局持久化、单卡重绘和页面内容列布局；`v1.2.0-rc.1` 是初始三 Tab 构建，`v1.2.0-rc.2` 是单页控件界面候选，`v1.2.0-rc.3` 是当前单页控件界面候选（模块拆分与测试页状态修复）。首次上架前必须按最新单页控件界面重新截取 1280×800 截图并检查宣传素材。
+- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前 1.2.0 主分支为单页控件仪表盘：默认 8 个/共 33 个控件、带实时例图的控件库、布局编辑、同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮，并保留选择与布局持久化、单卡重绘和页面内容列布局；`v1.2.0-rc.1` 是初始三 Tab 构建，`v1.2.0-rc.2` 是单页控件界面候选，`v1.2.0-rc.3` 是模块拆分与测试页状态修复候选，`v1.2.0-rc.4` 是当前候选（维护者 Firefox 默认 8 控件布局）。首次上架前必须按最新单页控件界面重新截取 1280×800 截图并检查宣传素材。
 - Chrome/Edge 使用同一份扩展 zip，不需要分别打包；不要上传源码 zip、`SHA256SUMS.txt` 或 AMO 返回的 XPI。
 - 在替代素材前，先在各自开发者后台核对最新尺寸/格式要求；商店页面可能调整规格。
 
@@ -57,7 +57,7 @@
    ```
 
    压缩包内只能有 `manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/`、`lib/`、`icons/`、`_locales/`；不应包含 `docs/`、`tests/`、`assets/`、`scripts/`、`amo/`、`.github/`、`README.md`、`LICENSE`、`privacy-policy.md` 或任何构建产物。
-4. **先做一次真实浏览器验证**：Chrome 与 Edge 各加载 `dist/extension`（Load unpacked），打开一个公开 Codeforces 个人主页（如 `https://codeforces.com/profile/tourist`），确认单页控件仪表盘（默认 7 个/共 33 个控件）、8 项 KPI、控件库实时例图、编辑布局与同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、标签/弱点全量滚动与柱饼切换、选择与布局记忆、单卡重绘保持滚动位置、暗色模式、设置持久化、中英文切换、导出 PNG 与 popup 均正常，控制台无错误。Edge 必须实机验证。
+4. **先做一次真实浏览器验证**：Chrome 与 Edge 各加载 `dist/extension`（Load unpacked），打开一个公开 Codeforces 个人主页（如 `https://codeforces.com/profile/tourist`），确认单页控件仪表盘（默认 8 个/共 33 个控件）、8 项 KPI、控件库实时例图、编辑布局与同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、标签/弱点全量滚动与柱饼切换、选择与布局记忆、单卡重绘保持滚动位置、暗色模式、设置持久化、中英文切换、导出 PNG 与 popup 均正常，控制台无错误。Edge 必须实机验证。
 5. **检查隐私政策 URL 可公开访问**，并确认 `privacy-policy.md` 与实际行为一致：没有 `permissions` / `host_permissions`，仅匹配 `*://codeforces.com/profile/*`，只请求公开的 `user.status`、`user.rating`、`problemset.problems` 与 `contest.list?gym=false` API，仅在 `localStorage` 的 `cf_analytics_settings` 保存界面偏好，并在页面 IndexedDB 数据库 `cf-analytics-next-cache` 本地缓存公开数据（`profiles` 最多 5 个 handle 保存提交/分析/rating 历史，`datasets` 缓存题库与比赛目录），不上传、不同步。
 
 ## 3. Chrome Web Store 首次上架
@@ -99,7 +99,7 @@
    - Large promotional tile：`assets/banner.png`（可选，1400×560）。
    - 截图：`assets/screenshot.png`（1280×800，最多 6 张）。
    - 可使用 Partner Center 的 Duplicate 功能将素材复制到其他语言。
-6. **Certification notes / Notes for certification**（如页面提供）：说明如何验收，例如打开公开主页 `https://codeforces.com/profile/tourist`，无需登录；扩展应自动显示单页控件仪表盘（默认 7 个/共 33 个控件）、顶部 8 项 KPI，并可打开带实时例图的控件库、在编辑模式中拖拽/调整宽度/隐藏/重置，同行卡片保持等高；演示 Rating 与表现时间轴悬浮、标签与弱点全量滚动/Show all、饼图 Other 图例明细；可在设置中切换中英文/主题；如自动化访问遇到 Cloudflare，请用正常桌面浏览器打开页面。说明无远程代码、无数据收集、隐私政策与支持邮箱。
+6. **Certification notes / Notes for certification**（如页面提供）：说明如何验收，例如打开公开主页 `https://codeforces.com/profile/tourist`，无需登录；扩展应自动显示单页控件仪表盘（默认 8 个/共 33 个控件）、顶部 8 项 KPI，并可打开带实时例图的控件库、在编辑模式中拖拽/调整宽度/隐藏/重置，同行卡片保持等高；演示 Rating 与表现时间轴悬浮、标签与弱点全量滚动/Show all、饼图 Other 图例明细；可在设置中切换中英文/主题；如自动化访问遇到 Cloudflare，请用正常桌面浏览器打开页面。说明无远程代码、无数据收集、隐私政策与支持邮箱。
 7. 提交并等待认证。认证状态与反馈在 Partner Center 查看；通过后复制 Edge 商店 listing URL，并补充到 `README.md` 与 GitHub 仓库主页/描述。Edge 与 Chrome 共用同一份 zip，因此 Edge 的版本必须与 Chrome listing 的当前版本保持同一发布线。
 
 ## 5. 提交前检查清单
@@ -111,7 +111,7 @@
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
 - [ ] `README.md`、`amo/metadata.json`、发布说明均写明独立 fork 与原作者署名；扩展内品牌均为 Codeforces Analytics Next，无旧 `Pro Max` 名称、旧扩展 ID 或旧导出文件名。
 - [ ] 商店素材尺寸正确：截图 1280×800、小宣传图 440×280、Edge 徽标 300×300、大宣传图 1400×560。
-- [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、单页控件仪表盘（默认 7 个/共 33 个控件）、8 项 KPI、控件库全部 33 个实时例图、编辑布局（拖拽/宽度/隐藏/重置）与同行等高、四个周期成长控件、赛时能力与累计解题/轨迹、Rating 与表现时间轴悬浮、拆分的判定/速度/尝试次数/参赛类型/错误诊断控件、标签与弱点全量滚动/固定刻度/柱饼切换与 Other 图例明细、选择与布局持久化、单卡重绘保持滚动位置、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
+- [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、单页控件仪表盘（默认 8 个/共 33 个控件）、8 项 KPI、控件库全部 33 个实时例图、编辑布局（拖拽/宽度/隐藏/重置）与同行等高、四个周期成长控件、赛时能力与累计解题/轨迹、Rating 与表现时间轴悬浮、拆分的判定/速度/尝试次数/参赛类型/错误诊断控件、标签与弱点全量滚动/固定刻度/柱饼切换与 Other 图例明细、选择与布局持久化、单卡重绘保持滚动位置、本地缓存与增量刷新、占位/进度条、主题、设置、中英文、导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
 - [ ] 首次上架后：记录 Chrome item ID、Edge product ID、商店 URL、审核日期与版本；更新 README 与 GitHub 仓库主页，并在后续发布时同步三个商店。
 
 ## 6. 上架后的自动更新（可选）
@@ -149,6 +149,6 @@
 - [Using the Microsoft Edge Add-ons Update API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)
 - [Partner Center for Microsoft Edge](https://partner.microsoft.com/dashboard/microsoftedge/overview)
 - [AMO 发布指南](amo-release.md)
-- [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md) / [v1.2.0-rc.2 预发布说明](releases/v1.2.0-rc.2.md) / [v1.2.0-rc.3 预发布说明](releases/v1.2.0-rc.3.md)
+- [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md) / [v1.2.0-rc.2 预发布说明](releases/v1.2.0-rc.2.md) / [v1.2.0-rc.3 预发布说明](releases/v1.2.0-rc.3.md) / [v1.2.0-rc.4 预发布说明](releases/v1.2.0-rc.4.md)
 - [v1.1.0 发布说明](releases/v1.1.0.md) / [v1.1.0-rc.2 预发布说明](releases/v1.1.0-rc.2.md) / [v1.1.0-rc.1 预发布说明](releases/v1.1.0-rc.1.md)
 - [v1.0.0 发布说明](releases/v1.0.0.md)
