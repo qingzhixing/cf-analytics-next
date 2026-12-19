@@ -280,16 +280,17 @@ test('horizontal bar grids keep bottom axis labels visible and tags and weakness
 test('split view widgets render independent modes and old in-card view controls are removed', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
-  assert.match(content, /const SPEED_BUCKETS = \['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'\];/);
-  assert.match(content, /const ATTEMPT_KEYS = \['try1', 'try2', 'try3_5', 'tryMore'\];/);
-  assert.match(content, /const PARTICIPANT_PRIORITY = \['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'\];/);
-  assert.match(content, /function buildCategoricalEntries\(spec, raw\)/);
-  assert.match(content, /if \(spec\.dataKey === 'speedAnalysis'\) return buildSpeedEntries\(raw \|\| \{\}\);/);
-  assert.match(content, /if \(spec\.dataKey === 'attempts'\) return buildAttemptEntries\(raw \|\| \{\}\);/);
-  assert.match(content, /if \(spec\.dataKey === 'participantType'\) return buildParticipantEntries\(raw \|\| \{\}\);/);
-  assert.match(content, /if \(spec\.dataKey === 'verdicts'\) return buildSortedCountEntries\(raw \|\| \{\}, function \(key\) \{ return t\(key\); \}\);/);
-  assert.match(content, /if \(spec\.dataKey === 'errorDiagnosis'\) \{/);
-  assert.ok(content.includes('const localized = spec.localizeKeys ? localizeData(raw) : raw;'));
+  const entriesSource = readFileSync(new URL('../src/chart-entries.js', import.meta.url), 'utf8');
+  assert.match(entriesSource, /const SPEED_BUCKETS = \['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'\];/);
+  assert.match(entriesSource, /const ATTEMPT_KEYS = \['try1', 'try2', 'try3_5', 'tryMore'\];/);
+  assert.match(entriesSource, /const PARTICIPANT_PRIORITY = \['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'\];/);
+  assert.match(entriesSource, /function buildCategoricalEntries\(spec, raw\)/);
+  assert.match(entriesSource, /if \(spec\.dataKey === 'speedAnalysis'\) return buildSpeedEntries\(raw \|\| \{\}\);/);
+  assert.match(entriesSource, /if \(spec\.dataKey === 'attempts'\) return buildAttemptEntries\(raw \|\| \{\}\);/);
+  assert.match(entriesSource, /if \(spec\.dataKey === 'participantType'\) return buildParticipantEntries\(raw \|\| \{\}\);/);
+  assert.match(entriesSource, /if \(spec\.dataKey === 'verdicts'\) return buildSortedCountEntries\(raw \|\| \{\}, function \(key\) \{ return t\(key\); \}\);/);
+  assert.match(entriesSource, /if \(spec\.dataKey === 'errorDiagnosis'\) \{/);
+  assert.ok(entriesSource.includes('const localized = spec.localizeKeys ? localizeData(raw) : raw;'));
   assert.match(content, /function drawCategoricalChart\(spec, analytics, width\)/);
   assert.match(content, /const view = spec\.view;/);
   assert.match(content, /const isSpeed = spec\.dataKey === 'speedAnalysis';/);
@@ -310,7 +311,7 @@ test('split view widgets render independent modes and old in-card view controls 
   assert.ok(i18nSource.includes("attempts: '每题尝试次数',"));
   assert.ok(i18nSource.includes("participant: '参赛类型分布',"));
   assert.match(content, /chartInstances\.push\(chart\);/);
-  assert.match(content, /return \(b\.value - a\.value\) \|\| \(a\.key < b\.key \? -1 : a\.key > b\.key \? 1 : 0\);/);
+  assert.match(entriesSource, /return \(b\.value - a\.value\) \|\| \(a\.key < b\.key \? -1 : a\.key > b\.key \? 1 : 0\);/);
   assert.match(content, /case 'categorical':/);
   assert.doesNotMatch(content, /case 'categoricalPair':/);
   assert.match(content, /case 'rating':[\s\S]{0,120}drawRatingChart\(spec, analytics, width\);/);

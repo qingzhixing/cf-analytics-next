@@ -1876,79 +1876,26 @@
         renderPieBody(card, titleText, entries, options);
     }
 
-    const SPEED_BUCKETS = ['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'];
-    const ATTEMPT_KEYS = ['try1', 'try2', 'try3_5', 'tryMore'];
-    const PARTICIPANT_PRIORITY = ['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'];
+    // --- 图表条目 (CFChartEntries) ---
+    const chartEntries = globalThis.CFChartEntries.createEntries({
+        translate: t,
+        typeLabel: typeLabel,
+        localizeData: localizeData,
+        getTooltipStyle: getTooltipStyle,
+        escapeHtml: escapeHtml,
+    });
+    const SPEED_BUCKETS = globalThis.CFChartEntries.SPEED_BUCKETS;
+    const ATTEMPT_KEYS = globalThis.CFChartEntries.ATTEMPT_KEYS;
+    const PARTICIPANT_PRIORITY = globalThis.CFChartEntries.PARTICIPANT_PRIORITY;
 
-    function buildOrderedEntries(data, keys, labelFor) {
-        const source = data || {};
-        const ordered = [];
-        (keys || []).forEach(function (key) { ordered.push(key); });
-        Object.keys(source).forEach(function (key) {
-            if (ordered.indexOf(key) === -1) ordered.push(key);
-        });
-        return ordered.map(function (key) {
-            return { key: key, label: labelFor(key), value: Number(source[key]) || 0 };
-        });
-    }
-
-    function buildSpeedEntries(data) {
-        return SPEED_BUCKETS.map(function (key) {
-            return { key: key, label: key, value: Number(data && data[key]) || 0 };
-        });
-    }
-
-    function buildAttemptEntries(data) {
-        return buildOrderedEntries(data, ATTEMPT_KEYS, function (key) { return t(key); })
-            .filter(function (entry) { return entry.value > 0; });
-    }
-
-    function buildParticipantEntries(data) {
-        return buildOrderedEntries(data, PARTICIPANT_PRIORITY, typeLabel)
-            .filter(function (entry) { return entry.value > 0; });
-    }
-
-    function buildSortedCountEntries(data, labelFor) {
-        return Object.keys(data || {}).map(function (key) {
-            return { key: key, label: labelFor ? labelFor(key) : key, value: Number(data[key]) || 0 };
-        }).filter(function (entry) { return entry.value > 0; }).sort(function (a, b) {
-            return (b.value - a.value) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-        });
-    }
-
-    function buildCategoricalEntries(spec, raw) {
-        if (spec.dataKey === 'speedAnalysis') return buildSpeedEntries(raw || {});
-        if (spec.dataKey === 'attempts') return buildAttemptEntries(raw || {});
-        if (spec.dataKey === 'participantType') return buildParticipantEntries(raw || {});
-        if (spec.dataKey === 'verdicts') return buildSortedCountEntries(raw || {}, function (key) { return t(key); });
-        if (spec.dataKey === 'errorDiagnosis') {
-            const localized = spec.localizeKeys ? localizeData(raw) : raw;
-            return buildSortedCountEntries(localized || {});
-        }
-        return [];
-    }
-
-    function categoricalVBarLabel(tokens, entries, compact) {
-        const maxLength = entries.reduce(function (max, entry) { return Math.max(max, String(entry.label).length); }, 0);
-        const rotate = entries.length > 6 || maxLength > 8 ? 28 : 0;
-        return { color: tokens.axis, interval: entries.length <= 6 ? 0 : 'auto', rotate: rotate, width: compact ? 80 : 110, overflow: 'truncate', fontSize: compact ? 10 : 11 };
-    }
-
-    function categoricalBarTooltip(tokens, entries, axisName) {
-        const total = entries.reduce(function (sum, entry) { return sum + entry.value; }, 0);
-        return Object.assign({}, getTooltipStyle(tokens), {
-            trigger: 'axis',
-            axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
-            formatter: function (params) {
-                const first = Array.isArray(params) ? params[0] : params;
-                if (!first) return '';
-                const entry = entries[first.dataIndex];
-                if (!entry) return '';
-                const pct = total > 0 ? (entry.value / total * 100).toFixed(1) : '0.0';
-                return '<b>' + escapeHtml(entry.label) + '</b><br/>' + axisName + ': ' + entry.value + ' (' + pct + '%)';
-            }
-        });
-    }
+    function buildOrderedEntries(data, keys, labelFor) { return globalThis.CFChartEntries.buildOrderedEntries(data, keys, labelFor); }
+    function buildSpeedEntries(data) { return globalThis.CFChartEntries.buildSpeedEntries(data); }
+    function buildAttemptEntries(data) { return chartEntries.buildAttemptEntries(data); }
+    function buildParticipantEntries(data) { return chartEntries.buildParticipantEntries(data); }
+    function buildSortedCountEntries(data, labelFor) { return globalThis.CFChartEntries.buildSortedCountEntries(data, labelFor); }
+    function buildCategoricalEntries(spec, raw) { return chartEntries.buildCategoricalEntries(spec, raw); }
+    function categoricalVBarLabel(tokens, entries, compact) { return globalThis.CFChartEntries.categoricalVBarLabel(tokens, entries, compact); }
+    function categoricalBarTooltip(tokens, entries, axisName) { return chartEntries.categoricalBarTooltip(tokens, entries, axisName); }
 
     function drawCategoricalChart(spec, analytics, width) {
         const tokens = getTheme();
