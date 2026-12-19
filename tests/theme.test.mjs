@@ -175,6 +175,7 @@ test('content.js persists and follows the theme setting', () => {
 
 test('content.js persists language, widget layout, and dashboard interaction settings and guards the analytics cache version', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
 
   const expectedText = [
     ['metricSubmissions', 'Submissions', '提交数'],
@@ -195,13 +196,13 @@ test('content.js persists language, widget layout, and dashboard interaction set
     ['libraryEmpty', 'All widgets are on the dashboard.', '所有控件都已显示。'],
   ];
   for (const [key, en, zh] of expectedText) {
-    assert.ok(content.includes(key + ": '" + en + "'"), 'missing en ' + key);
-    assert.ok(content.includes(key + ": '" + zh + "'"), 'missing zh ' + key);
+    assert.ok(i18nSource.includes(key + ": '" + en + "'"), 'missing en ' + key);
+    assert.ok(i18nSource.includes(key + ": '" + zh + "'"), 'missing zh ' + key);
   }
-  assert.ok(content.includes("weaknessSubtitle: '{shown} tags · ≥{min} solved · first-try AC excluded · scroll to view'"));
-  assert.ok(content.includes("weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 不含首次通过 · 滚动查看'"));
-  assert.ok(!content.includes('1.0 = first-try AC'));
-  assert.ok(!content.includes('1.0 = 首次通过'));
+  assert.ok(i18nSource.includes("weaknessSubtitle: '{shown} tags · ≥{min} solved · first-try AC excluded · scroll to view'"));
+  assert.ok(i18nSource.includes("weaknessSubtitle: '共 {shown} 个标签 · 至少 {min} 题 · 不含首次通过 · 滚动查看'"));
+  assert.ok(!i18nSource.includes('1.0 = first-try AC'));
+  assert.ok(!i18nSource.includes('1.0 = 首次通过'));
 
   assert.match(content, /const \{ processSubmissions, ANALYTICS_VERSION \} = globalThis\.CFAnalytics;/);
   assert.match(content, /function normalizeLanguage\(value\)/);
@@ -278,6 +279,7 @@ test('horizontal bar grids keep bottom axis labels visible and tags and weakness
 
 test('split view widgets render independent modes and old in-card view controls are removed', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
   assert.match(content, /const SPEED_BUCKETS = \['0-10min', '10-30min', '30-60min', '1-2h', '2-4h', '>4h'\];/);
   assert.match(content, /const ATTEMPT_KEYS = \['try1', 'try2', 'try3_5', 'tryMore'\];/);
   assert.match(content, /const PARTICIPANT_PRIORITY = \['CONTESTANT', 'OUT_OF_COMPETITION', 'VIRTUAL', 'PRACTICE'\];/);
@@ -303,10 +305,10 @@ test('split view widgets render independent modes and old in-card view controls 
   assert.doesNotMatch(content, /attemptsParticipantChart/);
   assert.doesNotMatch(content, /categoricalPair/);
   assert.doesNotMatch(content, /attemptsParticipant:/);
-  assert.ok(content.includes("attempts: 'Attempts per Solved Problem',"));
-  assert.ok(content.includes("participant: 'Participant Type',"));
-  assert.ok(content.includes("attempts: '每题尝试次数',"));
-  assert.ok(content.includes("participant: '参赛类型分布',"));
+  assert.ok(i18nSource.includes("attempts: 'Attempts per Solved Problem',"));
+  assert.ok(i18nSource.includes("participant: 'Participant Type',"));
+  assert.ok(i18nSource.includes("attempts: '每题尝试次数',"));
+  assert.ok(i18nSource.includes("participant: '参赛类型分布',"));
   assert.match(content, /chartInstances\.push\(chart\);/);
   assert.match(content, /return \(b\.value - a\.value\) \|\| \(a\.key < b\.key \? -1 : a\.key > b\.key \? 1 : 0\);/);
   assert.match(content, /case 'categorical':/);
@@ -470,11 +472,12 @@ test('growth widgets split series into independent charts and weekly submissions
 
 test('layout editing keeps card chart heights stable and settings stays focused on display and language', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
   assert.ok(content.includes("const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');"));
   assert.ok(content.includes("card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';"));
   assert.ok(content.includes("card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;"));
-  assert.ok(content.includes("settingsTitle: 'Display Settings',"));
-  assert.ok(content.includes("settingsTitle: '显示设置',"));
+  assert.ok(i18nSource.includes("settingsTitle: 'Display Settings',"));
+  assert.ok(i18nSource.includes("settingsTitle: '显示设置',"));
   assert.ok(!content.includes('chartTypeLabel:'));
   assert.ok(!content.includes('tabGrowth:'));
   assert.ok(!content.includes('tabProfile:'));
@@ -513,6 +516,7 @@ test('widgets in the same row share the tallest intrinsic height', () => {
 
 test('widget library previews every widget in a larger modal', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
   assert.match(content, /function closeLibraryModal\(\) \{/);
   assert.match(content, /function disposeLibraryPreviews\(\) \{/);
   assert.match(content, /function createLibraryPreview\(spec, host, tokens\) \{/);
@@ -530,10 +534,10 @@ test('widget library previews every widget in a larger modal', () => {
   assert.ok(!content.includes("if (spec.kind === 'categoricalPair') {"));
   assert.ok(content.includes("else if (spec.dataKey === 'participantType') {"));
   assert.ok(content.includes('animation: false'));
-  assert.ok(content.includes("libraryHint: 'Preview every widget · add the ones you need',"));
-  assert.ok(content.includes("libraryHint: '预览全部控件 · 添加你需要的图表',"));
-  assert.ok(content.includes("widgetOnDashboard: 'On dashboard',"));
-  assert.ok(content.includes("widgetOnDashboard: '已在仪表盘',"));
+  assert.ok(i18nSource.includes("libraryHint: 'Preview every widget · add the ones you need',"));
+  assert.ok(i18nSource.includes("libraryHint: '预览全部控件 · 添加你需要的图表',"));
+  assert.ok(i18nSource.includes("widgetOnDashboard: 'On dashboard',"));
+  assert.ok(i18nSource.includes("widgetOnDashboard: '已在仪表盘',"));
   assert.ok(!content.includes('if (layoutEntryIndex(spec.id) === -1) hidden.push(spec);'));
   assert.ok(content.includes("const onDashboard = layoutEntryIndex(spec.id) !== -1;"));
   assert.ok(content.includes("active.setAttribute('data-cf-library-active', spec.id);"));
