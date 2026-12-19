@@ -427,6 +427,19 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 发布结果：2026-12-19 tag `v1.2.0-rc.2`（annotated tag 对象 `012ece96908b4d4e81508d4663599d2866a68de9`，指向提交 `39e8b3c7d88250f9700333bb923d12d653143c14`）已推送；Actions run `50348964386` 成功（build 23s、publish 13s、`submit-amo` skipped、AMO 隐私政策步骤 skipped，无 AMO/商店上传），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.2 （2026-12-18T17:25:14Z 发布）；资产 `cf-analytics-next-1.2.0-rc.2.zip`（454,796 B）、`cf-analytics-next-1.2.0-rc.2-source.zip`（896,065 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；manifest 保持 `1.2.0`，历史 tag 未移动。
 - 验证局限：Firefox 162.0.1 的 11.11 记录针对 `v1.2.0-rc.1` 三 Tab 构建；当前单页控件界面的 Firefox 与真实 Edge 回归仍待补，稳定 `v1.2.0` 发布前需完成 Firefox 回归。本候选只发布 GitHub prerelease，不提交 AMO、Chrome Web Store 或 Microsoft Edge Add-ons。
 
+### 11.21 content.js 模块拆分重构（2026-12-19）
+
+按批准的 refactor plan 将 `content.js` 中与 DOM/ECharts 无关的通用逻辑拆分为四个 UMD 模块，均在 `src/pie-merge.js` 之后、`content.js` 之前加载（`manifest.json` 与 `dev/widget-gallery.html` 同步更新），行为、样式、文案与存储键保持不变：
+
+- `src/i18n.js`（`CFI18n`）：中英文字典与 `translate` / `escapeHtml` / `typeLabel` / `granularityLabel`。
+- `src/format.js`（`CFText`）：`createText` 注入 `escapeHtml` / `translate`，提供日期、时钟、相对时间、题目与比赛链接、Rating 颜色与徽章、题目行及周期变化 HTML、`validRelativeSeconds`。
+- `src/chart-entries.js`（`CFChartEntries`）：速度/尝试/参赛常量、条目排序与构建、分类条形标签与 tooltip。
+- `src/widget-previews.js`（`CFWidgetPreviews`）：`createPreviewOptions` 构建 33 个控件库例图配置。
+- `content.js` 保留状态、DOM 与 ECharts 渲染逻辑，并保留同名薄包装保持调用点不变。
+- 自动化：`node --test tests/*.test.mjs` 114/114 通过（新增 `tests/i18n.test.mjs`、`tests/format.test.mjs`、`tests/chart-entries.test.mjs`、`tests/widget-previews.test.mjs`）；`node --check` 覆盖 `content.js`、`popup.js`、`src/*.js`、`scripts/*.mjs`、`dev/*.js`；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
+- Chrome 158.0.8127.108 strict smoke（离线测试页 CDP）19/19 通过，无控制台错误/warning、无异常：初始 33 张控件卡/32 个 canvas/状态“410 道已解题目 · 919 条提交”；恢复默认布局 7 张卡、显示全部恢复 33 张卡/32 个 canvas；控件库弹窗 1120×840、33 张预览卡/33 个预览宿主/32 个 canvas。
+- 验证局限：本轮仅执行 Chrome strict smoke 与 Node 自动化；Firefox 与真实 Edge 回归仍待补。未创建 tag、未发布、未改变版本号。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
