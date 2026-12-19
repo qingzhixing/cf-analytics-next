@@ -195,6 +195,122 @@
         return range;
     }
 
+    function normalizeGranularity(value) {
+        return GRANULARITY_OPTIONS.indexOf(value) >= 0 ? value : 'auto';
+    }
+
+    function autoResolvedGranularity(calendarDays) {
+        const days = Number(calendarDays);
+        if (days <= 14) return 'day';
+        if (days <= 31) return '14d';
+        if (days <= 366) return 'month';
+        if (days <= 1826) return 'quarter';
+        return 'year';
+    }
+
+    function naturalPeriodAt(timestamp, granularity) {
+        if (granularity === 'day') {
+            const startDate = localDateFromSeconds(timestamp);
+            const endDate = addDays(startDate, 1);
+            return {
+                key: 'day:' + dateKey(startDate),
+                startSeconds: secondsOf(startDate),
+                endSeconds: secondsOf(endDate)
+            };
+        }
+        if (granularity === 'year') {
+            const date = localDateFromSeconds(timestamp);
+            const year = date.getFullYear();
+            return {
+                key: 'year:' + String(year).padStart(4, '0'),
+                startSeconds: secondsOf(localDate(year, 0, 1)),
+                endSeconds: secondsOf(localDate(year + 1, 0, 1))
+            };
+        }
+        const bucket = periods.getPeriodRange(timestamp, granularity === '14d' ? '14d' : granularity);
+        return {
+            key: granularity === '14d' ? bucket.bucketKey : granularity + ':' + bucket.bucketKey,
+            startSeconds: Math.floor(bucket.startSeconds),
+            endSeconds: Math.floor(bucket.endSeconds)
+        };
+    }
+
+    function countSegments(rangeValue, granularity) {
+        let cursor = rangeValue.startSeconds;
+        let count = 0;
+        while (cursor < rangeValue.cutoffSeconds) {
+            const natural = naturalPeriodAt(cursor, granularity);
+            if (!(natural.endSeconds > cursor)) {
+                throw new Error('Unable to advance ' + granularity + ' segment');
+            }
+            count += 1;
+            cursor = natural.endSeconds;
+        }
+        return count;
+    }
+
+    function resolveGranularity(rangeValue, granularity) {
+        const requested = normalizeGranularity(granularity);
+        if (requested === 'none') {
+            return {
+                requested: 'none',
+                resolved: 'none',
+                segmentCount: 0,
+                segments: [],
+                error: undefined
+            };
+        }
+        let resolved = requested;
+        if (requested === 'auto') {
+            let days = Number(rangeValue && rangeValue.calendarDays);
+            if (!Number.isFinite(days)) {
+                const startDate = localDateFromSeconds(rangeValue.startSeconds);
+                const endInclusive = localDateFromSeconds(rangeValue.endSeconds - 1);
+                days = dayCountInclusive(startDate, endInclusive);
+            }
+            resolved = autoResolvedGranularity(days);
+        }
+        const count = countSegments(rangeValue, resolved);
+        if (count > SEGMENT_LIMIT) {
+            return {
+                requested: requested,
+                resolved: resolved,
+                segmentCount: count,
+                segments: [],
+                error: { code: 'too_many_segments', count: count }
+            };
+        }
+        const segments = [];
+        let cursor = rangeValue.startSeconds;
+        while (cursor < rangeValue.cutoffSeconds) {
+            const natural = naturalPeriodAt(cursor, resolved);
+            const startSeconds = Math.max(natural.startSeconds, rangeValue.startSeconds);
+            const endSeconds = Math.min(natural.endSeconds, rangeValue.cutoffSeconds);
+            const fullStartDate = localDateFromSeconds(natural.startSeconds);
+            const fullEndDate = localDateFromSeconds(natural.endSeconds - 1);
+            segments.push({
+                key: natural.key,
+                startSeconds: startSeconds,
+                endSeconds: endSeconds,
+                startDate: dateKey(localDateFromSeconds(startSeconds)),
+                endDate: dateKey(localDateFromSeconds(endSeconds - 1)),
+                fullStartSeconds: natural.startSeconds,
+                fullEndSeconds: natural.endSeconds,
+                fullStartDate: dateKey(fullStartDate),
+                fullEndDate: dateKey(fullEndDate),
+                isPartial: startSeconds !== natural.startSeconds || endSeconds !== natural.endSeconds
+            });
+            cursor = natural.endSeconds;
+        }
+        return {
+            requested: requested,
+            resolved: resolved,
+            segmentCount: segments.length,
+            segments: segments,
+            error: undefined
+        };
+    }
+
     function resolveRange(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const period = opts.period;
@@ -315,6 +431,7 @@
         GRANULARITY_OPTIONS: GRANULARITY_OPTIONS,
         SEGMENT_LIMIT: SEGMENT_LIMIT,
         getCalendarContext: getCalendarContext,
-        resolveRange: resolveRange
+        resolveRange: resolveRange,
+        resolveGranularity: resolveGranularity
     };
 });

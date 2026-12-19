@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const dataExport = require('../src/data-export.js');
+const periods = require('../src/periods.js');
 
 const NOW = new Date(2026, 11, 19, 20, 0, 0, 0);
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -83,6 +84,31 @@ function expected(period, start, end, cutoffSeconds, nowSeconds, previous) {
 
 function expectedError(code) {
   return { ok: false, error: { code: code } };
+}
+
+function expectedSegment(keyName, fullStart, fullEndExclusive, actualStartSeconds, actualEndSeconds) {
+  return {
+    key: keyName,
+    startSeconds: actualStartSeconds,
+    endSeconds: actualEndSeconds,
+    startDate: key(new Date(actualStartSeconds * 1000)),
+    endDate: key(new Date((actualEndSeconds - 1) * 1000)),
+    fullStartSeconds: seconds(fullStart),
+    fullEndSeconds: seconds(fullEndExclusive),
+    fullStartDate: key(fullStart),
+    fullEndDate: key(addDays(fullEndExclusive, -1)),
+    isPartial: actualStartSeconds !== seconds(fullStart) || actualEndSeconds !== seconds(fullEndExclusive)
+  };
+}
+
+function expectedPeriodSegment(keyName, fullStart, fullEndExclusive, rangeValue) {
+  return expectedSegment(
+    keyName,
+    fullStart,
+    fullEndExclusive,
+    Math.max(seconds(fullStart), rangeValue.startSeconds),
+    Math.min(seconds(fullEndExclusive), rangeValue.cutoffSeconds)
+  );
 }
 
 function makeSubmission(when, verdict, options = {}) {
@@ -343,4 +369,191 @@ test('uses local dates for last ranges across month and year boundaries', () => 
     resolveNow(base),
     previousWindow(addDays(start, -7), start)
   ));
+});
+
+test('resolves auto granularity from calendar day thresholds', () => {
+  const cases = [
+    { startDate: '2026-12-06', endDate: '2026-12-19', calendarDays: 14, resolved: 'day' },
+    { startDate: '2026-12-05', endDate: '2026-12-19', calendarDays: 15, resolved: '14d' },
+    { startDate: '2026-11-19', endDate: '2026-12-19', calendarDays: 31, resolved: '14d' },
+    { startDate: '2026-11-18', endDate: '2026-12-19', calendarDays: 32, resolved: 'month' },
+    { startDate: '2025-12-19', endDate: '2026-12-19', calendarDays: 366, resolved: 'month' },
+    { startDate: '2025-12-18', endDate: '2026-12-19', calendarDays: 367, resolved: 'quarter' },
+    { startDate: '2021-12-20', endDate: '2026-12-19', calendarDays: 1826, resolved: 'quarter' },
+    { startDate: '2021-12-19', endDate: '2026-12-19', calendarDays: 1827, resolved: 'year' }
+  ];
+  for (const entry of cases) {
+    const built = resolve('custom', { startDate: entry.startDate, endDate: entry.endDate });
+    assert.equal(built.ok, true, entry.startDate + '..' + entry.endDate);
+    assert.equal(built.range.calendarDays, entry.calendarDays, entry.startDate + '..' + entry.endDate);
+    const result = dataExport.resolveGranularity(built.range, 'auto');
+    assert.equal(result.requested, 'auto');
+    assert.equal(result.resolved, entry.resolved, entry.startDate + '..' + entry.endDate);
+    assert.equal(result.error, undefined);
+  }
+});
+
+test('handles none, explicit granularities, and unknown requests', () => {
+  const rangeValue = resolve('last7').range;
+  assert.deepEqual(dataExport.resolveGranularity(rangeValue, 'none'), {
+    requested: 'none',
+    resolved: 'none',
+    segmentCount: 0,
+    segments: [],
+    error: undefined
+  });
+  for (const granularity of ['day', '14d', 'month', 'quarter', 'year']) {
+    const result = dataExport.resolveGranularity(rangeValue, granularity);
+    assert.equal(result.requested, granularity);
+    assert.equal(result.resolved, granularity);
+    assert.equal(result.error, undefined);
+  }
+  assert.deepEqual(dataExport.resolveGranularity(rangeValue, 'unknown-value'), dataExport.resolveGranularity(rangeValue, 'auto'));
+});
+
+test('builds partial day segments for the current last7 window', () => {
+  const rangeValue = resolve('last7').range;
+  const result = dataExport.resolveGranularity(rangeValue, 'day');
+  assert.equal(result.requested, 'day');
+  assert.equal(result.resolved, 'day');
+  assert.equal(result.segmentCount, 7);
+  assert.equal(result.error, undefined);
+  const expectedSegments = [];
+  for (let i = 0; i < 7; i += 1) {
+    const day = addDays(midnight(2026, 11, 13), i);
+    expectedSegments.push(expectedPeriodSegment('day:' + key(day), day, addDays(day, 1), rangeValue));
+  }
+  assert.deepEqual(result.segments, expectedSegments);
+  assert.equal(result.segments[0].startSeconds, rangeValue.startSeconds);
+  assert.equal(result.segments[6].endSeconds, rangeValue.cutoffSeconds);
+  assert.equal(result.segments[0].isPartial, false);
+  assert.equal(result.segments[6].isPartial, true);
+  for (let i = 1; i < result.segments.length; i += 1) {
+    assert.equal(result.segments[i - 1].endSeconds, result.segments[i].startSeconds);
+  }
+});
+
+test('aligns 14-day segments with Monday-anchored biweeks', () => {
+  const rangeValue = resolve('custom', { startDate: '2026-12-01', endDate: '2026-12-19' }).range;
+  const result = dataExport.resolveGranularity(rangeValue, '14d');
+  const firstBucket = periods.getPeriodRange(rangeValue.startSeconds, '14d');
+  assert.equal(firstBucket.bucketKey, '14d:2026-11-23');
+  assert.equal(firstBucket.startSeconds, seconds(midnight(2026, 10, 23)));
+  assert.equal(firstBucket.endSeconds, seconds(midnight(2026, 11, 7)));
+  assert.equal(result.segmentCount, 2);
+  const secondBucket = periods.getPeriodRange(firstBucket.endSeconds, '14d');
+  assert.equal(secondBucket.bucketKey, '14d:2026-12-07');
+  assert.deepEqual(result.segments, [
+    expectedPeriodSegment(firstBucket.bucketKey, new Date(firstBucket.startSeconds * 1000), new Date(firstBucket.endSeconds * 1000), rangeValue),
+    expectedPeriodSegment(secondBucket.bucketKey, new Date(secondBucket.startSeconds * 1000), new Date(secondBucket.endSeconds * 1000), rangeValue)
+  ]);
+  assert.equal(result.segments[0].isPartial, true);
+  assert.equal(result.segments[0].startDate, '2026-12-01');
+  assert.equal(result.segments[1].isPartial, true);
+  assert.equal(result.segments[1].endDate, '2026-12-19');
+
+  const midRange = resolve('custom', { startDate: '2026-12-09', endDate: '2026-12-19' }).range;
+  const midResult = dataExport.resolveGranularity(midRange, '14d');
+  assert.equal(midResult.segmentCount, 1);
+  assert.equal(midResult.segments[0].key, '14d:2026-12-07');
+  assert.equal(midResult.segments[0].startDate, '2026-12-09');
+  assert.equal(midResult.segments[0].endDate, '2026-12-19');
+  assert.equal(midResult.segments[0].isPartial, true);
+});
+
+test('builds month, quarter, and year segments across calendar boundaries', () => {
+  const monthRange = resolve('custom', { startDate: '2025-11-15', endDate: '2026-02-10' }).range;
+  const monthResult = dataExport.resolveGranularity(monthRange, 'month');
+  assert.equal(monthResult.segmentCount, 4);
+  assert.deepEqual(monthResult.segments, [
+    expectedPeriodSegment('month:2025-11', midnight(2025, 10, 1), midnight(2025, 11, 1), monthRange),
+    expectedPeriodSegment('month:2025-12', midnight(2025, 11, 1), midnight(2026, 0, 1), monthRange),
+    expectedPeriodSegment('month:2026-01', midnight(2026, 0, 1), midnight(2026, 1, 1), monthRange),
+    expectedPeriodSegment('month:2026-02', midnight(2026, 1, 1), midnight(2026, 2, 1), monthRange)
+  ]);
+  assert.equal(monthResult.segments[0].isPartial, true);
+  assert.equal(monthResult.segments[1].isPartial, false);
+  assert.equal(monthResult.segments[2].isPartial, false);
+  assert.equal(monthResult.segments[3].isPartial, true);
+  assert.equal(monthResult.segments[0].startDate, '2025-11-15');
+  assert.equal(monthResult.segments[0].endDate, '2025-11-30');
+  assert.equal(monthResult.segments[3].startDate, '2026-02-01');
+  assert.equal(monthResult.segments[3].endDate, '2026-02-10');
+
+  const quarterRange = resolve('custom', { startDate: '2025-11-15', endDate: '2026-08-10' }).range;
+  const quarterResult = dataExport.resolveGranularity(quarterRange, 'quarter');
+  assert.equal(quarterResult.segmentCount, 4);
+  assert.deepEqual(quarterResult.segments, [
+    expectedPeriodSegment('quarter:2025-Q4', midnight(2025, 9, 1), midnight(2026, 0, 1), quarterRange),
+    expectedPeriodSegment('quarter:2026-Q1', midnight(2026, 0, 1), midnight(2026, 3, 1), quarterRange),
+    expectedPeriodSegment('quarter:2026-Q2', midnight(2026, 3, 1), midnight(2026, 6, 1), quarterRange),
+    expectedPeriodSegment('quarter:2026-Q3', midnight(2026, 6, 1), midnight(2026, 9, 1), quarterRange)
+  ]);
+  assert.equal(quarterResult.segments[0].isPartial, true);
+  assert.equal(quarterResult.segments[1].isPartial, false);
+  assert.equal(quarterResult.segments[2].isPartial, false);
+  assert.equal(quarterResult.segments[3].isPartial, true);
+  assert.equal(quarterResult.segments[0].startDate, '2025-11-15');
+  assert.equal(quarterResult.segments[0].endDate, '2025-12-31');
+  assert.equal(quarterResult.segments[3].startDate, '2026-07-01');
+  assert.equal(quarterResult.segments[3].endDate, '2026-08-10');
+
+  const yearRange = resolve('custom', { startDate: '2024-06-01', endDate: '2026-03-15' }).range;
+  const yearResult = dataExport.resolveGranularity(yearRange, 'year');
+  assert.equal(yearResult.segmentCount, 3);
+  assert.deepEqual(yearResult.segments, [
+    expectedPeriodSegment('year:2024', midnight(2024, 0, 1), midnight(2025, 0, 1), yearRange),
+    expectedPeriodSegment('year:2025', midnight(2025, 0, 1), midnight(2026, 0, 1), yearRange),
+    expectedPeriodSegment('year:2026', midnight(2026, 0, 1), midnight(2027, 0, 1), yearRange)
+  ]);
+  assert.equal(yearResult.segments[0].isPartial, true);
+  assert.equal(yearResult.segments[1].isPartial, false);
+  assert.equal(yearResult.segments[2].isPartial, true);
+  assert.equal(yearResult.segments[0].startDate, '2024-06-01');
+  assert.equal(yearResult.segments[0].endDate, '2024-12-31');
+  assert.equal(yearResult.segments[2].startDate, '2026-01-01');
+  assert.equal(yearResult.segments[2].endDate, '2026-03-15');
+});
+
+test('segments zero-activity ranges and enforces the 366 segment limit', () => {
+  const emptyRange = resolve('custom', { startDate: '2026-11-29', endDate: '2026-12-03' }).range;
+  const emptyResult = dataExport.resolveGranularity(emptyRange, 'day');
+  assert.equal(emptyResult.segmentCount, 5);
+  assert.equal(emptyResult.segments.length, 5);
+  assert.deepEqual(emptyResult.segments.map(item => item.key), [
+    'day:2026-11-29',
+    'day:2026-11-30',
+    'day:2026-12-01',
+    'day:2026-12-02',
+    'day:2026-12-03'
+  ]);
+
+  const fullRange = resolve('custom', { startDate: '2025-12-19', endDate: '2026-12-19' }).range;
+  assert.equal(fullRange.calendarDays, 366);
+  const fullResult = dataExport.resolveGranularity(fullRange, 'day');
+  assert.equal(fullResult.segmentCount, 366);
+  assert.equal(fullResult.segments.length, 366);
+  assert.equal(fullResult.error, undefined);
+  assert.equal(fullResult.segments[0].key, 'day:2025-12-19');
+  assert.equal(fullResult.segments[365].key, 'day:2026-12-19');
+  assert.equal(fullResult.segments[0].startSeconds, fullRange.startSeconds);
+  assert.equal(fullResult.segments[365].endSeconds, fullRange.cutoffSeconds);
+  assert.equal(fullResult.segments[365].isPartial, true);
+
+  const overRange = resolve('custom', { startDate: '2025-12-18', endDate: '2026-12-19' }).range;
+  assert.equal(overRange.calendarDays, 367);
+  assert.deepEqual(dataExport.resolveGranularity(overRange, 'day'), {
+    requested: 'day',
+    resolved: 'day',
+    segmentCount: 367,
+    segments: [],
+    error: { code: 'too_many_segments', count: 367 }
+  });
+  assert.deepEqual(dataExport.resolveGranularity(overRange, 'none'), {
+    requested: 'none',
+    resolved: 'none',
+    segmentCount: 0,
+    segments: [],
+    error: undefined
+  });
 });
