@@ -1,15 +1,15 @@
 # Firefox AMO 发布指南（v1.1.0 起）
 
-> 状态：发布自动化与审核材料已准备（2026-12-19）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.2.0`。发布候选 tag `vX.Y.Z-rc.N`（`v1.2.0-rc.1` 为 v1.2.0 首个候选，当前 `v1.2.0-rc.2` 为第二个候选）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets；稳定 tag `v1.2.0` 将在候选验证通过后触发 `.github/workflows/release.yml`，向 AMO 提交 listed 版本、同步隐私政策并创建正式 GitHub Release。历史记录：`v1.1.0` 已提交 AMO 版本 6877813（待审核），此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`.github/workflows/release.yml`、`scripts/amo-sync-policy.mjs`、`scripts/verify-html2canvas-patch.mjs`、`docs/vendor/html2canvas-1.4.1-firefox.patch`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`、`docs/releases/v1.0.0.md`、`docs/firefox-adaptation.md`、`docs/chrome-edge-release.md`、`LICENSE`、`README.md`
+> 状态：发布自动化与审核材料已准备（2026-12-19）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.2.0`。发布候选 tag `vX.Y.Z-rc.N`（`v1.2.0-rc.1` 为 v1.2.0 首个候选，`v1.2.0-rc.2` 为第二个候选，当前 `v1.2.0-rc.3` 为第三个候选）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets；稳定 tag `v1.2.0` 将在候选验证通过后触发 `.github/workflows/release.yml`，向 AMO 提交 listed 版本、同步隐私政策并创建正式 GitHub Release。历史记录：`v1.1.0` 已提交 AMO 版本 6877813（待审核），此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`.github/workflows/release.yml`、`scripts/amo-sync-policy.mjs`、`scripts/verify-html2canvas-patch.mjs`、`docs/vendor/html2canvas-1.4.1-firefox.patch`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`、`docs/releases/v1.0.0.md`、`docs/firefox-adaptation.md`、`docs/chrome-edge-release.md`、`LICENSE`、`README.md`
 
 ## 1. 版本管理
 
 - 唯一版本源是 `manifest.json` 的 `version`（SemVer：MAJOR.MINOR.PATCH）；扩展代码和文档里不再维护第二份版本号。当前版本是 `1.2.0`。
-- 稳定 tag 为 `vX.Y.Z`，必须与 `manifest.json` 完全一致（如 `v1.2.0`）；发布候选 tag 为 `vX.Y.Z-rc.N`（N 为正整数，如 `v1.2.0-rc.2`），基准版本必须与 `manifest.json` 一致，manifest 本身仍保持 `1.2.0`（不写 `-rc` 后缀）。资产文件名使用去掉前缀 v 的 tag 版本，例如 `cf-analytics-next-1.2.0-rc.2.zip`；稳定版则为 `cf-analytics-next-1.2.0.zip`。
+- 稳定 tag 为 `vX.Y.Z`，必须与 `manifest.json` 完全一致（如 `v1.2.0`）；发布候选 tag 为 `vX.Y.Z-rc.N`（N 为正整数，如 `v1.2.0-rc.3`），基准版本必须与 `manifest.json` 一致，manifest 本身仍保持 `1.2.0`（不写 `-rc` 后缀）。资产文件名使用去掉前缀 v 的 tag 版本，例如 `cf-analytics-next-1.2.0-rc.3.zip`；稳定版则为 `cf-analytics-next-1.2.0.zip`。
 - 发布说明放在 `docs/releases/<tag>.md`（稳定版 `vX.Y.Z.md`，RC `vX.Y.Z-rc.N.md`）；工作流在文件存在时用它作为 GitHub Release 正文，否则使用 GitHub 自动生成说明。RC 建议写预发布说明，稳定版必须提供 `docs/releases/vX.Y.Z.md`（测试会检查）。
 - **RC 不触发任何商店上传**：`vX.Y.Z-rc.N` tag 只运行测试、语法检查、`web-ext lint`、构建 zip 并创建 GitHub prerelease；`submit-amo` job 与 AMO 隐私政策同步均被条件跳过，也不需要 AMO Secrets。Chrome/Edge 本就不在当前工作流中，RC 资产不得上传到商店。
-- 已发布到 GitHub 且被工作流使用过的 RC 或稳定 tag 都不要移动/复用（稳定版一旦提交到 AMO 更不可覆盖）；RC 验证发现问题时优先递增候选号（如 `v1.2.0-rc.2`），需要修代码时提交新提交后打新 RC；正式提交 AMO 后需要修改则递增版本号（如 `1.2.1` / `1.3.0`）。
+- 已发布到 GitHub 且被工作流使用过的 RC 或稳定 tag 都不要移动/复用（稳定版一旦提交到 AMO 更不可覆盖）；RC 验证发现问题时优先递增候选号（如 `v1.2.0-rc.4`），需要修代码时提交新提交后打新 RC；正式提交 AMO 后需要修改则递增版本号（如 `1.2.1` / `1.3.0`）。
 - 工作流文件必须已在远端 `main` 上才能由 tag 触发：先推送代码提交，再推送 tag。
 - 本 fork 使用独立发布线，从 `1.0.0` 开始；当前首次 Chrome/Edge 上架使用 `1.2.0`（或届时 manifest 版本；RC 资产不可用于上架）。上游原作者的 Chrome Web Store listing（曾为 `2.4.1`）不属于本 fork，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 首次上架需新建自己的 listing（步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)）。同一 fork 的 AMO tag 发布线与商店版本保持同一个 `manifest.json` 版本；不要为了旧上游 listing 改低版本号，也不要让 tag 与 manifest 不一致。
 
@@ -72,14 +72,21 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
 - 说明：manifest 已提升为 1.2.0，并作为 `v1.2.0-rc.1` 预发布（只创建 GitHub prerelease，不提交商店）；稳定 `v1.2.0` 与 AMO 提交待候选验证后进行。
 
-2026-12-19（当前候选 `v1.2.0-rc.2`，单页控件仪表盘）：
+2026-12-19（`v1.2.0-rc.2`，单页控件仪表盘）：
 
 - `node --test tests/*.test.mjs`：84/84 通过；
 - `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：全部通过；
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
 - 说明：`v1.2.0-rc.1` 是初始三 Tab 候选；当前代码整合为单页控件仪表盘（33 个控件、默认 7 个），加入控件库实时例图、布局编辑、同行等高、成长/尝试次数/参赛类型拆分、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮。`v1.2.0-rc.2` 已于 2026-12-19 作为 GitHub prerelease 发布（run `50348964386`，无商店上传；结果见第 7 节）；稳定 `v1.2.0` 与 AMO 提交待候选验证后进行。
 
-测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
+2026-12-19（当前候选 `v1.2.0-rc.3`，模块拆分与控件测试页修复）：
+
+- `node --test tests/*.test.mjs`：114/114 通过；
+- `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
+- `web-ext lint`：0 errors / 0 notices / 19 warnings（1 条 Firefox for Android 最低版本提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`）；
+- 说明：`v1.2.0-rc.3` 基于 `v1.2.0-rc.2`，将 `content.js` 拆分为 `src/i18n.js`、`src/format.js`、`src/chart-entries.js`、`src/widget-previews.js` 四个 UMD 模块，并修复离线控件测试页恢复默认布局后的状态文案；功能、样式、文案与存储键不变。测试数由 84 增至 114（新增 4 个模块测试文件）；仅创建 GitHub prerelease，不提交任何商店。
+
+测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20、11.21、11.22）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 
 ## 4. 自动发布流程（推送 tag）
 
@@ -89,8 +96,8 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 
 ```bash
 git status
-git tag -a v1.2.0-rc.2 -m "Release v1.2.0-rc.2"
-git push origin v1.2.0-rc.2
+git tag -a v1.2.0-rc.3 -m "Release v1.2.0-rc.3"
+git push origin v1.2.0-rc.3
 ```
 
 正式发布（提交 AMO + 同步隐私政策 + 正式 GitHub Release）：
@@ -138,7 +145,7 @@ RC 说明：
 先确保目标提交已推送，且目标 tag 已存在（`gh release create --verify-tag` 需要远端 tag；如果 Actions 可用，推送 tag 会触发自动流程，因此手工兜底主要用于 Actions 不可用、或已提交 AMO 后补做 `publish` 的步骤）。在仓库根目录执行：
 
 ```bash
-TAG="v1.2.0"                    # RC 示例：TAG="v1.2.0-rc.2"
+TAG="v1.2.0"                    # RC 示例：TAG="v1.2.0-rc.3"
 RELEASE_VERSION="${TAG#v}"
 rm -rf dist
 mkdir -p dist/extension
@@ -180,12 +187,12 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 
 2026-12-19 发布结果：`v1.2.0-rc.2`（run `50348964386`，prerelease，无商店上传）成功（build 23s、publish 13s、`submit-amo` skipped、隐私政策 PATCH skipped）；tag 指向提交 `39e8b3c7d88250f9700333bb923d12d653143c14`（tag 对象 `012ece96908b4d4e81508d4663599d2866a68de9`），GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0-rc.2 资产 `cf-analytics-next-1.2.0-rc.2.zip`（454,796 B）、`cf-analytics-next-1.2.0-rc.2-source.zip`（896,065 B）、`SHA256SUMS.txt`（205 B），下载后 `sha256sum -c` 通过；AMO、Chrome/Edge 未收到上传，历史 tag 与 AMO 版本 6877813 未动；详见 `docs/firefox-adaptation.md` 11.20。
 
-### RC 预发布（如 `v1.2.0-rc.2`）
+### RC 预发布（如 `v1.2.0-rc.3`）
 
 - [ ] Actions 中 `build` 与 `publish` 成功，`submit-amo` 为 skipped；日志中没有 `web-ext sign` 或 AMO 的隐私政策 PATCH。
-- [ ] GitHub Release 带 **Pre-release** 标记，资产名与 tag 一致（如 `cf-analytics-next-1.2.0-rc.2.zip`、`cf-analytics-next-1.2.0-rc.2-source.zip`、`SHA256SUMS.txt`）；下载后 `sha256sum -c SHA256SUMS.txt` 通过。
+- [ ] GitHub Release 带 **Pre-release** 标记，资产名与 tag 一致（如 `cf-analytics-next-1.2.0-rc.3.zip`、`cf-analytics-next-1.2.0-rc.3-source.zip`、`SHA256SUMS.txt`）；下载后 `sha256sum -c SHA256SUMS.txt` 通过。
 - [ ] AMO Developer Hub 没有新增版本、隐私政策未被改动；Chrome Web Store / Edge 也没有收到任何上传。
-- [ ] 用 release 资产在 Chrome/Firefox 手动验证单页控件仪表盘（默认 7 个/共 33 个控件）、8 项 KPI、控件库全部 33 个实时例图、编辑布局（拖拽、宽度预设、隐藏、重置）、同行等高、四个周期成长控件、赛时能力与累计解题、Rating 与表现时间轴悬浮、拆分的判定/速度/尝试次数/参赛类型/错误诊断控件、标签与弱点全量滚动/Show all/固定刻度/柱饼切换、饼图 Other 尾部合并与图例明细、选择与布局持久化、单卡重绘保持滚动位置、合并语言图、缓存/增量刷新、占位/进度条、页面内容列布局与卡片上下留白；记录问题，必要时发布下一候选（如 `v1.2.0-rc.3`）。
+- [ ] 用 release 资产在 Chrome/Firefox 手动验证单页控件仪表盘（默认 7 个/共 33 个控件）、8 项 KPI、控件库全部 33 个实时例图、编辑布局（拖拽、宽度预设、隐藏、重置）、同行等高、四个周期成长控件、赛时能力与累计解题、Rating 与表现时间轴悬浮、拆分的判定/速度/尝试次数/参赛类型/错误诊断控件、标签与弱点全量滚动/Show all/固定刻度/柱饼切换、饼图 Other 尾部合并与图例明细、选择与布局持久化、单卡重绘保持滚动位置、合并语言图、缓存/增量刷新、占位/进度条、页面内容列布局与卡片上下留白；记录问题，必要时发布下一候选（如 `v1.2.0-rc.4`）。
 - [ ] 仅在 RC 验证通过后才创建/推送稳定 tag `v1.2.0`。
 
 ### 正式版（如 `v1.2.0`）
@@ -227,5 +234,5 @@ gh release create "$TAG" dist/cf-analytics-next-${RELEASE_VERSION}.zip dist/cf-a
 - [mozilla/web-ext](https://github.com/mozilla/web-ext) / [mozilla/addons-server](https://github.com/mozilla/addons-server)
 - [Chrome Web Store publish](https://developer.chrome.com/docs/webstore/publish) / [Chrome Web Store API v2](https://developer.chrome.com/blog/cws-api-v2)
 - [Microsoft Edge extension publishing](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension) / [Edge Add-ons Update API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)
-- [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md) / [v1.2.0-rc.2 预发布说明](releases/v1.2.0-rc.2.md)
+- [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md) / [v1.2.0-rc.2 预发布说明](releases/v1.2.0-rc.2.md) / [v1.2.0-rc.3 预发布说明](releases/v1.2.0-rc.3.md)
 - [v1.1.0 发布说明](releases/v1.1.0.md) / [v1.1.0-rc.2 预发布说明](releases/v1.1.0-rc.2.md) / [v1.1.0-rc.1 预发布说明](releases/v1.1.0-rc.1.md)
