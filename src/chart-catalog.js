@@ -64,13 +64,14 @@
     };
 
     const defaultWidgetLayout = [
+        { id: 'ratingChartBar', width: 'full' },
+        { id: 'tagsChartBar', width: 'full' },
         { id: 'growthVolumeChart', width: 'full' },
-        { id: 'ratingChartBar', width: 'half' },
-        { id: 'tagsChartBar', width: 'half' },
         { id: 'cumulativeChart', width: 'full' },
-        { id: 'timeOfDayChart', width: 'full' },
         { id: 'performanceChart', width: 'half' },
         { id: 'memoryChart', width: 'half' },
+        { id: 'timeOfDayChart', width: 'full' },
+        { id: 'unsolvedChart', width: 'full' },
     ];
 
     function widgetWidthStyle(widthKey, compact) {
