@@ -557,3 +557,507 @@ test('segments zero-activity ranges and enforces the 366 segment limit', () => {
     error: undefined
   });
 });
+
+function problemMeta(contestId, index, name, rating, tags) {
+  const problem = { contestId: contestId, index: index, name: name, tags: tags || [] };
+  if (rating !== undefined && rating !== null) problem.rating = rating;
+  return problem;
+}
+
+function coreRound(month, day, hour, minute) {
+  return new Date(2026, month - 1, day, hour, minute, 0, 0);
+}
+
+function coreSubmission(when, verdict, problem, extra = {}) {
+  return makeSubmission(when, verdict, Object.assign({ problem: problem }, extra));
+}
+
+function coreSession(contestId, contestName, when, extra = {}) {
+  return Object.assign({
+    sessionId: String(contestId) + '_' + (extra.participantType || 'CONTESTANT') + '_' + seconds(when),
+    contestId: contestId,
+    contestName: contestName,
+    participantType: 'CONTESTANT',
+    isRatedOfficial: false,
+    isGym: Number(contestId) >= 100000,
+    startTimeSeconds: seconds(when),
+    durationSeconds: 7200,
+    solvedProblems: [],
+    upsolvedProblems: [],
+    totalLiveSubmissions: 0,
+    perfSource: 'mle_v1'
+  }, extra);
+}
+
+function coreRating(when, newRating, contestId) {
+  return {
+    contestId: contestId,
+    contestName: 'Rating Round ' + contestId,
+    rank: 100,
+    oldRating: newRating - 50,
+    newRating: newRating,
+    ratingUpdateTimeSeconds: seconds(when)
+  };
+}
+
+function buildCoreFixture() {
+  const A = problemMeta(1, 'A', 'Problem A', 1200, ['dp', 'math']);
+  const B = problemMeta(2, 'B', 'Problem B', 1800, ['graphs']);
+  const C = problemMeta(3, 'C', 'Problem C', 1400, ['implementation']);
+  const D = problemMeta(4, 'D', 'Problem D', 1600, ['dp']);
+  const E = problemMeta(5, 'E', 'Problem E', 1900, ['dp']);
+  const F = problemMeta(6, 'F', 'Problem F', undefined, ['math']);
+
+  const submissions = [
+    coreSubmission(coreRound(11, 22, 10, 0), 'OK', C, { programmingLanguage: 'C++', relativeTimeSeconds: 1200, passedTestCount: 40 }),
+    coreSubmission(coreRound(11, 25, 9, 0), 'TESTING', C, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(11, 25, 12, 0), 'WRONG_ANSWER', A, { programmingLanguage: 'C++', passedTestCount: 3 }),
+    coreSubmission(coreRound(12, 2, 10, 0), 'WRONG_ANSWER', A, { programmingLanguage: 'C++', passedTestCount: 1 }),
+    coreSubmission(coreRound(12, 2, 11, 0), 'WRONG_ANSWER', C, { programmingLanguage: '', passedTestCount: 5 }),
+    coreSubmission(coreRound(12, 3, 12, 0), 'OK', A, { programmingLanguage: 'C++', relativeTimeSeconds: 3600, passedTestCount: 60 }),
+    coreSubmission(coreRound(12, 4, 9, 0), 'WRONG_ANSWER', A, { programmingLanguage: 'C++', passedTestCount: 2 }),
+    coreSubmission(coreRound(12, 5, 10, 0), 'OK', B, { programmingLanguage: 'Python', relativeTimeSeconds: 600, passedTestCount: 30 }),
+    coreSubmission(coreRound(12, 6, 9, 0), 'OK', A, { programmingLanguage: 'C++', relativeTimeSeconds: 7200, passedTestCount: 60 }),
+    coreSubmission(coreRound(12, 6, 9, 30), 'WRONG_ANSWER', D, { programmingLanguage: 'C++', passedTestCount: 10 }),
+    coreSubmission(coreRound(12, 6, 10, 0), 'TESTING', D, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 7, 9, 0), 'WRONG_ANSWER', E, { programmingLanguage: 'Python', passedTestCount: 49 }),
+    coreSubmission(coreRound(12, 7, 10, 0), 'TIME_LIMIT_EXCEEDED', E, { programmingLanguage: 'C++', passedTestCount: 100 }),
+    coreSubmission(coreRound(12, 8, 9, 0), 'IN_QUEUE', E, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 8, 12, 0), 'TESTING', F, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 9, 9, 0), 'WRONG_ANSWER', undefined, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 10, 9, 0), undefined, A, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 12, 9, 0), 'OK', D, { programmingLanguage: 'C++', relativeTimeSeconds: 900, passedTestCount: 30 }),
+    coreSubmission(coreRound(12, 12, 10, 0), 'OK', E, { programmingLanguage: 'Python', relativeTimeSeconds: 900, passedTestCount: 30 })
+  ];
+
+  const ratings = [
+    coreRating(coreRound(11, 10, 12, 0), 1200, 9001),
+    coreRating(coreRound(11, 25, 12, 0), 1250, 9002),
+    coreRating(coreRound(12, 5, 12, 0), 1350, 9003),
+    coreRating(coreRound(12, 15, 12, 0), 1400, 9004)
+  ];
+
+  const sessions = [
+    coreSession(1005, 'Previous Round', coreRound(11, 25, 15, 0), { isRatedOfficial: true, estimatedPerf: 1300, oldRating: 1200, newRating: 1250 }),
+    coreSession(1007, 'Previous VP', coreRound(11, 26, 15, 0), { participantType: 'VIRTUAL' }),
+    coreSession(1001, 'Round 1', coreRound(12, 2, 15, 0), { isRatedOfficial: true, estimatedPerf: 1500, oldRating: 1250, newRating: 1350, solvedProblems: [{ problemKey: '1-A', index: 'A', name: 'Problem A', rating: 1200 }, { problemKey: '2-B', index: 'B', name: 'Problem B', rating: 1800 }], maxSolvedRating: 1800 }),
+    coreSession(100001, 'Gym Round', coreRound(12, 4, 15, 0), {}),
+    coreSession(1002, 'Round 2', coreRound(12, 6, 15, 0), { isRatedOfficial: true, solvedProblems: [], oldRating: undefined, newRating: undefined }),
+    coreSession(1003, 'Out of Competition Round', coreRound(12, 8, 15, 0), { participantType: 'OUT_OF_COMPETITION', estimatedPerf: 1200 }),
+    coreSession(1004, 'Virtual Round', coreRound(12, 9, 15, 0), { participantType: 'VIRTUAL', estimatedPerf: 1700 }),
+    coreSession(1006, 'Future Round', coreRound(12, 15, 15, 0), { isRatedOfficial: true })
+  ];
+
+  return { submissions: submissions, ratings: ratings, sessions: sessions };
+}
+
+function coreInput(fixture, extras = {}) {
+  return Object.assign({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    handle: 'TestUser',
+    language: 'en',
+    granularity: 'day',
+    includeDetails: true,
+    submissions: fixture.submissions,
+    ratings: fixture.ratings,
+    sessions: fixture.sessions
+  }, extras);
+}
+
+const core = buildCoreFixture();
+
+test('builds core report model metrics with cross-period first ACs and comparison windows', () => {
+  const rangeResult = resolve('custom', { startDate: '2026-12-01', endDate: '2026-12-10', submissions: core.submissions, ratings: core.ratings });
+  assert.equal(rangeResult.ok, true);
+  const model = dataExport.buildReportModel(coreInput(core));
+
+  assert.equal(model.language, 'en');
+  assert.equal(model.handle, 'TestUser');
+  assert.equal(model.includeDetails, true);
+  assert.equal(model.generatedAtSeconds, NOW_SECONDS);
+  assert.equal(model.timezoneOffsetMinutes, -NOW.getTimezoneOffset());
+  assert.deepEqual(model.range, rangeResult.range);
+  assert.deepEqual(model.granularity, { requested: 'day', resolved: 'day', segmentCount: 10 });
+  assert.deepEqual(model.snapshot, {
+    submissionCount: 19,
+    ratingCount: 4,
+    latestSubmissionSeconds: seconds(coreRound(12, 12, 10, 0)),
+    latestRatingSeconds: seconds(coreRound(12, 15, 12, 0)),
+    pendingTotal: 5,
+    pendingPeriod: 4
+  });
+
+  assert.deepEqual(model.overview.current, {
+    validSubmissions: 9,
+    okSubmissions: 3,
+    acRate: 33.3,
+    pendingSubmissions: 4,
+    firstAcCount: 2,
+    ratedFirstAcCount: 2,
+    unratedFirstAcCount: 0,
+    avgRating: 1500,
+    medianRating: 1500,
+    maxRating: 1800,
+    oneShotCount: 1,
+    oneShotRate: 50,
+    avgAttempts: 2,
+    medianEffectiveMinutes: 35,
+    effectiveTimeCount: 2,
+    activeDays: 6,
+    maxStreak: 6,
+    unsolvedCount: 2,
+    totalContestCount: 3,
+    officialRatedCount: 2,
+    otherContestCount: 1,
+    vpCount: 1,
+    ratingStart: 1250,
+    ratingEnd: 1350,
+    ratingChange: 100
+  });
+  assert.deepEqual(model.overview.previous, {
+    validSubmissions: 2,
+    okSubmissions: 1,
+    acRate: 50,
+    pendingSubmissions: 1,
+    firstAcCount: 1,
+    ratedFirstAcCount: 1,
+    unratedFirstAcCount: 0,
+    avgRating: 1400,
+    medianRating: 1400,
+    maxRating: 1400,
+    oneShotCount: 1,
+    oneShotRate: 100,
+    avgAttempts: 1,
+    medianEffectiveMinutes: 20,
+    effectiveTimeCount: 1,
+    activeDays: 2,
+    maxStreak: 1,
+    unsolvedCount: 1,
+    totalContestCount: 1,
+    officialRatedCount: 1,
+    otherContestCount: 0,
+    vpCount: 1,
+    ratingStart: 1200,
+    ratingEnd: 1250,
+    ratingChange: 50
+  });
+  assert.deepEqual(model.overview.allTime, {
+    validSubmissions: 11,
+    okSubmissions: 4,
+    acRate: 36.4,
+    pendingSubmissions: 5,
+    firstAcCount: 3,
+    ratedFirstAcCount: 3,
+    unratedFirstAcCount: 0,
+    avgRating: 1466.7,
+    medianRating: 1400,
+    maxRating: 1800,
+    oneShotCount: 2,
+    oneShotRate: 66.7,
+    avgAttempts: 1.67,
+    medianEffectiveMinutes: 20,
+    effectiveTimeCount: 3,
+    activeDays: 8,
+    maxStreak: 6,
+    unsolvedCount: 2,
+    totalContestCount: 4,
+    officialRatedCount: 3,
+    otherContestCount: 1,
+    vpCount: 2,
+    ratingStart: null,
+    ratingEnd: 1350,
+    ratingChange: null
+  });
+
+  assert.deepEqual(model.firstAcProblems, [
+    {
+      problemKey: '1-A',
+      contestId: 1,
+      index: 'A',
+      name: 'Problem A',
+      url: 'https://codeforces.com/problemset/problem/1/A',
+      rating: 1200,
+      tags: ['dp', 'math'],
+      firstAcTimeSeconds: seconds(coreRound(12, 3, 12, 0)),
+      wrongBeforeAc: 2,
+      wrongInPeriod: 1,
+      relativeTimeSeconds: 3600,
+      language: 'C++'
+    },
+    {
+      problemKey: '2-B',
+      contestId: 2,
+      index: 'B',
+      name: 'Problem B',
+      url: 'https://codeforces.com/problemset/problem/2/B',
+      rating: 1800,
+      tags: ['graphs'],
+      firstAcTimeSeconds: seconds(coreRound(12, 5, 10, 0)),
+      wrongBeforeAc: 0,
+      wrongInPeriod: 0,
+      relativeTimeSeconds: 600,
+      language: 'Python'
+    }
+  ]);
+
+  assert.deepEqual(model.unsolvedProblems, [
+    {
+      problemKey: '5-E',
+      contestId: 5,
+      index: 'E',
+      name: 'Problem E',
+      url: 'https://codeforces.com/problemset/problem/5/E',
+      rating: 1900,
+      tags: ['dp'],
+      failedInPeriod: 2,
+      lastAttemptTimeSeconds: seconds(coreRound(12, 7, 10, 0)),
+      lastVerdict: 'TIME_LIMIT_EXCEEDED',
+      languages: ['C++', 'Python']
+    },
+    {
+      problemKey: '4-D',
+      contestId: 4,
+      index: 'D',
+      name: 'Problem D',
+      url: 'https://codeforces.com/problemset/problem/4/D',
+      rating: 1600,
+      tags: ['dp'],
+      failedInPeriod: 1,
+      lastAttemptTimeSeconds: seconds(coreRound(12, 6, 9, 30)),
+      lastVerdict: 'WRONG_ANSWER',
+      languages: ['C++']
+    }
+  ]);
+
+  assert.equal(model.segments.length, 10);
+  assert.equal(model.segments[0].key, 'day:2026-12-01');
+  assert.equal(model.segments[9].key, 'day:2026-12-10');
+  assert.equal(model.segments.every(segment => segment.isPartial === false), true);
+  const byKey = new Map(model.segments.map(segment => [segment.key, segment]));
+  assert.deepEqual(byKey.get('day:2026-12-01').stats, {
+    validSubmissions: 0,
+    okSubmissions: 0,
+    acRate: 0,
+    firstAcCount: 0,
+    avgRating: null,
+    avgAttempts: null,
+    oneShotRate: 0,
+    contestCount: 0,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-02').stats, {
+    validSubmissions: 2,
+    okSubmissions: 0,
+    acRate: 0,
+    firstAcCount: 0,
+    avgRating: null,
+    avgAttempts: null,
+    oneShotRate: 0,
+    contestCount: 1,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-03').stats, {
+    validSubmissions: 1,
+    okSubmissions: 1,
+    acRate: 100,
+    firstAcCount: 1,
+    avgRating: 1200,
+    avgAttempts: 3,
+    oneShotRate: 0,
+    contestCount: 0,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-05').stats, {
+    validSubmissions: 1,
+    okSubmissions: 1,
+    acRate: 100,
+    firstAcCount: 1,
+    avgRating: 1800,
+    avgAttempts: 1,
+    oneShotRate: 100,
+    contestCount: 0,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-06').stats, {
+    validSubmissions: 2,
+    okSubmissions: 1,
+    acRate: 50,
+    firstAcCount: 0,
+    avgRating: null,
+    avgAttempts: null,
+    oneShotRate: 0,
+    contestCount: 1,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-08').stats, {
+    validSubmissions: 0,
+    okSubmissions: 0,
+    acRate: 0,
+    firstAcCount: 0,
+    avgRating: null,
+    avgAttempts: null,
+    oneShotRate: 0,
+    contestCount: 1,
+    vpCount: 0
+  });
+  assert.deepEqual(byKey.get('day:2026-12-09').stats, {
+    validSubmissions: 0,
+    okSubmissions: 0,
+    acRate: 0,
+    firstAcCount: 0,
+    avgRating: null,
+    avgAttempts: null,
+    oneShotRate: 0,
+    contestCount: 0,
+    vpCount: 1
+  });
+  assert.equal(model.segments.reduce((sum, segment) => sum + segment.stats.validSubmissions, 0), 9);
+  assert.equal(model.segments.reduce((sum, segment) => sum + segment.stats.firstAcCount, 0), 2);
+  assert.equal(model.segments.reduce((sum, segment) => sum + segment.stats.contestCount, 0), 3);
+  assert.equal(model.segments.reduce((sum, segment) => sum + segment.stats.vpCount, 0), 1);
+});
+
+test('keeps start, cutoff, and post-AC boundaries consistent', () => {
+  const P1 = problemMeta(11, 'A', 'Problem P1', 1200, ['dp']);
+  const P2 = problemMeta(12, 'B', 'Problem P2', 1300, ['math']);
+  const P3 = problemMeta(13, 'C', 'Problem P3', 1400, ['graphs']);
+  const P4 = problemMeta(14, 'D', 'Problem P4', undefined, ['implementation']);
+  const P5 = problemMeta(15, 'E', 'Problem P5', 1500, ['math']);
+  const submissions = [
+    coreSubmission(coreRound(11, 20, 12, 0), 'WRONG_ANSWER', P1, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(11, 20, 12, 0), 'OK', P5, { programmingLanguage: 'C++', relativeTimeSeconds: 300 }),
+    coreSubmission(coreRound(12, 1, 0, 0), 'WRONG_ANSWER', P1, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 1, 0, 0), 'WRONG_ANSWER', P5, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 1, 0, 0), 'OK', P4, { programmingLanguage: 'C++', relativeTimeSeconds: -1 }),
+    coreSubmission(coreRound(12, 2, 12, 0), 'OK', P1, { programmingLanguage: 'Python', relativeTimeSeconds: 100, passedTestCount: 5 }),
+    coreSubmission(coreRound(12, 2, 13, 0), 'WRONG_ANSWER', P3, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 2, 14, 0), 'WRONG_ANSWER', P4, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 3, 9, 0), 'OK', P4, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 4, 9, 0), 'WRONG_ANSWER', P4, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 11, 0, 0), 'WRONG_ANSWER', P1, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 11, 0, 0), 'OK', P2, { programmingLanguage: 'C++' }),
+    coreSubmission(coreRound(12, 11, 0, 0), 'OK', P3, { programmingLanguage: 'C++' })
+  ];
+  const model = dataExport.buildReportModel({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    granularity: 'none',
+    submissions: submissions,
+    ratings: [],
+    sessions: []
+  });
+
+  assert.equal(model.includeDetails, true);
+  assert.equal(model.overview.current.validSubmissions, 8);
+  assert.equal(model.overview.current.firstAcCount, 2);
+  assert.equal(model.overview.current.ratedFirstAcCount, 1);
+  assert.equal(model.overview.current.unratedFirstAcCount, 1);
+  assert.equal(model.overview.current.avgRating, 1200);
+  assert.equal(model.overview.current.oneShotCount, 1);
+  assert.equal(model.overview.current.avgAttempts, 2);
+  assert.equal(model.overview.current.effectiveTimeCount, 1);
+  assert.equal(model.overview.current.medianEffectiveMinutes, 1.7);
+  assert.equal(model.overview.current.unsolvedCount, 1);
+  assert.equal(model.overview.current.activeDays, 4);
+  assert.equal(model.overview.current.maxStreak, 4);
+  assert.equal(model.overview.current.pendingSubmissions, 0);
+  assert.equal(model.overview.allTime.firstAcCount, 3);
+  assert.equal(model.overview.allTime.unsolvedCount, 1);
+  assert.equal(model.overview.previous.firstAcCount, 0);
+
+  assert.deepEqual(model.firstAcProblems, [
+    {
+      problemKey: '14-D',
+      contestId: 14,
+      index: 'D',
+      name: 'Problem P4',
+      url: 'https://codeforces.com/problemset/problem/14/D',
+      rating: null,
+      tags: ['implementation'],
+      firstAcTimeSeconds: seconds(coreRound(12, 1, 0, 0)),
+      wrongBeforeAc: 0,
+      wrongInPeriod: 0,
+      relativeTimeSeconds: -1,
+      language: 'C++'
+    },
+    {
+      problemKey: '11-A',
+      contestId: 11,
+      index: 'A',
+      name: 'Problem P1',
+      url: 'https://codeforces.com/problemset/problem/11/A',
+      rating: 1200,
+      tags: ['dp'],
+      firstAcTimeSeconds: seconds(coreRound(12, 2, 12, 0)),
+      wrongBeforeAc: 2,
+      wrongInPeriod: 1,
+      relativeTimeSeconds: 100,
+      language: 'Python'
+    }
+  ]);
+
+  assert.deepEqual(model.unsolvedProblems, [
+    {
+      problemKey: '13-C',
+      contestId: 13,
+      index: 'C',
+      name: 'Problem P3',
+      url: 'https://codeforces.com/problemset/problem/13/C',
+      rating: 1400,
+      tags: ['graphs'],
+      failedInPeriod: 1,
+      lastAttemptTimeSeconds: seconds(coreRound(12, 2, 13, 0)),
+      lastVerdict: 'WRONG_ANSWER',
+      languages: ['C++']
+    }
+  ]);
+
+  assert.deepEqual(model.granularity, { requested: 'none', resolved: 'none', segmentCount: 0 });
+  assert.deepEqual(model.segments, []);
+  assert.deepEqual(model.snapshot, {
+    submissionCount: 13,
+    ratingCount: 0,
+    latestSubmissionSeconds: seconds(coreRound(12, 11, 0, 0)),
+    latestRatingSeconds: null,
+    pendingTotal: 0,
+    pendingPeriod: 0
+  });
+});
+
+test('throws coded errors and applies default granularity and detail settings', () => {
+  assert.throws(
+    () => dataExport.buildReportModel({ period: 'nope', nowSeconds: NOW_SECONDS }),
+    error => error.code === 'invalid_period'
+  );
+  assert.throws(
+    () => dataExport.buildReportModel({ period: 'year', year: 2027, nowSeconds: NOW_SECONDS }),
+    error => error.code === 'future_period'
+  );
+  assert.throws(
+    () => dataExport.buildReportModel({ period: 'custom', startDate: '2025-12-18', endDate: '2026-12-19', granularity: 'day', nowSeconds: NOW_SECONDS }),
+    error => error.code === 'too_many_segments' && error.count === 367
+  );
+
+  const defaulted = dataExport.buildReportModel(coreInput(core, { granularity: undefined, includeDetails: undefined }));
+  assert.deepEqual(defaulted.granularity, { requested: 'auto', resolved: 'day', segmentCount: 10 });
+  assert.equal(defaulted.includeDetails, true);
+
+  const bare = dataExport.buildReportModel({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    submissions: core.submissions,
+    ratings: core.ratings,
+    sessions: core.sessions
+  });
+  assert.equal(bare.language, 'en');
+  assert.equal(bare.handle, '');
+  assert.equal(bare.includeDetails, true);
+  assert.deepEqual(bare.granularity, { requested: 'auto', resolved: 'day', segmentCount: 10 });
+});

@@ -311,6 +311,376 @@
         };
     }
 
+    function roundTo(value, digits) {
+        const factor = Math.pow(10, digits);
+        return Math.round(value * factor) / factor;
+    }
+
+    function meanOf(values) {
+        if (!Array.isArray(values) || values.length === 0) return null;
+        let sum = 0;
+        for (const value of values) sum += value;
+        return sum / values.length;
+    }
+
+    function medianOf(values) {
+        if (!Array.isArray(values) || values.length === 0) return null;
+        const sorted = values.slice().sort((a, b) => a - b);
+        const middle = Math.floor(sorted.length / 2);
+        if (sorted.length % 2 === 1) return sorted[middle];
+        return (sorted[middle - 1] + sorted[middle]) / 2;
+    }
+
+    function compareSubmissionOrder(a, b) {
+        const timeDiff = (Number(a && a.creationTimeSeconds) || 0) - (Number(b && b.creationTimeSeconds) || 0);
+        if (timeDiff !== 0) return timeDiff;
+        const aId = Number(a && a.id);
+        const bId = Number(b && b.id);
+        if (Number.isFinite(aId) && Number.isFinite(bId) && aId !== bId) return aId - bId;
+        return String(a && a.id || '').localeCompare(String(b && b.id || ''));
+    }
+
+    function problemUrl(contestId, index) {
+        const id = Number(contestId);
+        if (!Number.isFinite(id) || index === undefined || index === null || index === '') return '';
+        return 'https://codeforces.com/' + (id < 10000 ? 'problemset/problem/' : 'problemset/gymProblem/') + id + '/' + encodeURIComponent(String(index));
+    }
+
+    function isPendingSubmission(submission) {
+        return Boolean(submission && typeof submission === 'object' && isPendingVerdict(submission.verdict));
+    }
+
+    function maxFiniteField(items, field) {
+        let max = null;
+        if (!Array.isArray(items)) return max;
+        for (const item of items) {
+            if (!item || typeof item !== 'object') continue;
+            const value = Number(item[field]);
+            if (!Number.isFinite(value)) continue;
+            if (max === null || value > max) max = value;
+        }
+        return max;
+    }
+
+    function solvedRecordsUpTo(submissions, cutoffSeconds) {
+        const filtered = [];
+        if (Array.isArray(submissions)) {
+            for (const submission of submissions) {
+                if (!submission || typeof submission !== 'object') continue;
+                const time = Number(submission.creationTimeSeconds);
+                if (!Number.isFinite(time) || time >= cutoffSeconds) continue;
+                filtered.push(submission);
+            }
+        }
+        return periods.buildSolvedRecords(filtered);
+    }
+
+    function collectValidUpTo(submissions, cutoffSeconds) {
+        const collected = [];
+        if (Array.isArray(submissions)) {
+            for (const submission of submissions) {
+                if (!isJudgeableSubmission(submission)) continue;
+                const time = Number(submission.creationTimeSeconds);
+                if (time >= cutoffSeconds) continue;
+                collected.push(submission);
+            }
+        }
+        collected.sort(compareSubmissionOrder);
+        return collected;
+    }
+
+    function buildFirstOkByProblem(validSubmissions) {
+        const firstOk = new Map();
+        for (const submission of validSubmissions) {
+            const key = problemKey(submission.problem);
+            if (!key) continue;
+            if (submission.verdict === 'OK' && !firstOk.has(key)) firstOk.set(key, submission);
+        }
+        return firstOk;
+    }
+
+    function groupAttemptsByProblem(validSubmissions) {
+        const grouped = new Map();
+        for (const submission of validSubmissions) {
+            const key = problemKey(submission.problem);
+            if (!key) continue;
+            let list = grouped.get(key);
+            if (!list) {
+                list = [];
+                grouped.set(key, list);
+            }
+            list.push(submission);
+        }
+        return grouped;
+    }
+
+    function normalizedRatingEntries(ratings) {
+        const entries = [];
+        if (Array.isArray(ratings)) {
+            ratings.forEach((rating, index) => {
+                if (!rating || typeof rating !== 'object') return;
+                const time = Number(rating.ratingUpdateTimeSeconds);
+                const value = Number(rating.newRating);
+                if (!Number.isFinite(time) || !Number.isFinite(value)) return;
+                entries.push({ time: time, value: value, contestId: rating.contestId, index: index });
+            });
+        }
+        entries.sort((a, b) => {
+            if (a.time !== b.time) return a.time - b.time;
+            const aId = Number(a.contestId);
+            const bId = Number(b.contestId);
+            if (Number.isFinite(aId) && Number.isFinite(bId) && aId !== bId) return aId - bId;
+            const idDiff = String(a.contestId === undefined ? '' : a.contestId).localeCompare(String(b.contestId === undefined ? '' : b.contestId));
+            if (idDiff !== 0) return idDiff;
+            return a.index - b.index;
+        });
+        return entries;
+    }
+
+    function ratingAt(entries, bound) {
+        let value = null;
+        for (const entry of entries) {
+            if (entry.time >= bound) break;
+            value = entry.value;
+        }
+        return value;
+    }
+
+    function classifySession(session) {
+        if (!session || typeof session !== 'object' || session.isGym) return null;
+        const time = Number(session.startTimeSeconds);
+        if (!Number.isFinite(time)) return null;
+        if (session.participantType === 'VIRTUAL') return 'vp';
+        if (session.isRatedOfficial) return 'official';
+        return 'other';
+    }
+
+    function countContests(sessions, startSeconds, cutoffSeconds) {
+        let official = 0;
+        let other = 0;
+        let vp = 0;
+        if (Array.isArray(sessions)) {
+            for (const session of sessions) {
+                const type = classifySession(session);
+                if (!type) continue;
+                const time = Number(session.startTimeSeconds);
+                if (time < startSeconds || time >= cutoffSeconds) continue;
+                if (type === 'vp') vp += 1;
+                else if (type === 'official') official += 1;
+                else other += 1;
+            }
+        }
+        return {
+            totalContestCount: official + other,
+            officialRatedCount: official,
+            otherContestCount: other,
+            vpCount: vp
+        };
+    }
+
+    function maxConsecutiveDays(dayNumbers) {
+        if (!dayNumbers || dayNumbers.length === 0) return 0;
+        const sorted = dayNumbers.slice().sort((a, b) => a - b);
+        let best = 1;
+        let current = 1;
+        for (let i = 1; i < sorted.length; i += 1) {
+            if (sorted[i] === sorted[i - 1]) continue;
+            if (sorted[i] === sorted[i - 1] + 1) current += 1;
+            else current = 1;
+            if (current > best) best = current;
+        }
+        return best;
+    }
+
+    function windowStats(options) {
+        const opts = options || {};
+        const startSeconds = opts.startSeconds;
+        const cutoffSeconds = opts.cutoffSeconds;
+        const submissions = Array.isArray(opts.submissions) ? opts.submissions : [];
+        const solvedRecords = Array.isArray(opts.solvedRecords) ? opts.solvedRecords : [];
+        const sessions = Array.isArray(opts.sessions) ? opts.sessions : [];
+        const ratingEntries = Array.isArray(opts.ratingEntries) ? opts.ratingEntries : [];
+        const solvedKeys = new Set();
+        for (const record of solvedRecords) {
+            if (record && record.problemKey) solvedKeys.add(record.problemKey);
+        }
+        let validCount = 0;
+        let okCount = 0;
+        let pendingCount = 0;
+        const activeDays = new Set();
+        const unsolvedKeys = new Set();
+        for (const submission of submissions) {
+            if (!submission || typeof submission !== 'object') continue;
+            const time = Number(submission.creationTimeSeconds);
+            if (!Number.isFinite(time) || time < startSeconds || time >= cutoffSeconds) continue;
+            if (isPendingVerdict(submission.verdict)) {
+                pendingCount += 1;
+                continue;
+            }
+            if (!isJudgeableSubmission(submission)) continue;
+            validCount += 1;
+            if (submission.verdict === 'OK') okCount += 1;
+            activeDays.add(utcDayNumber(localDateFromSeconds(time)));
+            const key = problemKey(submission.problem);
+            if (key && !solvedKeys.has(key)) unsolvedKeys.add(key);
+        }
+        const firstAcRecords = [];
+        for (const record of solvedRecords) {
+            if (!record) continue;
+            const time = Number(record.firstAcTimeSeconds);
+            if (Number.isFinite(time) && time >= startSeconds && time < cutoffSeconds) firstAcRecords.push(record);
+        }
+        const ratings = [];
+        const attempts = [];
+        const effectiveMinutes = [];
+        let oneShotCount = 0;
+        for (const record of firstAcRecords) {
+            const rating = Number(record.rating);
+            if (Number.isFinite(rating) && rating > 0) ratings.push(rating);
+            const wrong = Number(record.wrongAttemptsBeforeAc) || 0;
+            attempts.push(1 + wrong);
+            if (wrong === 0) oneShotCount += 1;
+            if (record.relativeTimeSeconds !== undefined && record.relativeTimeSeconds !== null) {
+                const relative = Number(record.relativeTimeSeconds);
+                if (Number.isFinite(relative) && relative >= 0 && relative < 2147483647) {
+                    effectiveMinutes.push(relative / 60);
+                }
+            }
+        }
+        const firstAcCount = firstAcRecords.length;
+        const contestCounts = countContests(sessions, startSeconds, cutoffSeconds);
+        const ratingStart = ratingAt(ratingEntries, startSeconds);
+        const ratingEnd = ratingAt(ratingEntries, cutoffSeconds);
+        return {
+            validSubmissions: validCount,
+            okSubmissions: okCount,
+            acRate: validCount > 0 ? roundTo(okCount / validCount * 100, 1) : 0,
+            pendingSubmissions: pendingCount,
+            firstAcCount: firstAcCount,
+            ratedFirstAcCount: ratings.length,
+            unratedFirstAcCount: firstAcCount - ratings.length,
+            avgRating: ratings.length > 0 ? roundTo(meanOf(ratings), 1) : null,
+            medianRating: ratings.length > 0 ? roundTo(medianOf(ratings), 1) : null,
+            maxRating: ratings.length > 0 ? Math.max.apply(null, ratings) : null,
+            oneShotCount: oneShotCount,
+            oneShotRate: firstAcCount > 0 ? roundTo(oneShotCount / firstAcCount * 100, 1) : 0,
+            avgAttempts: attempts.length > 0 ? roundTo(meanOf(attempts), 2) : null,
+            medianEffectiveMinutes: effectiveMinutes.length > 0 ? roundTo(medianOf(effectiveMinutes), 1) : null,
+            effectiveTimeCount: effectiveMinutes.length,
+            activeDays: activeDays.size,
+            maxStreak: maxConsecutiveDays(Array.from(activeDays)),
+            unsolvedCount: unsolvedKeys.size,
+            totalContestCount: contestCounts.totalContestCount,
+            officialRatedCount: contestCounts.officialRatedCount,
+            otherContestCount: contestCounts.otherContestCount,
+            vpCount: contestCounts.vpCount,
+            ratingStart: ratingStart,
+            ratingEnd: ratingEnd,
+            ratingChange: ratingStart !== null && ratingEnd !== null ? roundTo(ratingEnd - ratingStart, 1) : null
+        };
+    }
+
+    function allTimeStartSeconds(rangeValue, submissions, ratings) {
+        const earliest = earliestActivitySeconds(submissions, ratings, rangeValue.cutoffSeconds - 1);
+        if (earliest === null) return rangeValue.startSeconds;
+        return secondsOf(localDateFromSeconds(earliest));
+    }
+
+    function buildFirstAcProblems(rangeValue, solvedRecords, firstOkByProblem, attemptsByProblem) {
+        const problems = [];
+        for (const record of solvedRecords) {
+            if (!record) continue;
+            const firstAcTimeSeconds = Number(record.firstAcTimeSeconds);
+            if (!Number.isFinite(firstAcTimeSeconds) || firstAcTimeSeconds < rangeValue.startSeconds || firstAcTimeSeconds >= rangeValue.cutoffSeconds) continue;
+            const key = record.problemKey;
+            const firstOk = firstOkByProblem.get(key) || null;
+            let wrongInPeriod = 0;
+            const attempts = attemptsByProblem.get(key) || [];
+            for (const submission of attempts) {
+                if (submission.verdict === 'OK') break;
+                if (Number(submission.creationTimeSeconds) >= rangeValue.startSeconds) wrongInPeriod += 1;
+            }
+            const hasContestId = record.contestId !== undefined && record.contestId !== null && record.contestId !== '';
+            problems.push({
+                problemKey: key,
+                contestId: hasContestId ? record.contestId : null,
+                index: record.index !== undefined && record.index !== null ? record.index : null,
+                name: record.name,
+                url: problemUrl(hasContestId ? record.contestId : null, record.index),
+                rating: record.rating === undefined || record.rating === null ? null : Number(record.rating),
+                tags: Array.isArray(record.tags) ? record.tags.slice() : [],
+                firstAcTimeSeconds: firstAcTimeSeconds,
+                wrongBeforeAc: Number(record.wrongAttemptsBeforeAc) || 0,
+                wrongInPeriod: wrongInPeriod,
+                relativeTimeSeconds: record.relativeTimeSeconds === undefined ? null : record.relativeTimeSeconds,
+                language: firstOk && firstOk.programmingLanguage ? String(firstOk.programmingLanguage) : ''
+            });
+        }
+        problems.sort((a, b) => a.firstAcTimeSeconds - b.firstAcTimeSeconds || a.problemKey.localeCompare(b.problemKey));
+        return problems;
+    }
+
+    function buildUnsolvedProblems(rangeValue, solvedRecords, submissions) {
+        const solvedKeys = new Set();
+        for (const record of solvedRecords) {
+            if (record && record.problemKey) solvedKeys.add(record.problemKey);
+        }
+        const grouped = new Map();
+        for (const submission of submissions) {
+            if (!isJudgeableSubmission(submission)) continue;
+            const time = Number(submission.creationTimeSeconds);
+            if (time < rangeValue.startSeconds || time >= rangeValue.cutoffSeconds) continue;
+            const key = problemKey(submission.problem);
+            if (!key || solvedKeys.has(key)) continue;
+            let list = grouped.get(key);
+            if (!list) {
+                list = [];
+                grouped.set(key, list);
+            }
+            list.push(submission);
+        }
+        const problems = [];
+        for (const [key, group] of grouped) {
+            group.sort(compareSubmissionOrder);
+            const latest = group[group.length - 1];
+            const latestProblem = latest.problem || {};
+            const tags = [];
+            const languageSet = new Set();
+            for (const submission of group) {
+                const problem = submission.problem || {};
+                const problemTags = Array.isArray(problem.tags) ? problem.tags : [];
+                for (const tag of problemTags) {
+                    if (tag !== undefined && tag !== null && tag !== '' && tags.indexOf(tag) < 0) tags.push(tag);
+                }
+                const language = submission.programmingLanguage === undefined || submission.programmingLanguage === null ? '' : String(submission.programmingLanguage);
+                if (language) languageSet.add(language);
+            }
+            const hasContestId = latestProblem.contestId !== undefined && latestProblem.contestId !== null && latestProblem.contestId !== '';
+            const index = latestProblem.index !== undefined && latestProblem.index !== null ? latestProblem.index : null;
+            const rating = Number(latestProblem.rating);
+            const name = latestProblem.name || (index !== null ? String(index) : key);
+            problems.push({
+                problemKey: key,
+                contestId: hasContestId ? latestProblem.contestId : null,
+                index: index,
+                name: name,
+                url: problemUrl(hasContestId ? latestProblem.contestId : null, index),
+                rating: Number.isFinite(rating) && rating > 0 ? rating : null,
+                tags: tags,
+                failedInPeriod: group.length,
+                lastAttemptTimeSeconds: Number(latest.creationTimeSeconds),
+                lastVerdict: latest.verdict || '',
+                languages: Array.from(languageSet).sort()
+            });
+        }
+        problems.sort((a, b) => {
+            if (b.failedInPeriod !== a.failedInPeriod) return b.failedInPeriod - a.failedInPeriod;
+            if (b.lastAttemptTimeSeconds !== a.lastAttemptTimeSeconds) return b.lastAttemptTimeSeconds - a.lastAttemptTimeSeconds;
+            return a.problemKey.localeCompare(b.problemKey);
+        });
+        return problems;
+    }
+
     function resolveRange(options) {
         const opts = options && typeof options === 'object' ? options : {};
         const period = opts.period;
@@ -426,12 +796,147 @@
         return fail('invalid_period');
     }
 
+    function buildReportModel(options) {
+        const opts = options && typeof options === 'object' ? options : {};
+        const submissions = Array.isArray(opts.submissions) ? opts.submissions : [];
+        const ratings = Array.isArray(opts.ratings) ? opts.ratings : [];
+        const sessions = Array.isArray(opts.sessions) ? opts.sessions : [];
+        const rangeResult = resolveRange({
+            period: opts.period,
+            year: opts.year,
+            month: opts.month,
+            quarter: opts.quarter,
+            startDate: opts.startDate,
+            endDate: opts.endDate,
+            nowSeconds: opts.nowSeconds,
+            submissions: submissions,
+            ratings: ratings
+        });
+        if (!rangeResult.ok) {
+            const error = new Error(rangeResult.error.code);
+            error.code = rangeResult.error.code;
+            throw error;
+        }
+        const rangeValue = rangeResult.range;
+        const granularityResult = resolveGranularity(rangeValue, opts.granularity);
+        if (granularityResult.error) {
+            const error = new Error(granularityResult.error.code);
+            error.code = granularityResult.error.code;
+            if (granularityResult.error.count !== undefined) error.count = granularityResult.error.count;
+            throw error;
+        }
+        const currentCutoff = rangeValue.cutoffSeconds;
+        const solvedAtCurrent = solvedRecordsUpTo(submissions, currentCutoff);
+        const validUpToCurrent = collectValidUpTo(submissions, currentCutoff);
+        const firstOkByProblem = buildFirstOkByProblem(validUpToCurrent);
+        const attemptsByProblem = groupAttemptsByProblem(validUpToCurrent);
+        const ratingEntries = normalizedRatingEntries(ratings);
+        const currentStats = windowStats({
+            startSeconds: rangeValue.startSeconds,
+            cutoffSeconds: currentCutoff,
+            submissions: submissions,
+            solvedRecords: solvedAtCurrent,
+            sessions: sessions,
+            ratingEntries: ratingEntries
+        });
+        let previousStats = null;
+        if (rangeValue.previous) {
+            const previousSolved = solvedRecordsUpTo(submissions, rangeValue.previous.cutoffSeconds);
+            previousStats = windowStats({
+                startSeconds: rangeValue.previous.startSeconds,
+                cutoffSeconds: rangeValue.previous.cutoffSeconds,
+                submissions: submissions,
+                solvedRecords: previousSolved,
+                sessions: sessions,
+                ratingEntries: ratingEntries
+            });
+        }
+        const allTimeStart = allTimeStartSeconds(rangeValue, submissions, ratings);
+        const allTimeStats = windowStats({
+            startSeconds: allTimeStart,
+            cutoffSeconds: currentCutoff,
+            submissions: submissions,
+            solvedRecords: solvedAtCurrent,
+            sessions: sessions,
+            ratingEntries: ratingEntries
+        });
+        const firstAcProblems = buildFirstAcProblems(rangeValue, solvedAtCurrent, firstOkByProblem, attemptsByProblem);
+        const unsolvedProblems = buildUnsolvedProblems(rangeValue, solvedAtCurrent, submissions);
+        const segments = granularityResult.segments.map(segment => {
+            const stats = windowStats({
+                startSeconds: segment.startSeconds,
+                cutoffSeconds: segment.endSeconds,
+                submissions: submissions,
+                solvedRecords: solvedAtCurrent,
+                sessions: sessions,
+                ratingEntries: ratingEntries
+            });
+            return Object.assign({}, segment, {
+                stats: {
+                    validSubmissions: stats.validSubmissions,
+                    okSubmissions: stats.okSubmissions,
+                    acRate: stats.acRate,
+                    firstAcCount: stats.firstAcCount,
+                    avgRating: stats.avgRating,
+                    avgAttempts: stats.avgAttempts,
+                    oneShotRate: stats.oneShotRate,
+                    contestCount: stats.totalContestCount,
+                    vpCount: stats.vpCount
+                }
+            });
+        });
+        let pendingTotal = 0;
+        for (const submission of submissions) {
+            if (isPendingSubmission(submission)) pendingTotal += 1;
+        }
+        const snapshot = {
+            submissionCount: submissions.length,
+            ratingCount: ratings.length,
+            latestSubmissionSeconds: maxFiniteField(submissions, 'creationTimeSeconds'),
+            latestRatingSeconds: maxFiniteField(ratings, 'ratingUpdateTimeSeconds'),
+            pendingTotal: pendingTotal,
+            pendingPeriod: currentStats.pendingSubmissions
+        };
+        return {
+            language: opts.language === 'zh' ? 'zh' : 'en',
+            handle: typeof opts.handle === 'string' ? opts.handle : '',
+            includeDetails: opts.includeDetails !== false,
+            generatedAtSeconds: rangeValue.generatedAtSeconds,
+            timezoneOffsetMinutes: -new Date(rangeValue.generatedAtSeconds * 1000).getTimezoneOffset(),
+            range: rangeValue,
+            granularity: {
+                requested: granularityResult.requested,
+                resolved: granularityResult.resolved,
+                segmentCount: granularityResult.segmentCount
+            },
+            snapshot: snapshot,
+            overview: {
+                current: currentStats,
+                previous: previousStats,
+                allTime: allTimeStats
+            },
+            segments: segments,
+            difficulty: { current: null, allTime: null },
+            attempts: { current: null, allTime: null },
+            speed: { total: currentStats.firstAcCount, validCount: 0, bins: [] },
+            verdicts: { total: 0, rows: [] },
+            errorDiagnosis: { total: 0, rows: [] },
+            tags: [],
+            languages: [],
+            habits: { timeOfDay: [], weekdays: [] },
+            contests: { current: null, previous: null, allTime: null, sessions: [] },
+            firstAcProblems: firstAcProblems,
+            unsolvedProblems: unsolvedProblems
+        };
+    }
+
     return {
         PERIODS: PERIODS,
         GRANULARITY_OPTIONS: GRANULARITY_OPTIONS,
         SEGMENT_LIMIT: SEGMENT_LIMIT,
         getCalendarContext: getCalendarContext,
         resolveRange: resolveRange,
-        resolveGranularity: resolveGranularity
+        resolveGranularity: resolveGranularity,
+        buildReportModel: buildReportModel
     };
 });
