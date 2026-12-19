@@ -51,7 +51,7 @@
         }
     }
 
-    async function runLayoutAction(action) {
+    async function runLayoutAction(action, prefix) {
         if (running) return;
         running = true;
         setBusy(true);
@@ -59,7 +59,7 @@
             const data = window.__GALLERY_DATA__ || globalThis.CFGalleryData.buildGalleryData();
             const analytics = window.__GALLERY_ANALYTICS__ || globalThis.CFAnalytics.processSubmissions(data.submissions);
             await action();
-            renderSummary(data, analytics, action === globalThis.CFWidgetGallery.resetLayout ? '默认布局' : '全部控件');
+            renderSummary(data, analytics, prefix);
         } catch (err) {
             console.error(err);
             setStatus('布局操作失败：' + (err && err.message ? err.message : String(err)), true);
@@ -74,12 +74,12 @@
         const defaultLayout = document.getElementById('gallery-default-layout');
         if (showAll) {
             showAll.addEventListener('click', function () {
-                runLayoutAction(function () { return globalThis.CFWidgetGallery.showAll(); });
+                runLayoutAction(function () { return globalThis.CFWidgetGallery.showAll(); }, '全部控件');
             });
         }
         if (defaultLayout) {
             defaultLayout.addEventListener('click', function () {
-                runLayoutAction(function () { return globalThis.CFWidgetGallery.resetLayout(); });
+                runLayoutAction(function () { return globalThis.CFWidgetGallery.resetLayout(); }, '默认布局');
             });
         }
         if (!globalThis.CFGalleryData || !globalThis.CFWidgetGallery) {

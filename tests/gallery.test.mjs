@@ -61,6 +61,9 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
   assert.match(galleryScript, /data-gallery-ready/);
   assert.match(galleryScript, /gallery-show-all/);
   assert.match(galleryScript, /gallery-default-layout/);
+  assert.match(galleryScript, /runLayoutAction\(function \(\) \{ return globalThis\.CFWidgetGallery\.showAll\(\); \}, '全部控件'\);/);
+  assert.match(galleryScript, /runLayoutAction\(function \(\) \{ return globalThis\.CFWidgetGallery\.resetLayout\(\); \}, '默认布局'\);/);
+  assert.doesNotMatch(galleryScript, /action === globalThis\.CFWidgetGallery\.resetLayout/);
 });
 
 test('gallery dataset exercises every widget family and growth metric', () => {
