@@ -66,7 +66,7 @@ range = {
 - 年份默认当前年、月份/季度默认当前月/当前季度；月份 1–12、季度 1–4、年份为有效整数；当前年的未来月/季与未来年份返回 future_period。
 - 自定义缺日期为 custom_required；格式或日期不存在为 invalid_date；start > end 为 end_before_start；end > 今天为 future_end。
 - 所有日历日加减与边界使用本地日期构造（new Date(y, m, d) 或本地日期分量），不得用固定 86400 秒。
-- endDate 用于报告“所选区间”和自动粒度的日历日数；cutoffDate 用于实际截止与文件名。当前月/季/年、近 N 天、结束于今天的自定义区间通常 isPartial=true。上一期始终完整。
+- endDate 用于报告“所选区间”、自动粒度的日历日数和文件名；cutoffDate 用于实际数据截止与报告说明。当前月/季/年、近 N 天、结束于今天的自定义区间通常 isPartial=true。上一期始终完整。
 
 ### resolveGranularity(range, granularity)
 
@@ -142,7 +142,7 @@ summary = {
 ~~~
 
 - bytes = TextEncoder().encode(markdown).length；kb = round(bytes/1024, 1)；contestCount 为 summary 中 totalContestCount。
-- filename = cf-data-export-<handle>-<startDate>_<cutoffDate>.md；handle 只保留 [A-Za-z0-9._-]，其他字符替换为 _，空串用 user；全部历史用最早活动日开始日，无活动用生成日。
+- filename = cf-data-export-<handle>-<startDate>_<endDate>.md；handle 只保留 [A-Za-z0-9._-]，其他字符替换为 _，空串用 user；日期取所选区间起止的本地日期；全部历史的结束日用所选区间结束日（今天），开始日用最早活动日，无活动用生成日。
 - 章节顺序：标题/生成信息/提示词 → 口径与数据范围 → 能力概览（本期/上一期/全期）→ 周期数据统计（仅非 none；列：时段、有效提交、AC 率、首次 AC、平均难度、平均尝试次数、1A 率、比赛/VP）→ 难度与解题效率 → 失败与提交结果 → 标签表现 → 语言与习惯 → 比赛与 VP（含明细时附 session 表）→ includeDetails 时的两段 CSV（不含明细时完全省略比赛明细表与 CSV）。
 - 口径与范围包含：所选区间、实际数据截止、粒度解析（自动 → 实际）、上一期、生成时区、数据快照（加载提交/rating 数、最新提交/rating 时间、本期与全量待判数）、不含代码/本机生成说明、待判排除、跨期首次 AC、错误诊断边界、标签合计说明、占比分母。
 - 本期无有效提交时写明提示；分段仍输出零值。all 模式无上一期，概览上一期列显示无值并说明。
@@ -251,7 +251,7 @@ summary = {
 
 **Files:** 修改 src/data-export.js（格式化、CSV、renderMarkdown、generateReport、summary）；修改 src/i18n.js（granAuto/granNone/granDay/granYear 与全部报告 de* 键，en/zh 同步）；修改 tests/data-export.test.mjs。
 
-**Interfaces:** 实现 renderMarkdown(model,{translate}) 与 generateReport(options)，summary 按契约；filename 遵守 handle 清洗与 startDate/cutoffDate；CSV 表头/标签/verdict 不翻译。
+**Interfaces:** 实现 renderMarkdown(model,{translate}) 与 generateReport(options)，summary 按契约；filename 遵守 handle 清洗与 startDate/endDate；CSV 表头/标签/verdict 不翻译。
 
 **TDD steps:**
 1. 先补报告 i18n 最小键集（保持 tests/i18n.test.mjs 通过），追加：
@@ -259,7 +259,7 @@ summary = {
    - includeDetails=false 时无比赛明细表与 CSV 块；none 时无分段表；零活动区间有明确提示且分段零值；all 模式无上一期、概览显示无值/说明。
    - 分段标签：完整月 2026-11、完整季度 2026-Q4、完整年 2026、完整 14 天起止；部分段实际起止加“部分”/partial。
    - CSV：用含 A|B, "C" 与换行、连续反引号的题目名/比赛名测试 Markdown 表格转义与 RFC 4180；CSV 围栏长度大于内容最长反引号串；表头精确；首次 AC 行与未解行字段/排序正确；tags/languages 以 ; 连接、languages 去重排序；无 rating/relativeTimeSeconds 留空；无 contestId URL 留空；零行仍输出表头。
-   - 文件名：cf-data-export-<handle>-<startDate>_<cutoffDate>.md；handle 的 /、:、空格等替换为 _；空 handle→user；当前月用 cutoffDate；历史月用月末；全部历史用最早活动日、无活动用生成日。
+   - 文件名：cf-data-export-<handle>-<startDate>_<endDate>.md；handle 的 /、:、空格等替换为 _；空 handle→user；当前月用所选月末（如 2026-12-31），数据截止日仍在报告内说明；历史月用月末；全部历史用最早活动日与今天（所选区间结束日），无活动用生成日。
    - 双语：zh/en 文案来自 i18n；标签、verdict、CSV 表头不翻译；model.language 一致；报告模块静态无 document/fetch/chrome/ensureCatalogData（允许 TextEncoder）。
 2. 确认 RED。
 3. 实现：统一单元格转义、数值格式（无值用 —；百分比/均值/中位 1 位、平均尝试 2 位）、本地 ISO 时间含偏移与时区标签；分章节输出；概览三列；提示词本地化；口径说明（待判排除、跨期首次 AC、标签合计说明、错误诊断边界、占比分母、MLE 预估值）；CSV 与动态围栏；generateReport 传播 .code/.count，计算 summary 与 TextEncoder 字节数；i18n en/zh 所有键同步补全，复用现有类型/粒度键。
