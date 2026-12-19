@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const dataExport = require('../src/data-export.js');
 const periods = require('../src/periods.js');
+const i18n = require('../src/i18n.js');
 
 const NOW = new Date(2026, 11, 19, 20, 0, 0, 0);
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -1366,4 +1368,326 @@ test('keeps only valid relative times and applies speed boundaries', () => {
       { key: '>4h', count: 1, percent: 10 }
     ]
   });
+});
+
+const LF = String.fromCharCode(10);
+const BT = String.fromCharCode(96);
+const BS = String.fromCharCode(92);
+
+function translateFor(language) {
+  return function (key, params) {
+    return i18n.translate(language, key, params);
+  };
+}
+
+function generate(options, language) {
+  const lang = language || options.language || 'en';
+  return dataExport.generateReport(Object.assign({}, options, { translate: translateFor(lang) }));
+}
+
+function isoLocal(secondsValue) {
+  const date = new Date(secondsValue * 1000);
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const absolute = Math.abs(offset);
+  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + 'T' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds()) + sign + pad2(Math.floor(absolute / 60)) + ':' + pad2(absolute % 60);
+}
+
+function csvBlock(markdown, heading) {
+  const lines = markdown.split(LF);
+  const titleIndex = lines.indexOf('## ' + heading);
+  assert.notEqual(titleIndex, -1, 'missing CSV heading ' + heading);
+  let openIndex = -1;
+  for (let i = titleIndex + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 3 && line.endsWith('csv') && line.slice(0, -3).split('').every(ch => ch === BT)) {
+      openIndex = i;
+      break;
+    }
+  }
+  assert.notEqual(openIndex, -1, 'missing CSV fence for ' + heading);
+  const fence = lines[openIndex].slice(0, -3);
+  let closeIndex = -1;
+  for (let i = openIndex + 1; i < lines.length; i++) {
+    if (lines[i] === fence) {
+      closeIndex = i;
+      break;
+    }
+  }
+  assert.notEqual(closeIndex, -1, 'unclosed CSV fence for ' + heading);
+  return { fence: fence, lines: lines.slice(openIndex + 1, closeIndex) };
+}
+
+test('renders complete English report with summary, sections, tables, and CSVs', () => {
+  const result = generate(coreInput(core, { language: 'en' }));
+  const markdown = result.markdown;
+  assert.equal(markdown.split(LF)[0], '# Codeforces Study Data Export');
+  assert.ok(markdown.includes('- Generated at: 2026-12-19 20:00:00'));
+  assert.ok(markdown.includes('- Handle: TestUser'));
+  assert.ok(markdown.includes('Analyze this Codeforces study data export'));
+  assert.ok(markdown.includes('3-5 prioritized'));
+  assert.ok(markdown.includes('previous period'));
+  assert.ok(markdown.includes('all-time baseline'));
+  assert.ok(markdown.includes('no source code'));
+  assert.ok(markdown.includes('code-level knowledge'));
+  assert.ok(markdown.includes('## Scope and definitions'));
+  assert.ok(markdown.includes('## Capability overview'));
+  assert.ok(markdown.includes('## Period statistics'));
+  assert.ok(markdown.includes('## Difficulty and efficiency'));
+  assert.ok(markdown.includes('## Failures and verdicts'));
+  assert.ok(markdown.includes('## Tag performance (weakness signals)'));
+  assert.ok(markdown.includes('## Languages and habits'));
+  assert.ok(markdown.includes('## Contests and VP'));
+  assert.ok(markdown.includes('## First AC problems (CSV)'));
+  assert.ok(markdown.includes('## Attempted but unsolved problems (CSV)'));
+  assert.ok(markdown.includes('| Metric | Current | Previous | All-time |'));
+  assert.ok(markdown.includes('| Valid submissions | 9 | 2 | 11 |'));
+  assert.ok(markdown.includes('| 2026-12-02 | 2 | 0.0% | 0 | — | — | 0.0% | 1 / 0 |'));
+  assert.ok(markdown.includes('| Current | 2 | 0 | 1500.0 | 1500 | 1800 |'));
+  assert.ok(markdown.includes('| All-time | 3 | 0 | 1466.7 | 1400 | 1800 |'));
+  assert.ok(markdown.includes('First AC in period: 2; all-time first AC: 3.'));
+  assert.ok(markdown.includes('First AC in period: 2; valid relative times: 2.'));
+  assert.ok(markdown.includes('| WRONG_ANSWER | WA | 5 | 55.6% |'));
+  assert.ok(markdown.includes('| Tests 1-2 | 1 | 16.7% |'));
+  assert.ok(markdown.includes('| dp | 1 | 0 | 0.0% | 3.00 | 5 | 2 | 1 | 3.00 |'));
+  assert.ok(markdown.includes('| C++ | 6 | 2 | 1 | 1200.0 | 0.0% | 3.00 |'));
+  assert.ok(markdown.includes('| Unknown | 1 | 0 | 0 | — | 0.0% | — |'));
+  assert.ok(markdown.includes('| 08-11 | 8 | 88.9% |'));
+  assert.ok(markdown.includes('| Mon | 2 | 22.2% |'));
+  assert.ok(markdown.includes('| Total contests | 3 | 1 | 4 |'));
+  assert.ok(markdown.includes('[Round 1](https://codeforces.com/contest/1001)'));
+  assert.ok(markdown.includes('### Session details'));
+
+  const firstAcCsv = csvBlock(markdown, 'First AC problems (CSV)');
+  assert.equal(firstAcCsv.fence, BT.repeat(3));
+  assert.equal(firstAcCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,first_ac_at,wrong_before_ac,wrong_in_period,relative_time_seconds,language');
+  assert.equal(firstAcCsv.lines[1], '1-A,1,A,Problem A,https://codeforces.com/problemset/problem/1/A,1200,dp;math,' + isoLocal(seconds(coreRound(12, 3, 12, 0))) + ',2,1,3600,C++');
+  assert.equal(firstAcCsv.lines[2], '2-B,2,B,Problem B,https://codeforces.com/problemset/problem/2/B,1800,graphs,' + isoLocal(seconds(coreRound(12, 5, 10, 0))) + ',0,0,600,Python');
+
+  const unsolvedCsv = csvBlock(markdown, 'Attempted but unsolved problems (CSV)');
+  assert.equal(unsolvedCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,failed_in_period,last_attempt_at,last_verdict,languages');
+  assert.equal(unsolvedCsv.lines[1], '5-E,5,E,Problem E,https://codeforces.com/problemset/problem/5/E,1900,dp,2,' + isoLocal(seconds(coreRound(12, 7, 10, 0))) + ',TIME_LIMIT_EXCEEDED,C++;Python');
+  assert.equal(unsolvedCsv.lines[2], '4-D,4,D,Problem D,https://codeforces.com/problemset/problem/4/D,1600,dp,1,' + isoLocal(seconds(coreRound(12, 6, 9, 30))) + ',WRONG_ANSWER,C++');
+
+  const bytes = new TextEncoder().encode(markdown).length;
+  assert.equal(result.filename, 'cf-data-export-TestUser-2026-12-01_2026-12-10.md');
+  assert.deepEqual(result.summary, {
+    granularity: 'day',
+    requestedGranularity: 'day',
+    segmentCount: 10,
+    firstAcCount: 2,
+    unsolvedCount: 2,
+    contestCount: 3,
+    vpCount: 1,
+    bytes: bytes,
+    kb: Math.round(bytes / 1024 * 10) / 10,
+    range: { startDate: '2026-12-01', endDate: '2026-12-10', cutoffDate: '2026-12-10' }
+  });
+  assert.equal(result.summary.bytes, new TextEncoder().encode(markdown).length);
+});
+
+test('renders Chinese report and keeps tags, verdict codes, and CSV headers untranslated', () => {
+  const result = generate(coreInput(core, { language: 'zh' }));
+  const markdown = result.markdown;
+  assert.equal(markdown.split(LF)[0], '# Codeforces 学习数据导出');
+  assert.ok(markdown.includes('- 用户名: TestUser'));
+  assert.ok(markdown.includes('请基于这份 Codeforces 学习数据导出'));
+  assert.ok(markdown.includes('3–5 条'));
+  assert.ok(markdown.includes('上一期与全期'));
+  assert.ok(markdown.includes('不含源代码'));
+  assert.ok(markdown.includes('代码级知识'));
+  assert.ok(markdown.includes('## 能力概览'));
+  assert.ok(markdown.includes('## 周期数据统计'));
+  assert.ok(markdown.includes('## 难度与解题效率'));
+  assert.ok(markdown.includes('## 失败与提交结果'));
+  assert.ok(markdown.includes('## 标签表现（薄弱点线索）'));
+  assert.ok(markdown.includes('## 语言与习惯'));
+  assert.ok(markdown.includes('## 比赛与 VP'));
+  assert.ok(markdown.includes('## 本期首次 AC 题目（CSV）'));
+  assert.ok(markdown.includes('## 本期尝试未解题目（CSV）'));
+  assert.ok(markdown.includes('| 指标 | 本期 | 上一期 | 全期 |'));
+  assert.ok(markdown.includes('| 有效提交 | 9 | 2 | 11 |'));
+  assert.ok(markdown.includes('| WRONG_ANSWER | WA | 5 | 55.6% |'));
+  assert.ok(markdown.includes('| dp | 1 | 0 | 0.0% | 3.00 | 5 | 2 | 1 | 3.00 |'));
+  assert.ok(markdown.includes('problem_key,contest_id,index,name,url,rating,tags,first_ac_at,wrong_before_ac,wrong_in_period,relative_time_seconds,language'));
+  assert.equal(result.filename, 'cf-data-export-TestUser-2026-12-01_2026-12-10.md');
+  assert.equal(result.summary.granularity, 'day');
+});
+
+test('includes details only when requested, omits the segment table for none, and resolves auto', () => {
+  const withoutDetails = generate(coreInput(core, { includeDetails: false }));
+  assert.ok(!withoutDetails.markdown.includes('### Session details'));
+  assert.ok(!withoutDetails.markdown.includes('## First AC problems (CSV)'));
+  assert.ok(!withoutDetails.markdown.includes('## Attempted but unsolved problems (CSV)'));
+  assert.ok(!withoutDetails.markdown.includes('problem_key,contest_id'));
+  assert.ok(withoutDetails.markdown.includes('## Contests and VP'));
+  assert.ok(withoutDetails.markdown.includes('| Total contests | 3 | 1 | 4 |'));
+  assert.equal(withoutDetails.summary.contestCount, 3);
+
+  const noSegments = generate(coreInput(core, { granularity: 'none' }));
+  assert.ok(!noSegments.markdown.includes('## Period statistics'));
+  assert.ok(noSegments.markdown.includes('## Capability overview'));
+  assert.deepEqual(noSegments.summary.granularity, 'none');
+  assert.equal(noSegments.summary.requestedGranularity, 'none');
+  assert.equal(noSegments.summary.segmentCount, 0);
+
+  const auto = generate(coreInput(core, { granularity: 'auto' }));
+  assert.equal(auto.summary.granularity, 'day');
+  assert.equal(auto.summary.requestedGranularity, 'auto');
+  assert.equal(auto.summary.segmentCount, 10);
+  assert.ok(auto.markdown.includes('Auto → Daily'));
+});
+
+test('reports zero activity with a notice and zero-valued period segments', () => {
+  const result = generate({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-03',
+    nowSeconds: NOW_SECONDS,
+    granularity: 'day',
+    handle: 'Nobody',
+    language: 'en',
+    includeDetails: true,
+    submissions: [],
+    ratings: [],
+    sessions: []
+  }, 'en');
+  assert.ok(result.markdown.includes('No valid submissions or contest/VP activity in this period (pending submissions are excluded).'));
+  assert.ok(result.markdown.includes('| 2026-12-01 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  assert.ok(result.markdown.includes('| 2026-12-02 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  assert.ok(result.markdown.includes('| 2026-12-03 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  assert.ok(result.markdown.includes('## First AC problems (CSV)'));
+  const firstAcCsv = csvBlock(result.markdown, 'First AC problems (CSV)');
+  assert.equal(firstAcCsv.lines.length, 1);
+  assert.equal(firstAcCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,first_ac_at,wrong_before_ac,wrong_in_period,relative_time_seconds,language');
+  const unsolvedCsv = csvBlock(result.markdown, 'Attempted but unsolved problems (CSV)');
+  assert.equal(unsolvedCsv.lines.length, 1);
+  assert.equal(unsolvedCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,failed_in_period,last_attempt_at,last_verdict,languages');
+  assert.equal(result.summary.firstAcCount, 0);
+  assert.equal(result.summary.unsolvedCount, 0);
+  assert.equal(result.filename, 'cf-data-export-Nobody-2026-12-01_2026-12-03.md');
+});
+
+test('labels full and partial period segments', () => {
+  const month = generate({ period: 'month', year: 2026, month: 11, nowSeconds: NOW_SECONDS, granularity: 'month', handle: 'H', language: 'en', submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.ok(month.markdown.includes('| 2026-11 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  const quarter = generate({ period: 'quarter', year: 2026, quarter: 3, nowSeconds: NOW_SECONDS, granularity: 'quarter', handle: 'H', language: 'en', submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.ok(quarter.markdown.includes('| 2026-Q3 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  const year = generate({ period: 'year', year: 2025, nowSeconds: NOW_SECONDS, granularity: 'year', handle: 'H', language: 'en', submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.ok(year.markdown.includes('| 2025 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  const full14 = generate({ period: 'custom', startDate: '2026-11-23', endDate: '2026-12-06', nowSeconds: NOW_SECONDS, granularity: '14d', handle: 'H', language: 'en', submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.ok(full14.markdown.includes('| 2026-11-23 – 2026-12-06 | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  const partialMonth = generate({ period: 'custom', startDate: '2026-12-01', endDate: '2026-12-10', nowSeconds: NOW_SECONDS, granularity: 'month', handle: 'H', language: 'en', submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.ok(partialMonth.markdown.includes('| 2026-12-01 – 2026-12-10 (partial) | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+  const partialZh = generate({ period: 'custom', startDate: '2026-12-01', endDate: '2026-12-10', nowSeconds: NOW_SECONDS, granularity: 'month', handle: 'H', language: 'zh', submissions: [], ratings: [], sessions: [] }, 'zh');
+  assert.ok(partialZh.markdown.includes('| 2026-12-01 – 2026-12-10（部分） | 0 | 0.0% | 0 | — | — | 0.0% | 0 / 0 |'));
+});
+
+test('escapes Markdown table cells and CSV fields and sizes the CSV fence', () => {
+  const specialName = 'A|B, "C"' + LF + 'D ' + BT.repeat(4) + ' E';
+  const unsolvedName = 'Un|solved, "Q"' + LF + 'R';
+  const specialProblem = problemMeta(77, 'A', specialName, 1200, ['dp', 'a,b']);
+  const unsolvedProblem = problemMeta(undefined, 'Z', unsolvedName, undefined, ['x']);
+  const noMetaProblem = problemMeta(88, 'B', 'No Meta', undefined, ['impl']);
+  const submissions = [
+    makeSubmission(new Date(2026, 11, 2, 10, 0, 0), 'WRONG_ANSWER', { problem: specialProblem, programmingLanguage: 'C++', passedTestCount: 1 }),
+    makeSubmission(new Date(2026, 11, 2, 11, 0, 0), 'OK', { problem: specialProblem, programmingLanguage: 'C++', relativeTimeSeconds: 3600 }),
+    makeSubmission(new Date(2026, 11, 2, 12, 0, 0), 'WRONG_ANSWER', { problem: unsolvedProblem, programmingLanguage: 'Python', passedTestCount: 0 }),
+    makeSubmission(new Date(2026, 11, 2, 13, 0, 0), 'OK', { problem: noMetaProblem, programmingLanguage: 'Python' })
+  ];
+  const session = coreSession(100, 'Round | "X"' + LF + 'Y', new Date(2026, 11, 2, 15, 0, 0), {
+    isRatedOfficial: true,
+    estimatedPerf: 1400,
+    oldRating: 1200,
+    newRating: 1250,
+    solvedProblems: [{ problemKey: '77-A', index: 'A', name: specialName, rating: 1200 }],
+    maxSolvedRating: 1200
+  });
+  const result = generate({
+    period: 'custom',
+    startDate: '2026-12-01',
+    endDate: '2026-12-10',
+    nowSeconds: NOW_SECONDS,
+    granularity: 'day',
+    handle: 'Special',
+    language: 'en',
+    includeDetails: true,
+    submissions: submissions,
+    ratings: [],
+    sessions: [session]
+  }, 'en');
+  const markdown = result.markdown;
+  assert.ok(markdown.includes('- Handle: Special'));
+  assert.ok(markdown.includes('[' + 'Round ' + BS + '| "X" Y](https://codeforces.com/contest/100)'));
+
+  const firstAcCsv = csvBlock(markdown, 'First AC problems (CSV)');
+  assert.equal(firstAcCsv.fence, BT.repeat(5));
+  assert.equal(firstAcCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,first_ac_at,wrong_before_ac,wrong_in_period,relative_time_seconds,language');
+  assert.equal(firstAcCsv.lines[1], '77-A,77,A,"A|B, ""C"" D ' + BT.repeat(4) + ' E",https://codeforces.com/problemset/problem/77/A,1200,"dp;a,b",' + isoLocal(seconds(new Date(2026, 11, 2, 11, 0, 0))) + ',1,1,3600,C++');
+  assert.equal(firstAcCsv.lines[2], '88-B,88,B,No Meta,https://codeforces.com/problemset/problem/88/B,,impl,' + isoLocal(seconds(new Date(2026, 11, 2, 13, 0, 0))) + ',0,0,,Python');
+
+  const unsolvedCsv = csvBlock(markdown, 'Attempted but unsolved problems (CSV)');
+  assert.equal(unsolvedCsv.fence, BT.repeat(3));
+  assert.equal(unsolvedCsv.lines[0], 'problem_key,contest_id,index,name,url,rating,tags,failed_in_period,last_attempt_at,last_verdict,languages');
+  assert.equal(unsolvedCsv.lines[1], '"Un|solved, ""Q"" R",,Z,"Un|solved, ""Q"" R",,,x,1,' + isoLocal(seconds(new Date(2026, 11, 2, 12, 0, 0))) + ',WRONG_ANSWER,Python');
+  assert.equal(result.summary.firstAcCount, 2);
+  assert.equal(result.summary.unsolvedCount, 1);
+});
+
+test('generates filenames from sanitized handles and selected range dates', () => {
+  const sanitized = generate({ period: 'custom', startDate: '2026-12-01', endDate: '2026-12-10', nowSeconds: NOW_SECONDS, granularity: 'day', handle: 'a/b:c d', language: 'en', includeDetails: false, submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.equal(sanitized.filename, 'cf-data-export-a_b_c_d-2026-12-01_2026-12-10.md');
+
+  const emptyHandle = generate({ period: 'month', year: 2026, month: 12, nowSeconds: NOW_SECONDS, granularity: 'month', handle: '', language: 'en', includeDetails: false, submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.equal(emptyHandle.filename, 'cf-data-export-user-2026-12-01_2026-12-31.md');
+  assert.deepEqual(emptyHandle.summary.range, { startDate: '2026-12-01', endDate: '2026-12-31', cutoffDate: '2026-12-19' });
+
+  const history = generate({ period: 'month', year: 2026, month: 11, nowSeconds: NOW_SECONDS, granularity: 'month', handle: 'TestUser', language: 'en', includeDetails: false, submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.equal(history.filename, 'cf-data-export-TestUser-2026-11-01_2026-11-30.md');
+
+  const early = makeSubmission(new Date(2026, 10, 5, 10, 0, 0), 'OK');
+  const late = makeSubmission(new Date(2026, 11, 3, 10, 0, 0), 'OK');
+  const allHistory = generate({ period: 'all', nowSeconds: NOW_SECONDS, granularity: 'day', handle: 'AllUser', language: 'en', includeDetails: false, submissions: [early, late], ratings: [], sessions: [] }, 'en');
+  assert.equal(allHistory.filename, 'cf-data-export-AllUser-2026-11-05_2026-12-19.md');
+  assert.deepEqual(allHistory.summary.range, { startDate: '2026-11-05', endDate: '2026-12-19', cutoffDate: '2026-12-19' });
+
+  const noActivity = generate({ period: 'all', nowSeconds: NOW_SECONDS, granularity: 'day', handle: '', language: 'en', includeDetails: false, submissions: [], ratings: [], sessions: [] }, 'en');
+  assert.equal(noActivity.filename, 'cf-data-export-user-2026-12-19_2026-12-19.md');
+});
+
+test('renders all-history mode without a previous period', () => {
+  const result = generate({
+    period: 'all',
+    nowSeconds: NOW_SECONDS,
+    granularity: 'month',
+    handle: 'AllUser',
+    language: 'zh',
+    includeDetails: false,
+    submissions: [makeSubmission(new Date(2026, 10, 5, 10, 0, 0), 'OK')],
+    ratings: [],
+    sessions: []
+  }, 'zh');
+  assert.ok(result.markdown.includes('- 上一期: 无上一期（全部历史）'));
+  assert.ok(result.markdown.includes('全部历史模式没有上一期，上一期列显示为 —。'));
+  assert.ok(result.markdown.includes('| 有效提交 | 1 | — | 1 |'));
+  assert.equal(result.summary.granularity, 'month');
+});
+
+test('propagates coded errors from report generation', () => {
+  assert.throws(
+    () => generate({ period: 'custom', startDate: '2025-12-18', endDate: '2026-12-19', nowSeconds: NOW_SECONDS, granularity: 'day', submissions: [], ratings: [], sessions: [] }, 'en'),
+    error => error.code === 'too_many_segments' && error.count === 367
+  );
+  assert.throws(
+    () => generate({ period: 'nope', nowSeconds: NOW_SECONDS, submissions: [], ratings: [], sessions: [] }, 'en'),
+    error => error.code === 'invalid_period'
+  );
+});
+
+test('keeps the report module free of browser and catalog dependencies', () => {
+  const source = readFileSync(new URL('../src/data-export.js', import.meta.url), 'utf8');
+  for (const forbidden of ['document', 'fetch', 'chrome', 'ensureCatalogData']) {
+    assert.equal(source.includes(forbidden), false, 'unexpected ' + forbidden);
+  }
+  assert.equal(source.includes('TextEncoder'), true);
 });

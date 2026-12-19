@@ -357,6 +357,7 @@
     }
 
     function problemUrl(contestId, index) {
+        if (contestId === undefined || contestId === null || contestId === '') return '';
         const id = Number(contestId);
         if (!Number.isFinite(id) || index === undefined || index === null || index === '') return '';
         return 'https://codeforces.com/' + (id < 10000 ? 'problemset/problem/' : 'problemset/gymProblem/') + id + '/' + encodeURIComponent(String(index));
@@ -1359,6 +1360,542 @@
         };
     }
 
+    const REPORT_LF = String.fromCharCode(10);
+    const REPORT_CR = String.fromCharCode(13);
+    const REPORT_BS = String.fromCharCode(92);
+    const REPORT_TICK = String.fromCharCode(96);
+
+    function granularityI18nKey(value) {
+        if (value === 'auto') return 'granAuto';
+        if (value === 'none') return 'granNone';
+        if (value === 'day') return 'granDay';
+        if (value === '14d') return 'gran14d';
+        if (value === 'month') return 'granMonth';
+        if (value === 'quarter') return 'granQuarter';
+        if (value === 'year') return 'granYear';
+        return 'granMonth';
+    }
+
+    function formatDateTime(secondsValue) {
+        if (secondsValue === null || secondsValue === undefined || !Number.isFinite(Number(secondsValue))) return '—';
+        const date = new Date(Number(secondsValue) * 1000);
+        return String(date.getFullYear()).padStart(4, '0') + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
+    }
+
+    function formatIso(secondsValue) {
+        if (secondsValue === null || secondsValue === undefined || !Number.isFinite(Number(secondsValue))) return '—';
+        const date = new Date(Number(secondsValue) * 1000);
+        const offset = -date.getTimezoneOffset();
+        const sign = offset >= 0 ? '+' : '-';
+        const absolute = Math.abs(offset);
+        return formatDateTime(secondsValue).replace(' ', 'T') + sign + pad2(Math.floor(absolute / 60)) + ':' + pad2(absolute % 60);
+    }
+
+    function formatTimezone(offsetMinutes) {
+        const offset = Number(offsetMinutes) || 0;
+        const sign = offset >= 0 ? '+' : '-';
+        const absolute = Math.abs(offset);
+        return 'UTC' + sign + pad2(Math.floor(absolute / 60)) + ':' + pad2(absolute % 60);
+    }
+
+    function formatInteger(value) {
+        return Number.isFinite(Number(value)) ? String(Math.round(Number(value))) : '0';
+    }
+
+    function formatRatingAverage(value) {
+        return value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value).toFixed(1) : '—';
+    }
+
+    function formatRating(value) {
+        return value !== null && value !== undefined && Number.isFinite(Number(value)) ? String(Math.round(Number(value))) : '—';
+    }
+
+    function formatPercent(value) {
+        return (value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : 0).toFixed(1) + '%';
+    }
+
+    function formatAverageAttempts(value) {
+        return value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—';
+    }
+
+    function formatMinutes(value) {
+        return value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value).toFixed(1) : '—';
+    }
+
+    function formatSigned(value) {
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+        const number = Number(value);
+        return number > 0 ? '+' + String(number) : String(number);
+    }
+
+    function oneLine(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .split(REPORT_CR + REPORT_LF).join(' ')
+            .split(REPORT_CR).join(' ')
+            .split(REPORT_LF).join(' ');
+    }
+
+    function escapeTableCell(value) {
+        return oneLine(value)
+            .split(REPORT_BS).join(REPORT_BS + REPORT_BS)
+            .split('|').join(REPORT_BS + '|');
+    }
+
+    function escapeLinkText(value) {
+        return escapeTableCell(value)
+            .split('[').join(REPORT_BS + '[')
+            .split(']').join(REPORT_BS + ']');
+    }
+
+    function escapeCsvField(value) {
+        const text = oneLine(value);
+        if (text.indexOf('"') !== -1 || text.indexOf(',') !== -1) {
+            return '"' + text.split('"').join('""') + '"';
+        }
+        return text;
+    }
+
+    function joinCsvList(value) {
+        return Array.isArray(value) ? value.join(';') : '';
+    }
+
+    function renderTable(headers, rows) {
+        const lines = [];
+        lines.push('| ' + headers.join(' | ') + ' |');
+        lines.push('| ' + headers.map(function () { return '---'; }).join(' | ') + ' |');
+        for (let i = 0; i < rows.length; i++) {
+            lines.push('| ' + rows[i].join(' | ') + ' |');
+        }
+        return lines.join(REPORT_LF);
+    }
+
+    function renderCsvBlock(title, header, rows) {
+        const content = [header].concat(rows).join(REPORT_LF);
+        let maxRun = 0;
+        let currentRun = 0;
+        for (let i = 0; i < content.length; i++) {
+            if (content.charAt(i) === REPORT_TICK) {
+                currentRun += 1;
+                if (currentRun > maxRun) maxRun = currentRun;
+            } else {
+                currentRun = 0;
+            }
+        }
+        const fenceLength = Math.max(3, maxRun + 1);
+        let fence = '';
+        for (let i = 0; i < fenceLength; i++) fence += REPORT_TICK;
+        return '## ' + title + REPORT_LF + REPORT_LF + fence + 'csv' + REPORT_LF + content + REPORT_LF + fence;
+    }
+
+    function granularityText(granularity, t) {
+        const resolved = t(granularityI18nKey(granularity.resolved));
+        if (granularity.requested === 'auto') {
+            return t('deGranularityAuto', { resolved: resolved });
+        }
+        return resolved;
+    }
+
+    function segmentLabel(segment, t) {
+        if (segment.isPartial) {
+            return t('deSegmentPartial', { start: segment.startDate, end: segment.endDate });
+        }
+        const key = String(segment.key || '');
+        if (key.indexOf('14d:') === 0) {
+            return segment.startDate + ' – ' + segment.endDate;
+        }
+        const prefixIndex = key.indexOf(':');
+        return prefixIndex >= 0 ? key.slice(prefixIndex + 1) : key;
+    }
+
+    function weekdayI18nKey(key) {
+        if (key === 'mon') return 'deWeekdayMon';
+        if (key === 'tue') return 'deWeekdayTue';
+        if (key === 'wed') return 'deWeekdayWed';
+        if (key === 'thu') return 'deWeekdayThu';
+        if (key === 'fri') return 'deWeekdayFri';
+        if (key === 'sat') return 'deWeekdaySat';
+        if (key === 'sun') return 'deWeekdaySun';
+        return 'deWeekday';
+    }
+
+    function sessionTypeLabel(participantType, t) {
+        if (participantType === 'CONTESTANT') return t('typeContestant');
+        if (participantType === 'OUT_OF_COMPETITION') return t('typeOutOfCompetition');
+        if (participantType === 'VIRTUAL') return t('typeVirtual');
+        if (participantType === 'PRACTICE') return t('typePractice');
+        return t('typeOther');
+    }
+
+    function overviewValue(stats, field) {
+        if (!stats) return '—';
+        if (field === 'validSubmissions') return formatInteger(stats.validSubmissions);
+        if (field === 'okSubmissions') return formatInteger(stats.okSubmissions);
+        if (field === 'acRate') return formatPercent(stats.acRate);
+        if (field === 'pendingSubmissions') return formatInteger(stats.pendingSubmissions);
+        if (field === 'firstAcCount') return formatInteger(stats.firstAcCount);
+        if (field === 'ratedFirstAcCount') return formatInteger(stats.ratedFirstAcCount);
+        if (field === 'unratedFirstAcCount') return formatInteger(stats.unratedFirstAcCount);
+        if (field === 'avgRating') return formatRatingAverage(stats.avgRating);
+        if (field === 'medianRating') return formatRating(stats.medianRating);
+        if (field === 'maxRating') return formatRating(stats.maxRating);
+        if (field === 'oneShotCount') return formatInteger(stats.oneShotCount);
+        if (field === 'oneShotRate') return formatPercent(stats.oneShotRate);
+        if (field === 'avgAttempts') return formatAverageAttempts(stats.avgAttempts);
+        if (field === 'medianEffectiveMinutes') return formatMinutes(stats.medianEffectiveMinutes);
+        if (field === 'effectiveTimeCount') return formatInteger(stats.effectiveTimeCount);
+        if (field === 'activeDays') return formatInteger(stats.activeDays);
+        if (field === 'maxStreak') return formatInteger(stats.maxStreak);
+        if (field === 'unsolvedCount') return formatInteger(stats.unsolvedCount);
+        if (field === 'totalContestCount') return formatInteger(stats.totalContestCount);
+        if (field === 'officialRatedCount') return formatInteger(stats.officialRatedCount);
+        if (field === 'otherContestCount') return formatInteger(stats.otherContestCount);
+        if (field === 'vpCount') return formatInteger(stats.vpCount);
+        if (field === 'ratingStart') return formatRating(stats.ratingStart);
+        if (field === 'ratingEnd') return formatRating(stats.ratingEnd);
+        if (field === 'ratingChange') return formatSigned(stats.ratingChange);
+        return '—';
+    }
+
+    function overviewRow(label, field, model) {
+        return [label, overviewValue(model.overview.current, field), overviewValue(model.overview.previous, field), overviewValue(model.overview.allTime, field)];
+    }
+
+    function contestValue(summary, field) {
+        if (!summary) return '—';
+        if (field === 'totalContestCount') return formatInteger(summary.totalContestCount);
+        if (field === 'officialRatedCount') return formatInteger(summary.officialRatedCount);
+        if (field === 'otherContestCount') return formatInteger(summary.otherContestCount);
+        if (field === 'vpCount') return formatInteger(summary.vpCount);
+        if (field === 'allSessionCount') return formatInteger(summary.allSessionCount);
+        return '—';
+    }
+
+    function renderMarkdown(model, options) {
+        const props = options || {};
+        const t = typeof props.translate === 'function' ? props.translate : function (key) { return key; };
+        if (!model || typeof model !== 'object') throw new Error('report model is required');
+        const sections = [];
+        const rangeValue = model.range;
+        const overview = model.overview;
+        const snapshot = model.snapshot;
+        const current = overview.current;
+
+        const headerLines = [];
+        headerLines.push('# ' + t('deTitle'));
+        headerLines.push('');
+        headerLines.push('- ' + t('deGeneratedAt') + ': ' + formatDateTime(model.generatedAtSeconds));
+        headerLines.push('- ' + t('deHandle') + ': ' + oneLine(model.handle || t('deAnonymousHandle')));
+        sections.push(headerLines.join(REPORT_LF));
+
+        sections.push('## ' + t('dePromptTitle') + REPORT_LF + REPORT_LF + t('dePrompt'));
+        if (current.validSubmissions === 0 && current.totalContestCount === 0 && current.vpCount === 0) {
+            sections.push(t('deNoActivityNotice'));
+        }
+
+        const scopeLines = [];
+        scopeLines.push('- ' + t('deSelectedRange') + ': ' + rangeValue.startDate + ' – ' + rangeValue.endDate);
+        scopeLines.push('- ' + t('deDataCutoff') + ': ' + formatDateTime(rangeValue.cutoffSeconds - 1) + ' (' + formatTimezone(model.timezoneOffsetMinutes) + ')');
+        scopeLines.push('- ' + t('deGranularity') + ': ' + granularityText(model.granularity, t));
+        scopeLines.push('- ' + t('deSegmentCount') + ': ' + formatInteger(model.granularity.segmentCount));
+        scopeLines.push('- ' + t('dePreviousPeriod') + ': ' + (rangeValue.previous ? rangeValue.previous.startDate + ' – ' + rangeValue.previous.endDate : t('deNoPrevious')));
+        scopeLines.push('- ' + t('deTimezone') + ': ' + formatTimezone(model.timezoneOffsetMinutes));
+        scopeLines.push('- ' + t('deSnapshot') + ': ' + t('deSnapshotValue', {
+            submissions: formatInteger(snapshot.submissionCount),
+            ratings: formatInteger(snapshot.ratingCount),
+            latestSubmission: snapshot.latestSubmissionSeconds === null || snapshot.latestSubmissionSeconds === undefined ? '—' : formatIso(snapshot.latestSubmissionSeconds),
+            latestRating: snapshot.latestRatingSeconds === null || snapshot.latestRatingSeconds === undefined ? '—' : formatIso(snapshot.latestRatingSeconds)
+        }));
+        scopeLines.push('- ' + t('dePending') + ': ' + t('dePendingValue', {
+            total: formatInteger(snapshot.pendingTotal),
+            period: formatInteger(snapshot.pendingPeriod)
+        }));
+        scopeLines.push('- ' + t('dePrivacyNote'));
+        const notes = [];
+        notes.push('- ' + t('deNotePending'));
+        notes.push('- ' + t('deNoteFirstAc'));
+        notes.push('- ' + t('deNoteTag'));
+        notes.push('- ' + t('deNoteError'));
+        notes.push('- ' + t('deNoteDenominator'));
+        notes.push('- ' + t('deNoteMle'));
+        notes.push('- ' + t('deNoteSpeed'));
+        notes.push('- ' + t('deNoteGranularity'));
+        sections.push('## ' + t('deScopeTitle') + REPORT_LF + REPORT_LF + scopeLines.join(REPORT_LF) + REPORT_LF + REPORT_LF + '### ' + t('deDefinitionsTitle') + REPORT_LF + REPORT_LF + notes.join(REPORT_LF));
+
+        const overviewRows = [];
+        overviewRows.push(overviewRow(t('deValidSubmissions'), 'validSubmissions', model));
+        overviewRows.push(overviewRow(t('deOkSubmissions'), 'okSubmissions', model));
+        overviewRows.push(overviewRow(t('deAcRate'), 'acRate', model));
+        overviewRows.push(overviewRow(t('dePendingSubmissions'), 'pendingSubmissions', model));
+        overviewRows.push(overviewRow(t('deFirstAc'), 'firstAcCount', model));
+        overviewRows.push(overviewRow(t('deFirstAcRated'), 'ratedFirstAcCount', model));
+        overviewRows.push(overviewRow(t('deFirstAcUnrated'), 'unratedFirstAcCount', model));
+        overviewRows.push(overviewRow(t('deAvgRating'), 'avgRating', model));
+        overviewRows.push(overviewRow(t('deMedianRating'), 'medianRating', model));
+        overviewRows.push(overviewRow(t('deMaxRating'), 'maxRating', model));
+        overviewRows.push(overviewRow(t('deOneShot'), 'oneShotCount', model));
+        overviewRows.push(overviewRow(t('deOneShotRate'), 'oneShotRate', model));
+        overviewRows.push(overviewRow(t('deAvgAttempts'), 'avgAttempts', model));
+        overviewRows.push(overviewRow(t('deMedianEffective'), 'medianEffectiveMinutes', model));
+        overviewRows.push(overviewRow(t('deEffectiveSamples'), 'effectiveTimeCount', model));
+        overviewRows.push(overviewRow(t('deActiveDays'), 'activeDays', model));
+        overviewRows.push(overviewRow(t('deMaxStreak'), 'maxStreak', model));
+        overviewRows.push(overviewRow(t('deUnsolved'), 'unsolvedCount', model));
+        overviewRows.push(overviewRow(t('deTotalContests'), 'totalContestCount', model));
+        overviewRows.push(overviewRow(t('deOfficialRated'), 'officialRatedCount', model));
+        overviewRows.push(overviewRow(t('deOtherContests'), 'otherContestCount', model));
+        overviewRows.push(overviewRow(t('deVp'), 'vpCount', model));
+        overviewRows.push(overviewRow(t('deRatingStart'), 'ratingStart', model));
+        overviewRows.push(overviewRow(t('deRatingEnd'), 'ratingEnd', model));
+        overviewRows.push(overviewRow(t('deRatingChange'), 'ratingChange', model));
+        const overviewParts = [];
+        overviewParts.push('## ' + t('deOverviewTitle'));
+        overviewParts.push(renderTable([t('deMetric'), t('deCurrent'), t('dePrevious'), t('deAllTime')], overviewRows));
+        if (!overview.previous) overviewParts.push(t('deNoPreviousOverview'));
+        sections.push(overviewParts.join(REPORT_LF + REPORT_LF));
+
+        if (model.granularity.resolved !== 'none' && model.segments.length > 0) {
+            const segmentRows = model.segments.map(function (segment) {
+                return [
+                    escapeTableCell(segmentLabel(segment, t)),
+                    formatInteger(segment.stats.validSubmissions),
+                    formatPercent(segment.stats.acRate),
+                    formatInteger(segment.stats.firstAcCount),
+                    formatRatingAverage(segment.stats.avgRating),
+                    formatAverageAttempts(segment.stats.avgAttempts),
+                    formatPercent(segment.stats.oneShotRate),
+                    formatInteger(segment.stats.contestCount) + ' / ' + formatInteger(segment.stats.vpCount)
+                ];
+            });
+            const segmentHeaders = [t('deSegmentPeriod'), t('deSegmentValid'), t('deSegmentAcRate'), t('deSegmentFirstAc'), t('deSegmentAvgRating'), t('deSegmentAvgTries'), t('deSegmentOneShotRate'), t('deSegmentContests')];
+            sections.push('## ' + t('deSegmentsTitle') + REPORT_LF + REPORT_LF + renderTable(segmentHeaders, segmentRows));
+        }
+
+        const difficultyParts = [];
+        difficultyParts.push('## ' + t('deDifficultyTitle'));
+        difficultyParts.push('### ' + t('deDifficultySummaryTitle'));
+        const difficultySummaryRows = [
+            [t('deCurrent'), formatInteger(model.difficulty.current.ratedCount), formatInteger(model.difficulty.current.unratedCount), formatRatingAverage(model.difficulty.current.meanRating), formatRating(model.difficulty.current.medianRating), formatRating(model.difficulty.current.maxRating)],
+            [t('deAllTime'), formatInteger(model.difficulty.allTime.ratedCount), formatInteger(model.difficulty.allTime.unratedCount), formatRatingAverage(model.difficulty.allTime.meanRating), formatRating(model.difficulty.allTime.medianRating), formatRating(model.difficulty.allTime.maxRating)]
+        ];
+        difficultyParts.push(renderTable([t('deScope'), t('deRated'), t('deUnratedCount'), t('deMean'), t('deMedian'), t('deMaximum')], difficultySummaryRows));
+        difficultyParts.push('### ' + t('deDifficultyDistTitle'));
+        const difficultyDistRows = model.difficulty.current.bins.map(function (bin, index) {
+            const allTimeBin = model.difficulty.allTime.bins[index] || { count: 0, percent: 0 };
+            return [escapeTableCell(bin.key), formatInteger(bin.count), formatPercent(bin.percent), formatInteger(allTimeBin.count), formatPercent(allTimeBin.percent)];
+        });
+        difficultyParts.push(renderTable([t('deBucket'), t('deCurrentCount'), t('deCurrentShare'), t('deAllTimeCount'), t('deAllTimeShare')], difficultyDistRows));
+        difficultyParts.push('### ' + t('deAttemptsDistTitle'));
+        difficultyParts.push(t('deAttemptsTotals', { current: formatInteger(model.attempts.current.total), allTime: formatInteger(model.attempts.allTime.total) }));
+        const attemptRows = model.attempts.current.bins.map(function (bin, index) {
+            const allTimeBin = model.attempts.allTime.bins[index] || { count: 0, percent: 0 };
+            return [escapeTableCell(bin.key), formatInteger(bin.count), formatPercent(bin.percent), formatInteger(allTimeBin.count), formatPercent(allTimeBin.percent)];
+        });
+        difficultyParts.push(renderTable([t('deBucket'), t('deCurrentCount'), t('deCurrentShare'), t('deAllTimeCount'), t('deAllTimeShare')], attemptRows));
+        difficultyParts.push('### ' + t('deSpeedTitle'));
+        difficultyParts.push(t('deSpeedTotals', { total: formatInteger(model.speed.total), valid: formatInteger(model.speed.validCount) }));
+        if (model.speed.validCount > 0) {
+            const speedRows = model.speed.bins.map(function (bin) {
+                return [escapeTableCell(bin.key), formatInteger(bin.count), formatPercent(bin.percent)];
+            });
+            difficultyParts.push(renderTable([t('deBucket'), t('deCount'), t('dePercent')], speedRows));
+        } else {
+            difficultyParts.push(t('deSpeedNoValid'));
+        }
+        sections.push(difficultyParts.join(REPORT_LF + REPORT_LF));
+
+        const failureParts = [];
+        failureParts.push('## ' + t('deFailureTitle'));
+        failureParts.push('### ' + t('deVerdictDistTitle'));
+        if (model.verdicts.total === 0) {
+            failureParts.push(t('deNoValidSubmissions'));
+        } else {
+            const verdictRows = model.verdicts.rows.map(function (row) {
+                return [escapeTableCell(row.code), escapeTableCell(row.label), formatInteger(row.count), formatPercent(row.percent)];
+            });
+            failureParts.push(renderTable([t('deVerdictCode'), t('deVerdictLabel'), t('deCount'), t('dePercent')], verdictRows));
+        }
+        failureParts.push('### ' + t('deErrorDistTitle'));
+        if (model.errorDiagnosis.total === 0) {
+            failureParts.push(t('deNoErrorDiagnosis'));
+        } else {
+            const errorRows = model.errorDiagnosis.rows.map(function (row) {
+                return [escapeTableCell(t(row.key)), formatInteger(row.count), formatPercent(row.percent)];
+            });
+            failureParts.push(renderTable([t('deErrorBucket'), t('deCount'), t('dePercent')], errorRows));
+        }
+        sections.push(failureParts.join(REPORT_LF + REPORT_LF));
+
+        const tagParts = [];
+        tagParts.push('## ' + t('deTagsTitle'));
+        if (!model.tags || model.tags.length === 0) {
+            tagParts.push(t('deNoTags'));
+        } else {
+            const tagRows = model.tags.map(function (row) {
+                return [
+                    escapeTableCell(row.tag),
+                    formatInteger(row.periodFirstAc),
+                    formatInteger(row.periodOneShot),
+                    formatPercent(row.periodOneShotRate),
+                    formatAverageAttempts(row.periodAvgTries),
+                    formatInteger(row.periodFailedSubmissions),
+                    formatInteger(row.periodUnsolvedProblems),
+                    formatInteger(row.allTimeFirstAc),
+                    formatAverageAttempts(row.allTimeAvgTries)
+                ];
+            });
+            const tagHeaders = [t('deTag'), t('deTagPeriodFirstAc'), t('deTagPeriodOneShot'), t('deTagPeriodOneShotRate'), t('deTagPeriodAvgTries'), t('deTagPeriodFailed'), t('deTagPeriodUnsolved'), t('deTagAllTimeFirstAc'), t('deTagAllTimeAvgTries')];
+            tagParts.push(renderTable(tagHeaders, tagRows));
+        }
+        sections.push(tagParts.join(REPORT_LF + REPORT_LF));
+
+        const languageParts = [];
+        languageParts.push('## ' + t('deLanguagesHabitsTitle'));
+        languageParts.push('### ' + t('deLanguagesTitle'));
+        if (!model.languages || model.languages.length === 0) {
+            languageParts.push(t('deNoLanguages'));
+        } else {
+            const languageRows = model.languages.map(function (row) {
+                return [
+                    escapeTableCell(row.language ? row.language : t('deUnknownLanguage')),
+                    formatInteger(row.validSubmissions),
+                    formatInteger(row.acSubmissions),
+                    formatInteger(row.firstAcCount),
+                    formatRatingAverage(row.avgFirstAcRating),
+                    formatPercent(row.oneShotRate),
+                    formatAverageAttempts(row.avgAttempts)
+                ];
+            });
+            const languageHeaders = [t('deLanguage'), t('deLanguageValid'), t('deLanguageAc'), t('deLanguageFirstAc'), t('deLanguageAvgFirstAcRating'), t('deLanguageOneShotRate'), t('deLanguageAvgAttempts')];
+            languageParts.push(renderTable(languageHeaders, languageRows));
+        }
+        languageParts.push('### ' + t('deTimeOfDayTitle'));
+        const timeRows = model.habits.timeOfDay.map(function (row) {
+            return [escapeTableCell(row.key), formatInteger(row.count), formatPercent(row.percent)];
+        });
+        languageParts.push(renderTable([t('deTimeOfDayBucket'), t('deCount'), t('dePercent')], timeRows));
+        languageParts.push('### ' + t('deWeekdayTitle'));
+        const weekdayRows = model.habits.weekdays.map(function (row) {
+            return [escapeTableCell(t(weekdayI18nKey(row.key))), formatInteger(row.count), formatPercent(row.percent)];
+        });
+        languageParts.push(renderTable([t('deWeekday'), t('deCount'), t('dePercent')], weekdayRows));
+        languageParts.push(t('deHabitsSummary', { activeDays: formatInteger(current.activeDays), maxStreak: formatInteger(current.maxStreak) }));
+        sections.push(languageParts.join(REPORT_LF + REPORT_LF));
+
+        const contestParts = [];
+        contestParts.push('## ' + t('deContestsTitle'));
+        contestParts.push('### ' + t('deContestOverviewTitle'));
+        const contestRows = [
+            [t('deContestTotal'), contestValue(model.contests.current, 'totalContestCount'), contestValue(model.contests.previous, 'totalContestCount'), contestValue(model.contests.allTime, 'totalContestCount')],
+            [t('deContestOfficial'), contestValue(model.contests.current, 'officialRatedCount'), contestValue(model.contests.previous, 'officialRatedCount'), contestValue(model.contests.allTime, 'officialRatedCount')],
+            [t('deContestOther'), contestValue(model.contests.current, 'otherContestCount'), contestValue(model.contests.previous, 'otherContestCount'), contestValue(model.contests.allTime, 'otherContestCount')],
+            [t('deContestVp'), contestValue(model.contests.current, 'vpCount'), contestValue(model.contests.previous, 'vpCount'), contestValue(model.contests.allTime, 'vpCount')],
+            [t('deContestAllSessions'), contestValue(model.contests.current, 'allSessionCount'), contestValue(model.contests.previous, 'allSessionCount'), contestValue(model.contests.allTime, 'allSessionCount')]
+        ];
+        contestParts.push(renderTable([t('deMetric'), t('deCurrent'), t('dePrevious'), t('deAllTime')], contestRows));
+        contestParts.push(t('deContestCountsNote'));
+        if (model.includeDetails) {
+            contestParts.push('### ' + t('deContestDetailsTitle'));
+            if (!model.contests.sessions || model.contests.sessions.length === 0) {
+                contestParts.push(t('deNoContestSessions'));
+            } else {
+                const sessionRows = model.contests.sessions.map(function (session) {
+                    const link = session.url ? '[' + escapeLinkText(session.name || t('deContestName')) + '](' + session.url + ')' : escapeTableCell(session.name || '—');
+                    const ratingChange = session.oldRating !== null && session.oldRating !== undefined && session.newRating !== null && session.newRating !== undefined
+                        ? formatRating(session.oldRating) + ' → ' + formatRating(session.newRating) + ' (' + formatSigned(session.ratingDelta) + ')'
+                        : '—';
+                    return [
+                        escapeTableCell(session.date),
+                        link,
+                        escapeTableCell(sessionTypeLabel(session.participantType, t)),
+                        formatInteger(session.solvedCount),
+                        formatInteger(session.upsolvedCount),
+                        formatRating(session.estimatedPerf),
+                        ratingChange,
+                        formatRating(session.maxSolvedRating)
+                    ];
+                });
+                const sessionHeaders = [t('deContestDate'), t('deContestName'), t('deContestType'), t('deContestLiveSolved'), t('deContestUpsolved'), t('deContestPerfMle'), t('deContestOfficialRating'), t('deContestMaxSolved')];
+                contestParts.push(renderTable(sessionHeaders, sessionRows));
+            }
+        }
+        sections.push(contestParts.join(REPORT_LF + REPORT_LF));
+
+        if (model.includeDetails) {
+            const firstRows = model.firstAcProblems.map(function (row) {
+                return [
+                    escapeCsvField(row.problemKey),
+                    escapeCsvField(row.contestId === null || row.contestId === undefined ? '' : row.contestId),
+                    escapeCsvField(row.index === null || row.index === undefined ? '' : row.index),
+                    escapeCsvField(row.name),
+                    escapeCsvField(row.url),
+                    escapeCsvField(row.rating === null || row.rating === undefined ? '' : row.rating),
+                    escapeCsvField(joinCsvList(row.tags)),
+                    escapeCsvField(formatIso(row.firstAcTimeSeconds)),
+                    escapeCsvField(row.wrongBeforeAc),
+                    escapeCsvField(row.wrongInPeriod),
+                    escapeCsvField(row.relativeTimeSeconds === null || row.relativeTimeSeconds === undefined ? '' : row.relativeTimeSeconds),
+                    escapeCsvField(row.language === null || row.language === undefined ? '' : row.language)
+                ].join(',');
+            });
+            sections.push(renderCsvBlock(t('deFirstAcCsvTitle'), 'problem_key,contest_id,index,name,url,rating,tags,first_ac_at,wrong_before_ac,wrong_in_period,relative_time_seconds,language', firstRows));
+            const unsolvedRows = model.unsolvedProblems.map(function (row) {
+                return [
+                    escapeCsvField(row.problemKey),
+                    escapeCsvField(row.contestId === null || row.contestId === undefined ? '' : row.contestId),
+                    escapeCsvField(row.index === null || row.index === undefined ? '' : row.index),
+                    escapeCsvField(row.name),
+                    escapeCsvField(row.url),
+                    escapeCsvField(row.rating === null || row.rating === undefined ? '' : row.rating),
+                    escapeCsvField(joinCsvList(row.tags)),
+                    escapeCsvField(row.failedInPeriod),
+                    escapeCsvField(formatIso(row.lastAttemptTimeSeconds)),
+                    escapeCsvField(row.lastVerdict),
+                    escapeCsvField(joinCsvList(row.languages))
+                ].join(',');
+            });
+            sections.push(renderCsvBlock(t('deUnsolvedCsvTitle'), 'problem_key,contest_id,index,name,url,rating,tags,failed_in_period,last_attempt_at,last_verdict,languages', unsolvedRows));
+        }
+
+        return sections.join(REPORT_LF + REPORT_LF) + REPORT_LF;
+    }
+
+    function sanitizeHandle(handle) {
+        const text = typeof handle === 'string' ? handle : '';
+        const cleaned = text.replace(/[^A-Za-z0-9._-]/g, '_');
+        return cleaned || 'user';
+    }
+
+    function buildReportFilename(model) {
+        return 'cf-data-export-' + sanitizeHandle(model.handle) + '-' + model.range.startDate + '_' + model.range.endDate + '.md';
+    }
+
+    function generateReport(options) {
+        const opts = options || {};
+        const model = buildReportModel(opts);
+        const markdown = renderMarkdown(model, { translate: opts.translate });
+        const bytes = new TextEncoder().encode(markdown).length;
+        return {
+            markdown: markdown,
+            filename: buildReportFilename(model),
+            summary: {
+                granularity: model.granularity.resolved,
+                requestedGranularity: model.granularity.requested,
+                segmentCount: model.granularity.segmentCount,
+                firstAcCount: model.overview.current.firstAcCount,
+                unsolvedCount: model.overview.current.unsolvedCount,
+                contestCount: model.overview.current.totalContestCount,
+                vpCount: model.overview.current.vpCount,
+                bytes: bytes,
+                kb: Math.round(bytes / 1024 * 10) / 10,
+                range: {
+                    startDate: model.range.startDate,
+                    endDate: model.range.endDate,
+                    cutoffDate: model.range.cutoffDate
+                }
+            }
+        };
+    }
+
     return {
         PERIODS: PERIODS,
         GRANULARITY_OPTIONS: GRANULARITY_OPTIONS,
@@ -1366,6 +1903,8 @@
         getCalendarContext: getCalendarContext,
         resolveRange: resolveRange,
         resolveGranularity: resolveGranularity,
-        buildReportModel: buildReportModel
+        buildReportModel: buildReportModel,
+        renderMarkdown: renderMarkdown,
+        generateReport: generateReport
     };
 });
