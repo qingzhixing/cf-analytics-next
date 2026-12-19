@@ -51,6 +51,7 @@
         "src/format.js",
         "src/chart-entries.js",
         "src/widget-previews.js",
+        "src/data-export.js",
         "content.js"
       ],
       "run_at": "document_end"

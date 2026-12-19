@@ -33,6 +33,7 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
     '../src/format.js',
     '../src/chart-entries.js',
     '../src/widget-previews.js',
+    '../src/data-export.js',
     'gallery-flag.js',
     'gallery-data.js',
     '../content.js',

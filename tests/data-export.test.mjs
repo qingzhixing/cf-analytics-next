@@ -1691,3 +1691,63 @@ test('keeps the report module free of browser and catalog dependencies', () => {
   }
   assert.equal(source.includes('TextEncoder'), true);
 });
+
+test('registers the study data export module in the manifest and widget gallery', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const scripts = manifest.content_scripts[0].js;
+  const exportIndex = scripts.indexOf('src/data-export.js');
+  assert.notEqual(exportIndex, -1, 'manifest must load src/data-export.js');
+  assert.equal(exportIndex, scripts.indexOf('src/widget-previews.js') + 1);
+  assert.equal(scripts[exportIndex + 1], 'content.js');
+
+  const html = readFileSync(new URL('../dev/widget-gallery.html', import.meta.url), 'utf8');
+  const galleryScripts = Array.from(html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g), match => match[1]);
+  const galleryExportIndex = galleryScripts.indexOf('../src/data-export.js');
+  assert.notEqual(galleryExportIndex, -1, 'gallery must load src/data-export.js');
+  assert.equal(galleryExportIndex, galleryScripts.indexOf('../src/widget-previews.js') + 1);
+  assert.equal(galleryScripts[galleryExportIndex + 1], 'gallery-flag.js');
+});
+
+test('wires the export data button, dialog, clipboard, download, and i18n keys', () => {
+  const source = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(source, /const \{[^}]*generateReport[^}]*\} = globalThis\.CFDataExport;/);
+  assert.match(source, /makeHeaderButton\('cf-data-export-btn', t\('deBtn'\), openDataExportModal\)/);
+  assert.match(source, /\['cf-share-btn', 'btnShare'\], \['cf-data-export-btn', 'deBtn'\], \['cf-lang-toggle', 'btnSwitch'\]/);
+  assert.match(source, /\['cf-edit-btn', 'cf-settings-btn', 'cf-share-btn', 'cf-data-export-btn', 'cf-lang-toggle'\]/);
+  assert.match(source, /deBtnTitle/);
+  assert.match(source, /overlay\.id = 'cf-data-export-modal'/);
+  assert.match(source, /dialog\.setAttribute\('role', 'dialog'\)/);
+  assert.match(source, /dialog\.setAttribute\('aria-modal', 'true'\)/);
+  assert.match(source, /overlay\.appendChild\(dialog\)/);
+  assert.match(source, /function openDataExportModal\(\)/);
+  assert.match(source, /function closeDataExportModal\(\)/);
+  assert.match(source, /generateReport\(/);
+  assert.match(source, /rebuildContestSessions\(\)/);
+  assert.match(source, /navigator\.clipboard\.writeText/);
+  assert.match(source, /document\.execCommand\('copy'\)/);
+  assert.match(source, /downloadBlob\(new Blob\(\[report\.markdown\]/);
+  assert.match(source, /event\.key === 'Escape'/);
+  assert.match(source, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(currentHandle \|\| 'profile'\) \+ '\.png'\);/);
+
+  const requiredKeys = [
+    'granAuto', 'granNone', 'granDay', 'granYear',
+    'deBtn', 'deBtnTitle', 'deModalTitle', 'deModalIntro',
+    'dePeriod', 'dePeriodLast7', 'dePeriodLast14', 'dePeriodLast30', 'dePeriodLast60', 'dePeriodLast90',
+    'dePeriodMonth', 'dePeriodQuarter', 'dePeriodYear', 'dePeriodAll', 'dePeriodCustom',
+    'deYear', 'deMonth', 'deQuarter', 'deQuarterOption',
+    'deIncludeDetails', 'dePreview', 'deSummarySize', 'deNoExportData',
+    'deErrInvalidPeriod', 'deErrInvalidYear', 'deErrInvalidMonth', 'deErrInvalidQuarter',
+    'deErrFuturePeriod', 'deErrCustomRequired', 'deErrInvalidDate', 'deErrEndBeforeStart',
+    'deErrFutureEnd', 'deErrTooManySegments', 'deErrUnknown',
+    'deClose', 'deCopy', 'deDownload', 'deCopied', 'deCopyFailed', 'deDownloadStarted', 'deDownloadFailed',
+    'deCustomStart', 'deCustomEnd',
+  ];
+  for (const key of requiredKeys) {
+    assert.equal(typeof i18n.dictionaries.en[key], 'string', 'missing en key ' + key);
+    assert.equal(typeof i18n.dictionaries.zh[key], 'string', 'missing zh key ' + key);
+  }
+  assert.ok(i18n.dictionaries.en.deErrTooManySegments.includes('{count}'));
+  assert.ok(i18n.dictionaries.zh.deErrTooManySegments.includes('{count}'));
+  assert.ok(i18n.dictionaries.en.deQuarterOption.includes('{quarter}'));
+  assert.ok(i18n.dictionaries.zh.deQuarterOption.includes('{quarter}'));
+});
