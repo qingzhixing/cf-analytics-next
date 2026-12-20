@@ -2,12 +2,12 @@
 
 > 状态：截至 2026-12-19，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.3.0.md`、`docs/releases/v1.3.0-rc.1.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
 
 ## 0. 发布线与版本注意
 
 - 本 fork 是 **Codeforces Analytics Next**，是 **Codeforces Analytics (Pro Max)** 的独立 fork；上游原作者为 Wentao Tong，当前维护者为 qingzhixing。
-- 所有商店统一使用 `manifest.json` 的版本号，当前版本为 **1.2.0**，稳定标签 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核）；RC 标签（`v1.2.0-rc.N`，已发布初始三 Tab 构建 `v1.2.0-rc.1`，单页控件界面候选 `v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4`）只用于 GitHub prerelease，不得上传到商店。
+- 所有商店统一使用最近一个稳定版的 `manifest.json` 版本号；当前商店上架目标为 **1.2.0**，稳定标签 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核）；学习数据导出候选 `v1.3.0-rc.1`（manifest 已为 `1.3.0`）只用于 GitHub prerelease，不得上传到商店。
 - 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.2.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，v1.1.0 已作为稳定版本发布但从未在 Chrome/Edge 上架）。
 - Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.2.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
 - Firefox AMO 的 Extension ID 固定为 `cf-analytics-next@qingzhixing.dev`（manifest 中已配置）。Chrome/Edge 的扩展 ID 由商店生成，不写入 manifest。
@@ -104,8 +104,8 @@
 
 ## 5. 提交前检查清单
 
-- [ ] `manifest.json` 版本为 `1.2.0`（或本次目标版本），与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
-- [ ] `node --test tests/*.test.mjs` 全部通过（当前 114/114，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过。
+- [ ] `manifest.json` 版本与上架目标稳定版一致（当前商店目标 `1.2.0`；候选 `v1.3.0-rc.1` 不上架），并与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
+- [ ] `node --test tests/*.test.mjs` 全部通过（当前 148/148，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 19 warnings：1 条 Android 提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
@@ -150,5 +150,6 @@
 - [Partner Center for Microsoft Edge](https://partner.microsoft.com/dashboard/microsoftedge/overview)
 - [AMO 发布指南](amo-release.md)
 - [v1.2.0 发布说明](releases/v1.2.0.md) / [v1.2.0-rc.1 预发布说明](releases/v1.2.0-rc.1.md) / [v1.2.0-rc.2 预发布说明](releases/v1.2.0-rc.2.md) / [v1.2.0-rc.3 预发布说明](releases/v1.2.0-rc.3.md) / [v1.2.0-rc.4 预发布说明](releases/v1.2.0-rc.4.md)
+- [v1.3.0 发布说明](releases/v1.3.0.md) / [v1.3.0-rc.1 预发布说明](releases/v1.3.0-rc.1.md)
 - [v1.1.0 发布说明](releases/v1.1.0.md) / [v1.1.0-rc.2 预发布说明](releases/v1.1.0-rc.2.md) / [v1.1.0-rc.1 预发布说明](releases/v1.1.0-rc.1.md)
 - [v1.0.0 发布说明](releases/v1.0.0.md)
