@@ -143,13 +143,13 @@ summary = {
 
 - bytes = TextEncoder().encode(markdown).length；kb = round(bytes/1024, 1)；contestCount 为 summary 中 totalContestCount。
 - filename = cf-data-export-<handle>-<startDate>_<endDate>.md；handle 只保留 [A-Za-z0-9._-]，其他字符替换为 _，空串用 user；日期取所选区间起止的本地日期；全部历史的结束日用所选区间结束日（今天），开始日用最早活动日，无活动用生成日。
-- 章节顺序：标题/生成信息/提示词 → 口径与数据范围 → 能力概览（本期/上一期/全期）→ 周期数据统计（仅非 none；列：时段、有效提交、AC 率、首次 AC、平均难度、平均尝试次数、1A 率、比赛/VP）→ 难度与解题效率 → 失败与提交结果 → 标签表现 → 语言与习惯 → 比赛与 VP（含明细时附 session 表）→ includeDetails 时的两段 CSV（不含明细时完全省略比赛明细表与 CSV）。
+- 章节顺序：标题/生成信息 → 口径与数据范围 → 能力概览（本期/上一期/全期）→ 周期数据统计（仅非 none；列：时段、有效提交、AC 率、首次 AC、平均难度、平均尝试次数、1A 率、比赛/VP）→ 难度与解题效率 → 失败与提交结果 → 标签表现 → 语言与习惯 → 比赛与 VP（含明细时附 session 表）→ includeDetails 时的两段 CSV（不含明细时完全省略比赛明细表与 CSV）。
 - 口径与范围包含：所选区间、实际数据截止、粒度解析（自动 → 实际）、上一期、生成时区、数据快照（加载提交/rating 数、最新提交/rating 时间、本期与全量待判数）、不含代码/本机生成说明、待判排除、跨期首次 AC、错误诊断边界、标签合计说明、占比分母。
 - 本期无有效提交时写明提示；分段仍输出零值。all 模式无上一期，概览上一期列显示无值并说明。
 - 标签/语言/标签表列和 CSV 字段按模型；标签、verdict 代码、CSV 表头保持英文。
 - Markdown 表格单元格转义 | 与换行；比赛名链接文本同样处理 [、] 与换行。
 - 时间：日期 YYYY-MM-DD；时刻用带本地偏移的 ISO 8601（如 2026-12-19T20:00:00+08:00）；报告记录时区偏移。
-- 报告语言跟随 UI；提示词要求：分析优势、薄弱标签、难度区间、失败模式、解题速度、语言与习惯、比赛/VP 表现，结合分期趋势；对照上一期与全期；说明样本量限制；区分证据与猜测；给出 3–5 条按优先级排序的具体建议；报告不含代码，不能推断代码级知识；用报告语言回答。
+- 报告语言独立于 UI，默认英文，可选简体中文；报告只输出数据与口径说明，不生成 AI 提示词。
 - 报告文案全部经注入的 translate 取得；模块不硬编码中文/英文文案（数字、英文标签/verdict 映射、CSV 表头、URL、日期与括号除外）。
 - CSV：RFC 4180；字段含逗号/双引号时加引号并把双引号写成两个双引号；单行字段中的 CR/LF 先替换为空格；tags 用 ; 连接；languages 去重排序后用 ; 连接；无 rating/relativeTimeSeconds 留空；无 contestId 时 url 留空；CSV 围栏长度 = max(3, 内容中最长连续反引号数 + 1)，info string 为 csv。首 AC 表头：problem_key, contest_id, index, name, url, rating, tags, first_ac_at, wrong_before_ac, wrong_in_period, relative_time_seconds, language；未解表头：problem_key, contest_id, index, name, url, rating, tags, failed_in_period, last_attempt_at, last_verdict, languages。零行时也输出只有表头的数据块。首次 AC 行按 firstAcTimeSeconds / problemKey 升序；未解行按 failedInPeriod 降、lastAttemptTimeSeconds 降。
 
@@ -157,7 +157,7 @@ summary = {
 
 - src/i18n.js 的 en/zh 键集合完全一致（tests/i18n.test.mjs 强制）；复用现有 typeContestant/typeOutOfCompetition/typeVirtual/typePractice/typeOther、gran14d/granMonth/granQuarter；新增 granAuto/granNone/granDay/granYear。
 - 新增 UI 键前缀 de*：按钮/弹窗标题/说明、时期与粒度选项、年份/月份/季度/自定义日期标签、包含明细、预览标签（区间/粒度/分段/首次 AC/未解/比赛 VP/大小）、复制/下载/关闭/已复制/失败、全部错误码文案、没有可导出的提交数据。
-- 新增报告键前缀 deReport*、deMetric*、deSeg*、deDifficulty*、deAttempt*、deSpeed*、deVerdict*、deError*、deTag*、deLang*、deHabit*、deContest*、deCsv*、deAiPrompt、deWeekdayMon..Sun 等，覆盖所有渲染文本（标题、提示词、章节、表头、指标名、桶名、说明、无值/部分/空状态）。参数用现有 {n}/{count}/{name} 插值风格。
+- 新增报告键前缀 deReport*、deMetric*、deSeg*、deDifficulty*、deAttempt*、deSpeed*、deVerdict*、deError*、deTag*、deLang*、deHabit*、deContest*、deCsv*、deWeekdayMon..Sun 等，覆盖所有渲染文本（标题、章节、表头、指标名、桶名、说明、无值/部分/空状态）。参数用现有 {n}/{count}/{name} 插值风格。
 - 不得破坏 i18n 现有行为：granularityLabel('anything','zh') 仍返回 granMonth。
 
 ---
@@ -255,14 +255,14 @@ summary = {
 
 **TDD steps:**
 1. 先补报告 i18n 最小键集（保持 tests/i18n.test.mjs 通过），追加：
-   - generateReport 在 zh/en 下输出完整 Markdown：标题、生成信息、提示词、口径/范围、能力概览、周期数据统计、难度与效率、失败与结果、标签表现、语言与习惯、比赛/VP、两段 CSV；断言关键中英文标题、提示词要点（样本量、上一期/全期、3–5 条、不含代码/不能推断代码级知识等）、summary 字段与 bytes/kb/range；bytes 与 TextEncoder 长度一致。
+   - generateReport 在 zh/en 下输出完整 Markdown：标题、生成信息、口径/范围、能力概览、周期数据统计、难度与效率、失败与结果、标签表现、语言与习惯、比赛/VP、两段 CSV；断言关键中英文标题、无提示词章节、summary 字段与 bytes/kb/range；bytes 与 TextEncoder 长度一致。
    - includeDetails=false 时无比赛明细表与 CSV 块；none 时无分段表；零活动区间有明确提示且分段零值；all 模式无上一期、概览显示无值/说明。
    - 分段标签：完整月 2026-11、完整季度 2026-Q4、完整年 2026、完整 14 天起止；部分段实际起止加“部分”/partial。
    - CSV：用含 A|B, "C" 与换行、连续反引号的题目名/比赛名测试 Markdown 表格转义与 RFC 4180；CSV 围栏长度大于内容最长反引号串；表头精确；首次 AC 行与未解行字段/排序正确；tags/languages 以 ; 连接、languages 去重排序；无 rating/relativeTimeSeconds 留空；无 contestId URL 留空；零行仍输出表头。
    - 文件名：cf-data-export-<handle>-<startDate>_<endDate>.md；handle 的 /、:、空格等替换为 _；空 handle→user；当前月用所选月末（如 2026-12-31），数据截止日仍在报告内说明；历史月用月末；全部历史用最早活动日与今天（所选区间结束日），无活动用生成日。
    - 双语：zh/en 文案来自 i18n；标签、verdict、CSV 表头不翻译；model.language 一致；报告模块静态无 document/fetch/chrome/ensureCatalogData（允许 TextEncoder）。
 2. 确认 RED。
-3. 实现：统一单元格转义、数值格式（无值用 —；百分比/均值/中位 1 位、平均尝试 2 位）、本地 ISO 时间含偏移与时区标签；分章节输出；概览三列；提示词本地化；口径说明（待判排除、跨期首次 AC、标签合计说明、错误诊断边界、占比分母、MLE 预估值）；CSV 与动态围栏；generateReport 传播 .code/.count，计算 summary 与 TextEncoder 字节数；i18n en/zh 所有键同步补全，复用现有类型/粒度键。
+3. 实现：统一单元格转义、数值格式（无值用 —；百分比/均值/中位 1 位、平均尝试 2 位）、本地 ISO 时间含偏移与时区标签；分章节输出；概览三列；报告语言由所选语言决定；口径说明（待判排除、跨期首次 AC、标签合计说明、错误诊断边界、占比分母、MLE 预估值）；CSV 与动态围栏；generateReport 传播 .code/.count，计算 summary 与 TextEncoder 字节数；i18n en/zh 所有键同步补全，复用现有类型/粒度键。
 4. 目标测试、i18n 测试与全套通过。
 5. 提交 feat: 渲染学习数据导出 Markdown 与 CSV。
 

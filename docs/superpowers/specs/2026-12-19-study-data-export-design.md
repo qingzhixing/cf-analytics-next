@@ -2,11 +2,11 @@
 
 日期：2026-12-19
 状态：已批准（2026-12-19）
-需求来源：用户希望把 Codeforces 学习数据交给聊天 AI，分析薄弱点与能力（m04639）。已选择方案 A：单文件 Markdown 分析包（m04655）。后续补充：时期选择要更细，包含近 7/14/30/60/90 天、按月份/季度/年份，以及自定义范围；并且报告要像周期数据统计一样按粒度分段（m04732、m04734）。本功能只生成 Markdown 数据文件，不调用 AI 服务，也不算“点击即分析”。
+需求来源：用户希望把 Codeforces 学习数据交给聊天 AI，分析薄弱点与能力（m04639）。已选择方案 A：单文件 Markdown 分析包（m04655）。后续补充：时期选择要更细，包含近 7/14/30/60/90 天、按月份/季度/年份，以及自定义范围；并且报告要像周期数据统计一样按粒度分段（m04732、m04734）。本功能只生成 Markdown 数据文件，不调用 AI 服务，也不算“点击即分析”。后续反馈（m05489）进一步要求报告不含 AI 提示词，默认英文并支持选择报告语言。
 
 ## 目标
 
-在扩展里让用户自己选择时期和统计粒度：时期可以是近 7/14/30/60/90 天、某个具体月份/季度/年份、全部历史或自定义起止日期；粒度可以是按天、按 14 天、按月、按季度、按年或不分段。导出的 Markdown 文件包含整期统计、上一期对照、全期基线、按粒度分段的周期统计、题目/比赛明细与给 AI 的提示词。扩展不调用 AI、不上传数据，也不在本地给能力下结论。
+在扩展里让用户自己选择时期和统计粒度：时期可以是近 7/14/30/60/90 天、某个具体月份/季度/年份、全部历史或自定义起止日期；粒度可以是按天、按 14 天、按月、按季度、按年或不分段。导出的 Markdown 文件包含整期统计、上一期对照、全期基线、按粒度分段的周期统计、题目/比赛明细与口径说明。扩展不调用 AI、不上传数据，也不在本地给能力下结论。
 
 ## 按钮与文案
 
@@ -186,7 +186,7 @@
 | allTimeFirstAc | 截至本期数据截止的全期首次 AC 题数 |
 | allTimeAvgTries | 全期首次 AC 的尝试次数均值 |
 
-不设最小样本阈值，避免隐藏信息；提示词要求 AI 关注样本量，不要把 1–2 题的情况当成强证据。排序：periodFirstAc 降序，periodFailedSubmissions 降序，标签名升序。
+不设最小样本阈值，避免隐藏信息；报告只呈现数据，不替使用者下结论。排序：periodFirstAc 降序，periodFailedSubmissions 降序，标签名升序。
 
 ### 语言与习惯
 
@@ -204,7 +204,7 @@
 
 ## 报告结构（Markdown）
 
-1. 标题“Codeforces 学习数据导出”、生成信息、给 AI 的提示词。
+1. 标题“Codeforces 学习数据导出”、生成信息。
 2. 口径与数据范围：所选区间、实际数据截止、粒度解析结果、上一期、生成时区、数据快照（加载的提交/rating 数量、最新提交/rating 时间）、待判数量、“不含代码”“本机生成”说明。
 3. 能力概览（本期 / 上一期 / 全期对照表）。
 4. 周期数据统计（按粒度分段；不分组时省略）。
@@ -216,7 +216,7 @@
 10. 本期首次 AC 题目明细 CSV（包含明细时）。
 11. 本期尝试但未解题目 CSV（包含明细时）。
 
-提示词内容（按当前语言本地化）：告诉 AI 应基于报告分析优势、薄弱标签、难度区间、失败模式、解题速度、语言与练习习惯、比赛/VP 表现，并结合分期趋势；要求对照上一期与全期、指出样本量限制、区分证据与猜测、给出 3–5 条按优先级排序的具体建议；说明报告不含代码，不能推断代码级知识。提示词请 AI 用报告语言回答。
+报告语言：默认英文，可在弹窗中选择简体中文；报告语言独立于界面语言。标签、verdict 代码与 CSV 表头始终英文；报告不含 AI 提示词。
 
 ### 题目明细 CSV
 
@@ -235,8 +235,8 @@
 - 推荐接口边界：
   - `resolveRange(options)` 计算所选的近 N 天/具体月/季/年/全部历史/自定义区间及其上一期；`resolveGranularity(range, granularity)` 解析“自动”并返回分段数与错误（超过 366 段）。
   - `buildReportModel(input)` 生成纯数据模型（整期、上一期、全期、分段、题目、session）；`renderMarkdown(model, options)` 生成 Markdown；`generateReport(options)` 返回 `{ markdown, filename, summary }`，summary 至少含解析后的粒度、分段数、首次 AC 题数、未解尝试题数、比赛/VP 场数和字节数。具体字段名在实施计划中定稿。
-- `content.js` 新增页头按钮和弹窗，传入全量 currentSubmissions、currentRatings、contestSessions、currentHandle 与当前 `t`；把 `cf-data-export-btn` 加入 setControlsDisabled 列表。下载用 `CFDownload.downloadBlob`，剪贴板用 `navigator.clipboard.writeText` 并提供 textarea/execCommand 回退；失败显示行内提示。
-- `src/i18n.js` 增加按钮、弹窗、时期与粒度选项、报告标题/说明/表头/提示词等 en/zh 键；两边键集合保持完全同步。标签、verdict 代码、CSV 表头不翻译。
+- `content.js` 新增页头按钮和弹窗，传入全量 currentSubmissions、currentRatings、contestSessions、currentHandle 与绑定到所选报告语言的 `translate`；把 `cf-data-export-btn` 加入 setControlsDisabled 列表。下载用 `CFDownload.downloadBlob`，剪贴板用 `navigator.clipboard.writeText` 并提供 textarea/execCommand 回退；失败显示行内提示。
+- `src/i18n.js` 增加按钮、弹窗、时期与粒度选项、报告标题/说明/表头/报告语言选项等 en/zh 键；两边键集合保持完全同步。标签、verdict 代码、CSV 表头不翻译。
 - 加载顺序：`manifest.json` 的 content_scripts[0].js 与 `dev/widget-gallery.html` 在 `src/widget-previews.js` 之后、`content.js`（gallery 中为 `gallery.js` 之前）加入 `src/data-export.js`。同步更新 `tests/chart-catalog.test.mjs`、`tests/gallery.test.mjs` 中的脚本顺序断言，以及 `tests/release.test.mjs` 里的打包文件清单。
 - README 增加功能入口与使用说明；不更新版本说明、发布说明或 AMO 元数据。
 - 不写 userSettings/localStorage，不修改现有图表、分享图片、缓存、周期控件或分析口径；不使用页面时间切片的 bounds。
@@ -254,7 +254,7 @@
 - 不调用 AI 服务、不上传任何数据、不保存 API key；不新增“AI 分析”按钮或自动分析流程。
 - 不做独立 JSON/CSV 导出、不做逐条提交或代码导出。
 - 不在扩展内生成结论性分析，不生成图表图片。
-- 不做历史选择记忆、报告编辑界面或自定义提示词模板。
+- 不做历史选择记忆或报告编辑界面；报告只含数据与口径说明，不含 AI 提示词。
 - 不修改现有 analytics、periods、contest、MLE 的计算结果。
 - 不在本次任务中提升版本号、创建 tag、推送或发布；发布另行确认。
 
