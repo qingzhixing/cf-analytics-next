@@ -538,7 +538,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - 内容：在 `v1.3.0-rc.3` 基础上纳入 11.29–11.31 的 popup 精简/中文同步修复、页头设置与扁平化 UI/KPI 分色、KPI 2×4 放大网格与题目难度趋势系列开关；manifest 保持 `1.3.0`；RC 只创建 GitHub prerelease，不提交 AMO/Chrome/Edge。
 - 校验：`node --test tests/*.test.mjs` 153/153；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 33/33（popup 精简、单次保存、中文同步、旧 8 控件布局保留），离线 gallery 验证页面设置（深色+中文即时重绘）、扁平零圆角与 KPI 分色，KPI 2×4 与难度趋势系列开关 23 项冒烟全部通过；`git diff --check` 通过。
-- 发布结果：待补充。
+- 发布结果：`v1.3.0-rc.4` 为 annotated tag（tag 对象 `3d5ff817d21058ff9be31539f1cb90c3ef93964e`），指向提交 `392f26fd1d64a8caec07b3660660c7561ee61783`；Release run `50619049260` 成功（`build` 20s、`publish` 10s、`submit-amo` 与 AMO 隐私政策步骤 skipped，无商店上传），GitHub prerelease 于 2026-12-20 11:27:20 UTC 发布（<https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.0-rc.4>）；资产 `cf-analytics-next-1.3.0-rc.4.zip`（490,072 字节）、`cf-analytics-next-1.3.0-rc.4-source.zip`（1,022,686 字节）、`SHA256SUMS.txt`（205 字节）。
 
 ## 12. 后续手动验收步骤（建议）
 
