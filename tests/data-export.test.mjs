@@ -1424,12 +1424,10 @@ test('renders complete English report with summary, sections, tables, and CSVs',
   assert.equal(markdown.split(LF)[0], '# Codeforces Study Data Export');
   assert.ok(markdown.includes('- Generated at: 2026-12-19 20:00:00'));
   assert.ok(markdown.includes('- Handle: TestUser'));
-  assert.ok(markdown.includes('Analyze this Codeforces study data export'));
-  assert.ok(markdown.includes('3-5 prioritized'));
-  assert.ok(markdown.includes('previous period'));
-  assert.ok(markdown.includes('all-time baseline'));
-  assert.ok(markdown.includes('no source code'));
-  assert.ok(markdown.includes('code-level knowledge'));
+  assert.equal(markdown.includes('## Prompt for the AI'), false);
+  assert.equal(markdown.includes('Analyze this Codeforces study data export'), false);
+  assert.equal(markdown.includes('3-5 prioritized'), false);
+  assert.equal(markdown.includes('code-level knowledge'), false);
   assert.ok(markdown.includes('## Scope and definitions'));
   assert.ok(markdown.includes('## Capability overview'));
   assert.ok(markdown.includes('## Period statistics'));
@@ -1491,11 +1489,10 @@ test('renders Chinese report and keeps tags, verdict codes, and CSV headers untr
   const markdown = result.markdown;
   assert.equal(markdown.split(LF)[0], '# Codeforces 学习数据导出');
   assert.ok(markdown.includes('- 用户名: TestUser'));
-  assert.ok(markdown.includes('请基于这份 Codeforces 学习数据导出'));
-  assert.ok(markdown.includes('3–5 条'));
-  assert.ok(markdown.includes('上一期与全期'));
-  assert.ok(markdown.includes('不含源代码'));
-  assert.ok(markdown.includes('代码级知识'));
+  assert.equal(markdown.includes('## 给 AI 的提示词'), false);
+  assert.equal(markdown.includes('请基于这份 Codeforces 学习数据导出'), false);
+  assert.equal(markdown.includes('3–5 条'), false);
+  assert.equal(markdown.includes('代码级知识'), false);
   assert.ok(markdown.includes('## 能力概览'));
   assert.ok(markdown.includes('## 周期数据统计'));
   assert.ok(markdown.includes('## 难度与解题效率'));
@@ -1690,6 +1687,7 @@ test('keeps the report module free of browser and catalog dependencies', () => {
     assert.equal(source.includes(forbidden), false, 'unexpected ' + forbidden);
   }
   assert.equal(source.includes('TextEncoder'), true);
+  assert.equal(source.includes('dePrompt'), false, 'report must not include an AI prompt');
 });
 
 test('registers the study data export module in the manifest and widget gallery', () => {
@@ -1722,6 +1720,12 @@ test('wires the export data button, dialog, clipboard, download, and i18n keys',
   assert.match(source, /function openDataExportModal\(\)/);
   assert.match(source, /function closeDataExportModal\(\)/);
   assert.match(source, /generateReport\(/);
+  assert.match(source, /const reportLanguageSelect = makeSelect\('cf-data-export-language'\);/);
+  assert.match(source, /reportLanguageSelect\.value = 'en';/);
+  assert.match(source, /\[\['en', 'deReportLanguageEnglish'\], \['zh', 'deReportLanguageChinese'\]\]/);
+  assert.match(source, /language: reportLanguageSelect\.value/);
+  assert.match(source, /translate: reportTranslate/);
+  assert.equal(source.includes('dePrompt'), false);
   assert.match(source, /rebuildContestSessions\(\)/);
   assert.match(source, /navigator\.clipboard\.writeText/);
   assert.match(source, /document\.execCommand\('copy'\)/);
@@ -1735,6 +1739,7 @@ test('wires the export data button, dialog, clipboard, download, and i18n keys',
     'dePeriod', 'dePeriodLast7', 'dePeriodLast14', 'dePeriodLast30', 'dePeriodLast60', 'dePeriodLast90',
     'dePeriodMonth', 'dePeriodQuarter', 'dePeriodYear', 'dePeriodAll', 'dePeriodCustom',
     'deYear', 'deMonth', 'deQuarter', 'deQuarterOption',
+    'deReportLanguage', 'deReportLanguageEnglish', 'deReportLanguageChinese',
     'deIncludeDetails', 'dePreview', 'deSummarySize', 'deNoExportData',
     'deErrInvalidPeriod', 'deErrInvalidYear', 'deErrInvalidMonth', 'deErrInvalidQuarter',
     'deErrFuturePeriod', 'deErrCustomRequired', 'deErrInvalidDate', 'deErrEndBeforeStart',

@@ -1587,7 +1587,6 @@
         headerLines.push('- ' + t('deHandle') + ': ' + oneLine(model.handle || t('deAnonymousHandle')));
         sections.push(headerLines.join(REPORT_LF));
 
-        sections.push('## ' + t('dePromptTitle') + REPORT_LF + REPORT_LF + t('dePrompt'));
         if (current.validSubmissions === 0 && current.totalContestCount === 0 && current.vpCount === 0) {
             sections.push(t('deNoActivityNotice'));
         }

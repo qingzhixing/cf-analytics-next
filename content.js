@@ -1064,6 +1064,16 @@
         granularityRow.appendChild(granularitySelect);
         dialog.appendChild(granularityRow);
 
+        const reportLanguageRow = makeRow();
+        reportLanguageRow.appendChild(makeLabelSpan(t('deReportLanguage')));
+        const reportLanguageSelect = makeSelect('cf-data-export-language');
+        [['en', 'deReportLanguageEnglish'], ['zh', 'deReportLanguageChinese']].forEach(function (item) {
+            addOption(reportLanguageSelect, item[0], t(item[1]));
+        });
+        reportLanguageSelect.value = 'en';
+        reportLanguageRow.appendChild(reportLanguageSelect);
+        dialog.appendChild(reportLanguageRow);
+
         const detailsRow = document.createElement('label');
         detailsRow.style.cssText = 'display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 0.9em;';
         const detailsCheckbox = document.createElement('input');
@@ -1207,17 +1217,21 @@
             ].join('\n');
         }
 
+        function reportTranslate(key, params) {
+            return i18n.translate(reportLanguageSelect.value === 'zh' ? 'zh' : 'en', key, params);
+        }
+
         function createReport() {
             const period = periodSelect.value;
             const options = {
                 period: period,
                 granularity: granularitySelect.value,
-                language: currentLang,
+                language: reportLanguageSelect.value,
                 handle: currentHandle || '',
                 includeDetails: detailsCheckbox.checked,
                 submissions: Array.isArray(currentSubmissions) ? currentSubmissions : [],
                 ratings: Array.isArray(currentRatings) ? currentRatings : [],
-                translate: t,
+                translate: reportTranslate,
             };
             if (period === 'month' || period === 'quarter' || period === 'year') {
                 options.year = Number(yearSelect.value);
@@ -1333,6 +1347,7 @@
         startInput.addEventListener('change', refreshPreview);
         endInput.addEventListener('change', refreshPreview);
         granularitySelect.addEventListener('change', refreshPreview);
+        reportLanguageSelect.addEventListener('change', refreshPreview);
         detailsCheckbox.addEventListener('change', refreshPreview);
         overlay.addEventListener('click', function (event) {
             if (event.target === overlay) closeDataExportModal();
