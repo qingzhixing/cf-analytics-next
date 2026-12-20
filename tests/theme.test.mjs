@@ -207,6 +207,9 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /const \{ processSubmissions, ANALYTICS_VERSION \} = globalThis\.CFAnalytics;/);
   assert.match(content, /function normalizeLanguage\(value\)/);
   assert.match(content, /currentLang = normalizeLanguage\(userSettings\.language\);/);
+  assert.ok(content.includes("let currentLang = 'en';"));
+  assert.match(content, /function normalizeLanguage\(value\) \{\s*return value === 'zh' \? 'zh' : 'en';\s*\}/);
+  assert.doesNotMatch(content, /navigator\.language|navigator\.languages/);
   assert.match(content, /function growthSpecHasMetric\(spec, key\)/);
   assert.match(content, /growthVolumeChart: 'growthChart',/);
   assert.doesNotMatch(content, /const growthMetrics =/);

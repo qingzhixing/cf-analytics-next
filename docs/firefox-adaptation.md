@@ -472,10 +472,28 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 稳定 `v1.2.0`：tag 对象 `c551dfd4ba7c596930a888abd2dd9131b9b1ff45`，指向提交 `630280398413fd585efe42d76ac297c9ebb66e1e`（在 `v1.2.0-rc.4` 的 `a79a7249db686f8b81311af2d35499e6e077588a` 之后仅调整发布说明措辞）；Actions run `50480745644` 成功（build 24s、submit-amo 29s、publish 15s）；AMO listed 版本 `6888169` 已提交待审核（https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6888169 ），隐私政策同步 HTTP 200，GitHub Release https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.2.0 已创建；资产 `cf-analytics-next-1.2.0.zip`（457,789 B，SHA-256 `07669d693a7b94bb80a3f7423c963407698947bf41b78c54210634c0b60c2ce0`）、`cf-analytics-next-1.2.0-source.zip`（916,794 B，SHA-256 `04365c01a9143f323af06a2a9abdc84019b5923577be0ddc29dfb8c2a4f7b52a`）、`SHA256SUMS.txt`（195 B，SHA-256 `f1351f2beb3db609b89d1ccbba0b1ed10bc3c2cfc24aba84ca7052ad760106fb`），下载后 `sha256sum -c` 通过；扩展 zip 含 `manifest.json` 版本 `1.2.0` 与四个新模块，源码 zip 含 `docs/releases/v1.2.0.md` 与测试。
 - manifest 保持 `1.2.0`；历史 `v1.2.0-rc.1`、`v1.2.0-rc.2`、`v1.2.0-rc.3`、`v1.1.0`、`v1.0.0` tag 与 AMO 版本 6877813 未移动；Chrome Web Store / Microsoft Edge Add-ons 未收到上传。Firefox 当前单页界面的真实回归仍待补。
 
+### 11.25 Firefox 个人默认布局再次固化与默认语言保持英文（2026-12-20）
+
+- 需求来源：用户要求“把我的firefox布局设置为默认布局。不过默认语言要是英文。”通过读取默认 Firefox profile 的 `storage/default/https+++codeforces.com/ls/data.sqlite`（`cf_analytics_settings`，Snappy 压缩、UTF-8 JSON）确认其当前 `widgetLayout` 为 9 个控件；同一设置中的 `language` 为 `zh`，本次不将其带入项目默认。
+- 默认布局更新为 9 个控件，顺序与宽度：
+  - `ratingChartBar` / full
+  - `tagsChartBar` / full
+  - `growthVolumeChart` / half
+  - `growthRatingChart` / half
+  - `performanceChart` / half
+  - `memoryChart` / half
+  - `weaknessChartBar` / twoThirds
+  - `unsolvedChart` / third
+  - `cumulativeChart` / full
+- `src/chart-catalog.js` 的 `defaultWidgetLayout` 与 `tests/chart-catalog.test.mjs` 的 `expectedDefaults` 同步更新；`timeOfDayChart` 不再属于默认布局但仍在控件库中。已有用户保存的布局与其他设置不受影响（首次使用与“重置布局”采用新默认）。
+- 默认界面语言保持英文：`content.js` 的 `currentLang` 初始为 `'en'`，`normalizeLanguage` 仅将 `'zh'` 识别为中文，其余（包括尚未保存语言设置）均为英文，且不读取浏览器语言；`tests/theme.test.mjs` 新增对应源码断言。报告语言默认同样为英文。
+- 自动化：`node --test tests/*.test.mjs` 148/148；`node --check src/chart-catalog.js content.js` 通过；Chrome 158.0.8127.108 headless CDP strict smoke 通过：离线测试页初始 33/33，点击“恢复默认布局”后状态为“默认布局 · 已渲染 9 / 33 个控件 · 410 道已解题目 · 919 条提交”，9 个控件的顺序与宽度完全匹配，新建无设置配置下页头导出按钮显示英文“Export data”，无控制台错误/warning。
+- 验证局限：本轮仅 Chrome strict smoke 与 Node 自动化；Firefox/Edge 真实页面回归仍待补。未创建 tag、未发布、未改变版本号。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
-2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 8 个控件（首项为难度条形，包含未解决题，顺序与宽度见 11.23）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；在测试页悬停 `Rating 与单场表现` 时间轴（含虚拟赛点）确认显示最近场次详情，并检查难度/判定饼图 Other 图例后缩进列出的合并项；DevTools Console 无错误。
+2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 9 个控件（首项为难度条形，包含未解决题，顺序与宽度见 11.25）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；在测试页悬停 `Rating 与单场表现` 时间轴（含虚拟赛点）确认显示最近场次详情，并检查难度/判定饼图 Other 图例后缩进列出的合并项；DevTools Console 无错误。
 3. 打开设置切换主题并刷新页面确认设置持久化；切换中英文；执行导出并用看图工具确认长图包含当前可见控件且布局恢复。
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。

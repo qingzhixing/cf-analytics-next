@@ -23,12 +23,13 @@ const expectedIds = [
 const expectedDefaults = [
     { id: 'ratingChartBar', width: 'full' },
     { id: 'tagsChartBar', width: 'full' },
-    { id: 'growthVolumeChart', width: 'full' },
-    { id: 'cumulativeChart', width: 'full' },
+    { id: 'growthVolumeChart', width: 'half' },
+    { id: 'growthRatingChart', width: 'half' },
     { id: 'performanceChart', width: 'half' },
     { id: 'memoryChart', width: 'half' },
-    { id: 'timeOfDayChart', width: 'full' },
-    { id: 'unsolvedChart', width: 'full' },
+    { id: 'weaknessChartBar', width: 'twoThirds' },
+    { id: 'unsolvedChart', width: 'third' },
+    { id: 'cumulativeChart', width: 'full' },
 ];
 
 const viewItems = [
