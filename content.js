@@ -117,6 +117,7 @@
         source.contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(source.contestAbilityGranularity) !== -1 ? source.contestAbilityGranularity : 'month';
         source.contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(source.contestAbilityMetric) !== -1 ? source.contestAbilityMetric : 'ratings';
         source.contestTrajectoryMode = CONTEST_MODE_OPTIONS.indexOf(source.contestTrajectoryMode) !== -1 ? source.contestTrajectoryMode : 'all';
+        source.growthRatingSeries = normalizeGrowthRatingSeries(source.growthRatingSeries);
         const normalizedLayout = chartCatalog.normalizeWidgetLayout(source.widgetLayout);
         source.widgetLayout = normalizedLayout
             ? normalizedLayout.map(function (entry) { return { id: entry.id, width: entry.width }; })
@@ -144,6 +145,7 @@
     let dataExportModalCleanup = null;
     let settingsModalCleanup = null;
     let growthGranularity = 'month';
+    let growthRatingSeries = { avg: true, max: true };
     let contestAbilityMode = 'all';
     let contestAbilityGranularity = 'month';
     let contestAbilityMetric = 'ratings';
@@ -167,6 +169,8 @@
         userSettings.language = currentLang;
         widgetLayout = userSettings.widgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
         growthGranularity = userSettings.growthGranularity;
+        growthRatingSeries = normalizeGrowthRatingSeries(userSettings.growthRatingSeries);
+        userSettings.growthRatingSeries = growthRatingSeries;
         contestAbilityMode = userSettings.contestAbilityMode;
         contestAbilityGranularity = userSettings.contestAbilityGranularity;
         contestAbilityMetric = userSettings.contestAbilityMetric;
@@ -387,7 +391,8 @@
             '@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }',
             '#cf-analytics-wrapper .cf-header-btn:not(:disabled):hover { border-color: var(--cf-accent) !important; background: var(--cf-accent-soft) !important; color: var(--cf-accent) !important; }',
             '#cf-analytics-wrapper .cf-header-btn:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 1px; }',
-            '#cf-analytics-wrapper .cf-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 14px; }',
+            '#cf-analytics-wrapper .cf-kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }',
+            '#cf-analytics-wrapper .cf-kpi-row.cf-kpi-row-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
             '#cf-analytics-wrapper .cf-progress-row { display: none; align-items: center; gap: 12px; margin: -5px 0 15px; padding: 8px 12px; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 3px solid var(--cf-loading-accent); border-radius: 0; }',
             '#cf-analytics-wrapper .cf-progress-text { flex: 1; color: var(--cf-title); font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
             '#cf-analytics-wrapper .cf-progress-track { flex: 0 1 220px; height: 6px; background: var(--cf-loading-track); border-radius: 0; overflow: hidden; }',
@@ -1919,6 +1924,8 @@
             btn.type = 'button';
             btn.className = 'cf-chip-btn' + (chip.active ? ' cf-chip-active' : '');
             btn.textContent = chip.label;
+            if (chip.dataKey) btn.setAttribute('data-cf-chip-key', chip.dataKey);
+            if (typeof chip.pressed === 'boolean') btn.setAttribute('aria-pressed', chip.pressed ? 'true' : 'false');
             btn.addEventListener('click', function () {
                 if (chip.onClick) chip.onClick();
             });
@@ -1964,13 +1971,61 @@
         return !!spec && Array.isArray(spec.metrics) && spec.metrics.indexOf(key) !== -1;
     }
 
+    function normalizeGrowthRatingSeries(raw) {
+        const source = raw && typeof raw === 'object' ? raw : {};
+        return { avg: source.avg !== false, max: source.max !== false };
+    }
+
+    function growthRatingMetricVisible(spec, key) {
+        if (!spec || spec.id !== 'growthRatingChart') return true;
+        return growthRatingSeries[key] !== false;
+    }
+
+    function growthLegendSelected(spec) {
+        if (!spec || spec.id !== 'growthRatingChart') return {};
+        const selected = {};
+        selected[t('metricAvg')] = growthRatingMetricVisible(spec, 'avg');
+        selected[t('metricMax')] = growthRatingMetricVisible(spec, 'max');
+        return selected;
+    }
+
+    function setGrowthRatingSeries(next) {
+        const normalized = normalizeGrowthRatingSeries(next);
+        if (normalized.avg === (growthRatingSeries.avg !== false) && normalized.max === (growthRatingSeries.max !== false)) return false;
+        growthRatingSeries = normalized;
+        userSettings.growthRatingSeries = normalized;
+        saveUserSettings();
+        return true;
+    }
+
+    function syncGrowthRatingSeriesChips() {
+        const card = document.getElementById('growthRatingChart');
+        if (!card) return;
+        card.querySelectorAll('[data-cf-chip-key]').forEach(function (btn) {
+            const dataKey = btn.getAttribute('data-cf-chip-key');
+            const key = dataKey === 'ratingSeriesAvg' ? 'avg' : (dataKey === 'ratingSeriesMax' ? 'max' : '');
+            if (!key) return;
+            const active = growthRatingSeries[key] !== false;
+            btn.classList.toggle('cf-chip-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    function toggleGrowthRatingSeries(key) {
+        if (key !== 'avg' && key !== 'max') return;
+        const next = { avg: growthRatingSeries.avg !== false, max: growthRatingSeries.max !== false };
+        next[key] = !next[key];
+        if (!setGrowthRatingSeries(next)) return;
+        redrawChartCard('growthRatingChart');
+    }
+
     function redrawGrowthWidgets() {
         getLayoutSpecs().forEach(function (spec) {
             if (spec.kind === 'growth' || spec.kind === 'cumulative') redrawChartCard(spec.id);
         });
     }
 
-    function buildGrowthControls() {
+    function buildGrowthControls(spec) {
         const row = buildControlsRow();
         appendChipGroup(row, t('granularityLabel'), GRANULARITY_OPTIONS.map(function (granularity) {
             return {
@@ -1991,7 +2046,22 @@
             };
         }));
         appendControlHint(row, t('clickHint'));
-        return row;
+        if (!spec || spec.id !== 'growthRatingChart') return row;
+        const seriesRow = buildControlsRow();
+        appendChipGroup(seriesRow, t('seriesLabel'), [
+            ['avg', 'metricAvg'],
+            ['max', 'metricMax']
+        ].map(function (pair) {
+            const active = growthRatingMetricVisible(spec, pair[0]);
+            return {
+                label: t(pair[1]),
+                active: active,
+                dataKey: pair[0] === 'avg' ? 'ratingSeriesAvg' : 'ratingSeriesMax',
+                pressed: active,
+                onClick: function () { toggleGrowthRatingSeries(pair[0]); }
+            };
+        }));
+        return [row, seriesRow];
     }
 
     function buildTrajectoryModeControls() {
@@ -2784,10 +2854,10 @@
             if (growthSpecHasMetric(spec, 'solved')) {
                 rows.push(t('metricSolved') + ': <b>' + bucket.solvedCount + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.solvedCount, bucket.isCurrentPeriod, true, tokens));
             }
-            if (growthSpecHasMetric(spec, 'avg') && bucket.avgProblemRating !== undefined) {
+            if (growthSpecHasMetric(spec, 'avg') && growthRatingMetricVisible(spec, 'avg') && bucket.avgProblemRating !== undefined) {
                 rows.push(t('metricAvg') + ': <b>' + Number(bucket.avgProblemRating).toFixed(1) + '</b>' + deltaHtml(bucket.deltas && bucket.deltas.avgProblemRating, bucket.isCurrentPeriod, false, tokens));
             }
-            if (growthSpecHasMetric(spec, 'max') && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {
+            if (growthSpecHasMetric(spec, 'max') && growthRatingMetricVisible(spec, 'max') && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {
                 rows.push(t('metricMax') + ': <b>' + bucket.maxProblem.rating + '</b> ' + escapeHtml(bucket.maxProblem.name || '') + deltaHtml(bucket.deltas && bucket.deltas.maxProblemRating, bucket.isCurrentPeriod, false, tokens));
             }
             if (growthSpecHasMetric(spec, 'acRate')) {
@@ -2811,7 +2881,7 @@
         const hasAcRate = growthSpecHasMetric(spec, 'acRate');
         const buckets = getActiveGrowthBuckets();
         growthBuckets = buckets;
-        const controls = [buildGrowthControls()];
+        const controls = [buildGrowthControls(spec)];
         if (buckets.length === 0) return showEmptyChart(id, titleText, width, '520px', controls);
         const tokens = getTheme();
         const compact = getEffectiveViewportWidth() < 800;
@@ -2928,7 +2998,7 @@
                 axisPointer: { type: 'shadow', shadowStyle: { color: tokens.axisPointer } },
                 formatter: growthTooltipFormatter(buckets, tokens, spec)
             }),
-            legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+            legend: { top: 28, right: 10, textStyle: { color: tokens.text, fontSize: 11 }, itemWidth: 12, itemHeight: 8, selected: growthLegendSelected(spec) },
             toolbox: {
                 right: 10,
                 top: 2,
@@ -2952,6 +3022,18 @@
             xAxis: xAxis,
             yAxis: yAxes,
             series: series
+        });
+        myChart.on('legendselectchanged', function (params) {
+            if (spec.id !== 'growthRatingChart' || !params || !params.selected) return;
+            const next = {
+                avg: params.selected[t('metricAvg')] !== false,
+                max: params.selected[t('metricMax')] !== false
+            };
+            if (next.avg === growthRatingMetricVisible(spec, 'avg') && next.max === growthRatingMetricVisible(spec, 'max')) return;
+            growthRatingSeries = next;
+            userSettings.growthRatingSeries = next;
+            saveUserSettings();
+            syncGrowthRatingSeriesChips();
         });
         myChart.on('click', function (params) {
             if (!params || params.componentType !== 'series') return;
@@ -3611,6 +3693,7 @@
     function renderKpiRow() {
         const row = renderElement('cf-kpi-row');
         if (!row) return;
+        row.className = getEffectiveViewportWidth() < 800 ? 'cf-kpi-row cf-kpi-row-compact' : 'cf-kpi-row';
         row.innerHTML = '';
         if (!currentAnalytics || !currentSubmissions) return;
         const stats = currentAnalytics.stats || {};
@@ -3631,12 +3714,12 @@
             const card = document.createElement('div');
             card.className = 'cf-kpi-card';
             card.setAttribute('data-cf-kpi', item.key);
-            card.style.cssText = 'background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + item.color + '; border-radius: 0; padding: 8px 10px; min-width: 0; box-sizing: border-box;';
+            card.style.cssText = 'background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + item.color + '; border-radius: 0; padding: 14px 16px; min-width: 0; min-height: 92px; display: flex; flex-direction: column; justify-content: center; gap: 4px; box-sizing: border-box;';
             const label = document.createElement('div');
-            label.style.cssText = 'font-size: 0.78em; color: ' + tokens.muted + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            label.style.cssText = 'font-size: 0.88em; color: ' + tokens.muted + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
             label.textContent = item.label;
             const value = document.createElement('div');
-            value.style.cssText = 'font-size: 1.3em; font-weight: bold; color: ' + item.color + '; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            value.style.cssText = 'font-size: 1.9em; font-weight: bold; color: ' + item.color + '; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
             value.textContent = String(item.value);
             card.appendChild(label);
             card.appendChild(value);

@@ -208,6 +208,12 @@ test('KPI cards use per-stat colors and the interface stays flat with sharp corn
   assert.doesNotMatch(content, /gradient/);
   assert.doesNotMatch(popupHtml, /border-radius: [1-9]|border-radius: 50%|box-shadow|gradient/);
   assert.match(popupHtml, /border-top: 3px solid var\(--accent\)/);
+  assert.ok(content.includes("'#cf-analytics-wrapper .cf-kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }',"));
+  assert.ok(content.includes("'#cf-analytics-wrapper .cf-kpi-row.cf-kpi-row-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }',"));
+  assert.ok(content.includes("row.className = getEffectiveViewportWidth() < 800 ? 'cf-kpi-row cf-kpi-row-compact' : 'cf-kpi-row';"));
+  assert.ok(content.includes('padding: 14px 16px; min-width: 0; min-height: 92px;'));
+  assert.ok(content.includes('font-size: 0.88em; color: '));
+  assert.ok(content.includes('font-size: 1.9em; font-weight: bold; color: '));
 });
 
 test('content.js persists language, widget layout, and dashboard interaction settings and guards the analytics cache version', () => {
@@ -221,6 +227,7 @@ test('content.js persists language, widget layout, and dashboard interaction set
     ['showAll', 'Show all', '全部展开'],
     ['collapse', 'Collapse', '收起'],
     ['languageLabel', 'Language', '语言'],
+    ['seriesLabel', 'Series', '系列'],
     ['popupTitle', 'Codeforces Analytics Next', 'Codeforces Analytics Next'],
     ['btnGoToCF', 'Go to Codeforces', '前往 Codeforces'],
     ['otherSlices', 'Other', '其他'],
@@ -511,6 +518,18 @@ test('growth widgets split series into independent charts and weekly submissions
   assert.ok(content.includes("if (growthSpecHasMetric(spec, 'contests')) {"));
   assert.doesNotMatch(content, /growthMetrics\.(solved|avg|max|acRate|contests|submissions)/);
   assert.doesNotMatch(content, /appendChipGroup\(row, t\('metricLabel'\)/);
+  assert.ok(content.includes("appendChipGroup(seriesRow, t('seriesLabel'), ["));
+  assert.ok(content.includes("source.growthRatingSeries = normalizeGrowthRatingSeries(source.growthRatingSeries);"));
+  assert.ok(content.includes('let growthRatingSeries = { avg: true, max: true };'));
+  assert.ok(content.includes("dataKey: pair[0] === 'avg' ? 'ratingSeriesAvg' : 'ratingSeriesMax',"));
+  assert.ok(content.includes("if (chip.dataKey) btn.setAttribute('data-cf-chip-key', chip.dataKey);"));
+  assert.ok(content.includes("if (typeof chip.pressed === 'boolean') btn.setAttribute('aria-pressed', chip.pressed ? 'true' : 'false');"));
+  assert.ok(content.includes('function toggleGrowthRatingSeries(key) {'));
+  assert.ok(content.includes('function syncGrowthRatingSeriesChips() {'));
+  assert.ok(content.includes("selected: growthLegendSelected(spec)"));
+  assert.ok(content.includes("myChart.on('legendselectchanged', function (params) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'avg') && growthRatingMetricVisible(spec, 'avg') && bucket.avgProblemRating !== undefined) {"));
+  assert.ok(content.includes("if (growthSpecHasMetric(spec, 'max') && growthRatingMetricVisible(spec, 'max') && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {"));
   assert.match(content, /function growthTooltipFormatter\(buckets, tokens, spec\)/);
   assert.ok(content.includes('formatter: growthTooltipFormatter(buckets, tokens, spec)'));
   assert.match(content, /function drawGrowthChart\(spec, titleText, width\)/);
