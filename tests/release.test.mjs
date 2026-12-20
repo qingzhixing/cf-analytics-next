@@ -99,7 +99,7 @@ test('privacy policy matches actual permissions, storage, and contact', () => {
   assert.doesNotMatch(policy, /via GitHub or email/);
 });
 
-test('release workflow validates version, submits stable releases to AMO, and publishes assets', () => {
+test('release workflow validates version, submits stable releases to AMO unless skipped, and publishes assets', () => {
   const workflow = read('.github/workflows/release.yml');
   assert.match(workflow, /tags:\s*\n\s*- 'v\*'/);
   assert.match(workflow, /secrets\.AMO_API_KEY/);
@@ -114,9 +114,12 @@ test('release workflow validates version, submits stable releases to AMO, and pu
   assert.match(workflow, /--approval-timeout 0/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
   assert.match(workflow, /actions\/download-artifact@v4/);
-  assert.match(workflow, /submit-amo:\s*\n\s+needs: build\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(workflow, /submit-amo:\s*\n\s+needs: build\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true' && vars\.SKIP_AMO_SUBMIT != 'true'/);
   assert.match(workflow, /publish:\s*\n\s+needs: \[build, submit-amo\]/);
-  assert.match(workflow, /Publish privacy policy text on AMO\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(workflow, /needs\.build\.outputs\.is_rc == 'true' \|\| needs\.submit-amo\.result == 'success' \|\| \(needs\.build\.outputs\.is_rc != 'true' && vars\.SKIP_AMO_SUBMIT == 'true'\)/);
+  assert.match(workflow, /AMO submission and privacy policy sync are skipped because repository variable SKIP_AMO_SUBMIT=true/);
+  assert.match(workflow, /AMO submission and privacy policy sync were skipped because repository variable SKIP_AMO_SUBMIT=true/);
+  assert.match(workflow, /Publish privacy policy text on AMO\s*\n\s+if: needs\.build\.outputs\.is_rc != 'true' && vars\.SKIP_AMO_SUBMIT != 'true'/);
   assert.match(workflow, /node scripts\/amo-sync-policy\.mjs/);
   assert.match(workflow, /gh release create/);
   assert.match(workflow, /docs\/releases\/\$\{TAG\}\.md/);
@@ -132,12 +135,12 @@ test('release candidates publish a GitHub prerelease without store uploads', () 
   const buildSection = workflow.slice(workflow.indexOf('  build:'), workflow.indexOf('  submit-amo:'));
   assert.doesNotMatch(buildSection, /AMO_API_KEY|AMO_API_SECRET|secrets\.AMO|web-ext@.*sign/);
   assert.match(workflow, /if: needs\.build\.outputs\.is_rc != 'true'/);
-  assert.match(workflow, /needs\.build\.outputs\.is_rc == 'true' \|\| needs\.submit-amo\.result == 'success'/);
+  assert.match(workflow, /needs\.build\.outputs\.is_rc == 'true' \|\| needs\.submit-amo\.result == 'success' \|\| \(needs\.build\.outputs\.is_rc != 'true' && vars\.SKIP_AMO_SUBMIT == 'true'\)/);
   assert.match(workflow, /EXTRA_ARGS\+=\(--prerelease\)/);
   assert.match(workflow, /"\$\{EXTRA_ARGS\[@\]\}"/);
   const policyIndex = workflow.indexOf('Publish privacy policy text on AMO');
   const policyWindow = workflow.slice(policyIndex, policyIndex + 250);
-  assert.match(policyWindow, /if: needs\.build\.outputs\.is_rc != 'true'/);
+  assert.match(policyWindow, /if: needs\.build\.outputs\.is_rc != 'true' && vars\.SKIP_AMO_SUBMIT != 'true'/);
   assert.match(workflow, /AMO submission and privacy policy sync were skipped/);
 });
 

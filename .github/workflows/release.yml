@@ -30,6 +30,8 @@ jobs:
 
       - name: Validate tag and manifest version
         id: meta
+        env:
+          SKIP_AMO_SUBMIT: ${{ vars.SKIP_AMO_SUBMIT }}
         shell: bash
         run: |
           set -euo pipefail
@@ -55,6 +57,8 @@ jobs:
           echo "release_version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
           if [ "$IS_RC" = "true" ]; then
             echo "Release candidate $TAG: build and GitHub prerelease only; no store submission."
+          elif [ "${SKIP_AMO_SUBMIT:-}" = "true" ]; then
+            echo "Stable release $TAG: build and GitHub Release only; AMO submission and privacy policy sync skipped by SKIP_AMO_SUBMIT=true."
           else
             echo "Stable release $TAG: build, submit to AMO, sync privacy policy, and create GitHub Release."
           fi
@@ -94,6 +98,8 @@ jobs:
 
       - name: Write build summary
         shell: bash
+        env:
+          SKIP_AMO_SUBMIT: ${{ vars.SKIP_AMO_SUBMIT }}
         run: |
           {
             echo "## Built v${RELEASE_VERSION}"
@@ -101,6 +107,9 @@ jobs:
             if [ "$IS_RC" = "true" ]; then
               echo "- Release candidate: assets are attached to a GitHub prerelease only."
               echo "- AMO submission and privacy policy sync are skipped for RC tags; no store sees this tag."
+            elif [ "${SKIP_AMO_SUBMIT:-}" = "true" ]; then
+              echo "- Stable release: AMO submission and privacy policy sync are skipped because repository variable SKIP_AMO_SUBMIT=true."
+              echo "- The publish job still creates the GitHub Release with the built assets."
             else
               echo "- Stable release: the submit-amo job submits the listed version to AMO with the source archive."
               echo "- The publish job syncs the privacy policy and creates the GitHub Release."
@@ -109,7 +118,7 @@ jobs:
 
   submit-amo:
     needs: build
-    if: needs.build.outputs.is_rc != 'true'
+    if: needs.build.outputs.is_rc != 'true' && vars.SKIP_AMO_SUBMIT != 'true'
     runs-on: ubuntu-latest
     env:
       AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
@@ -181,7 +190,7 @@ jobs:
     if: >-
       always() &&
       needs.build.result == 'success' &&
-      (needs.build.outputs.is_rc == 'true' || needs.submit-amo.result == 'success')
+      (needs.build.outputs.is_rc == 'true' || needs.submit-amo.result == 'success' || (needs.build.outputs.is_rc != 'true' && vars.SKIP_AMO_SUBMIT == 'true'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +208,7 @@ jobs:
           path: dist
 
       - name: Publish privacy policy text on AMO
-        if: needs.build.outputs.is_rc != 'true'
+        if: needs.build.outputs.is_rc != 'true' && vars.SKIP_AMO_SUBMIT != 'true'
         env:
           AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
           AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
@@ -241,12 +250,15 @@ jobs:
         shell: bash
         env:
           IS_RC: ${{ needs.build.outputs.is_rc }}
+          SKIP_AMO_SUBMIT: ${{ vars.SKIP_AMO_SUBMIT }}
         run: |
           {
             echo "## Published v${GITHUB_REF_NAME#v}"
             echo
             if [ "$IS_RC" = "true" ]; then
               echo "- Release candidate: GitHub prerelease only; AMO submission and privacy policy sync were skipped."
+            elif [ "${SKIP_AMO_SUBMIT:-}" = "true" ]; then
+              echo "- Stable GitHub Release; AMO submission and privacy policy sync were skipped because repository variable SKIP_AMO_SUBMIT=true."
             else
               echo "- Privacy policy text synced from privacy-policy.md."
               echo "- AMO review status: https://addons.mozilla.org/developers/addons/"

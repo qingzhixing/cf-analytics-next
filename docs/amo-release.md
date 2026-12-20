@@ -1,6 +1,6 @@
 # Firefox AMO 发布指南（v1.1.0 起）
 
-> 状态：v1.2.0 已发布并提交 AMO 审核（2026-12-19）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.3.0`。发布候选 tag `vX.Y.Z-rc.N`（`v1.2.0-rc.1` 为 v1.2.0 首个候选，`v1.2.0-rc.2` 为第二个候选，`v1.2.0-rc.3` 为第三个候选，`v1.2.0-rc.4` 为第四个候选，已于 2026-12-19 发布；`v1.3.0-rc.1` 为 v1.3.0 首个候选，2026-12-20 发布；`v1.3.0-rc.2` 为第二个候选，2026-12-20 发布）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets；稳定 tag `v1.2.0` 已于 2026-12-19 触发 `.github/workflows/release.yml` 并成功，向 AMO 提交 listed 版本 `6888169`（待审核）、同步隐私政策（HTTP 200）并创建正式 GitHub Release；`v1.3.0-rc.1`（学习数据导出）已于 2026-12-20 推送 tag，Release run `50580400792` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.2`（默认布局 9 控件与默认英文）已于 2026-12-20 推送 tag，Release run `50603485466` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.3`（toolbar popup 设置中心、extension `storage.local` 与旧 `localStorage` 迁移、离屏高清导出）已于 2026-12-20 推送 tag，Release run `50608066257` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.4`（工具栏 popup 精简为语言/主题并修复中文同步、页头设置弹窗、扁平零圆角 UI 与 KPI 分色、KPI 2×4 放大网格、题目难度趋势系列开关）已于 2026-12-20 推送 tag，Release run `50619049260` 成功并创建 GitHub prerelease（未提交 AMO 或商店），之后准备 `v1.3.0` 稳定版。历史记录：`v1.1.0` 已提交 AMO 版本 6877813（待审核），此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
+> 状态：v1.2.0 已发布并提交 AMO 审核（2026-12-19）。本项目是 **Codeforces Analytics Next**，是 Codeforces Analytics (Pro Max) 的独立 fork，由 qingzhixing 维护；AMO 扩展 ID 为 `cf-analytics-next@qingzhixing.dev`。当前 `manifest.json` 版本为 `1.3.0`。发布候选 tag `vX.Y.Z-rc.N`（`v1.2.0-rc.1` 为 v1.2.0 首个候选，`v1.2.0-rc.2` 为第二个候选，`v1.2.0-rc.3` 为第三个候选，`v1.2.0-rc.4` 为第四个候选，已于 2026-12-19 发布；`v1.3.0-rc.1` 为 v1.3.0 首个候选，2026-12-20 发布；`v1.3.0-rc.2` 为第二个候选，2026-12-20 发布）只构建资产并创建 GitHub prerelease，**不会**提交 AMO、同步 AMO 隐私政策或需要 AMO Secrets；稳定 tag `v1.2.0` 已于 2026-12-19 触发 `.github/workflows/release.yml` 并成功，向 AMO 提交 listed 版本 `6888169`（待审核）、同步隐私政策（HTTP 200）并创建正式 GitHub Release；`v1.3.0-rc.1`（学习数据导出）已于 2026-12-20 推送 tag，Release run `50580400792` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.2`（默认布局 9 控件与默认英文）已于 2026-12-20 推送 tag，Release run `50603485466` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.3`（toolbar popup 设置中心、extension `storage.local` 与旧 `localStorage` 迁移、离屏高清导出）已于 2026-12-20 推送 tag，Release run `50608066257` 成功并创建 GitHub prerelease（未提交 AMO 或商店）；`v1.3.0-rc.4`（工具栏 popup 精简为语言/主题并修复中文同步、页头设置弹窗、扁平零圆角 UI 与 KPI 分色、KPI 2×4 放大网格、题目难度趋势系列开关）已于 2026-12-20 推送 tag，Release run `50619049260` 成功并创建 GitHub prerelease（未提交 AMO 或商店），之后准备 `v1.3.0` 稳定版；`main` 的 Release workflow 新增 `SKIP_AMO_SUBMIT` 仓库变量开关，可在 AMO 仍有待审核版本时先只创建正式 GitHub Release、跳过 AMO 提交与隐私政策同步。历史记录：`v1.1.0` 已提交 AMO 版本 6877813（待审核），此前 `v1.0.0` 已提交（AMO 版本 6876686，审核状态以 AMO Developer Hub 为准），已提交的版本/已发布 tag 不可覆盖或移动。Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)。
 > 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`.github/workflows/release.yml`、`scripts/amo-sync-policy.mjs`、`scripts/verify-html2canvas-patch.mjs`、`docs/vendor/html2canvas-1.4.1-firefox.patch`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.3.0.md`、`docs/releases/v1.3.0-rc.1.md`、`docs/releases/v1.3.0-rc.2.md`、`docs/releases/v1.3.0-rc.3.md`、`docs/releases/v1.3.0-rc.4.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`、`docs/releases/v1.0.0.md`、`docs/firefox-adaptation.md`、`docs/chrome-edge-release.md`、`LICENSE`、`README.md`
 
 ## 1. 版本管理
@@ -32,7 +32,7 @@
    - 当前 listing 名称为 `Codeforces Analytics Next`（English 与中文均用该名称）；首次提交后 AMO 会创建 add-on listing，后续版本复用固定 GUID `cf-analytics-next@qingzhixing.dev`。`description` 与 `version.approval_notes` 已包含独立 fork 来源、原作者、上游仓库与维护者声明。
 4. 核对 `privacy-policy.md`。该文件是 AMO 隐私政策文本的唯一来源；工作流提交版本后运行 `scripts/amo-sync-policy.mjs`，通过 `PATCH /api/v5/addons/addon/cf-analytics-next@qingzhixing.dev/eula_policy/` 写入 `privacy_policy` 的 `en-US` 文本。AMO 提交表单中的隐私政策是文本而不是公开 URL，因此不需要单独部署页面。
 5. 准备人工验收：真实 `https://codeforces.com/profile/<handle>`（自动化受 Cloudflare 拦截，只能用 mock 页面 + 真实 API 数据）、`about:addons` 权限面板、AMO 审核通知、正式签名安装后的弹窗与下载。
-6. 如计划同时上架 Chrome Web Store / Microsoft Edge Add-ons：两者首次 listing 必须在各自后台手动创建（API 不能创建 listing），注册开发者账号、商店素材与文案见 [Chrome/Edge 发布指南](chrome-edge-release.md)；当前 Actions 只对稳定 tag 提交 AMO，RC tag 不提交任何商店。
+6. 如计划同时上架 Chrome Web Store / Microsoft Edge Add-ons：两者首次 listing 必须在各自后台手动创建（API 不能创建 listing），注册开发者账号、商店素材与文案见 [Chrome/Edge 发布指南](chrome-edge-release.md)；当前 Actions 只对未启用 `SKIP_AMO_SUBMIT=true` 的稳定 tag 提交 AMO；RC tag 与启用跳过开关的稳定 tag 不提交任何商店。
 
 ## 3. 发布前本地检查
 
@@ -129,7 +129,14 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 
 ## 4. 自动发布流程（推送 tag）
 
-前提：`main` 已包含工作流文件且工作树干净。稳定 tag 需要配置 `AMO_API_KEY` / `AMO_API_SECRET`；RC tag 不需要任何 AMO Secrets。
+前提：`main` 已包含工作流文件且工作树干净。稳定 tag 默认在提交 AMO 后创建 GitHub Release；如 AMO 上仍有待审核版本、需要先只发 GitHub Release，可在推送稳定 tag 前设置仓库变量 `SKIP_AMO_SUBMIT=true`。RC tag 不需要任何 AMO Secrets。
+
+```bash
+gh variable set SKIP_AMO_SUBMIT --body true   # 跳过稳定版的 AMO 提交与隐私政策同步
+gh variable delete SKIP_AMO_SUBMIT            # 恢复稳定版自动提交 AMO（或设为 false）
+```
+
+该开关只影响稳定 tag：RC 原本就不提交 AMO；`SKIP_AMO_SUBMIT=true` 时 `submit-amo` 显示为 skipped、`publish` 仍创建不带 `--prerelease` 的正式 GitHub Release，但不会运行 `web-ext sign` 或同步隐私政策。变量在 workflow 触发时读取，务必在推送 tag 前设置完成。已用该开关发布但未提交 AMO 的版本，等 AMO 审核队列清空后按第 5 节手工步骤补交 AMO 与隐私政策（不要重新打同版本 tag）。
 
 发布候选（只创建 GitHub prerelease，不提交任何商店）：
 
@@ -147,7 +154,7 @@ git tag -a v1.2.0 -m "Release v1.2.0"
 git push origin v1.2.0
 ```
 
-工作流 `Release`（`.github/workflows/release.yml`）包含三个 job：
+工作流 `Release`（`.github/workflows/release.yml`）包含三个 job（稳定 tag 默认提交 AMO；设置 `SKIP_AMO_SUBMIT=true` 时跳过 AMO 并只创建 GitHub Release）：
 
 1. `build`（所有 tag，运行在 `ubuntu-latest`，Node 24）：
    - 校验 `manifest.json` 的 SemVer，以及 tag 是否为 `v<version>`（稳定版）或 `v<version>-rc.N`（RC）；**不读取 AMO Secrets**；
@@ -155,13 +162,13 @@ git push origin v1.2.0
    - 仅复制扩展运行文件到 `dist/extension/`：`manifest.json`、`content.js`、`popup.html`、`popup.js`、`src`、`lib`、`icons`、`_locales`；
    - 对 staging 运行 `web-ext lint`；生成扩展 zip、`git archive` 源码 zip 与 `SHA256SUMS.txt`（文件名使用 tag 去掉 v 的版本，如 `cf-analytics-next-1.2.0-rc.2.zip`）；
    - 用 `actions/upload-artifact@v4` 保存发布资产（先上传资产再做后续步骤，避免重跑时重复构建/提交）。
-2. `submit-amo`（`needs: build`，仅稳定 tag：`if: needs.build.outputs.is_rc != 'true'`）：
+2. `submit-amo`（`needs: build`，仅稳定 tag 且未启用跳过开关：`if: needs.build.outputs.is_rc != 'true' && vars.SKIP_AMO_SUBMIT != 'true'`）：
    - 检查 `AMO_API_KEY` / `AMO_API_SECRET`，缺失时明确失败（RC 不会进入此 job）；
    - 下载发布资产并重新复制运行文件到 `dist/extension/`；
    - 运行 `web-ext sign --channel listed --amo-metadata amo/metadata.json --upload-source-code <source zip> --approval-timeout 0`，把版本提交到 AMO。
-3. `publish`（`needs: [build, submit-amo]`；`always()` 条件保证 build 成功且“RC 或 submit-amo 成功”时执行）：
+3. `publish`（`needs: [build, submit-amo]`；`always()` 条件保证 build 成功且满足“RC、submit-amo 成功，或稳定版启用了 `SKIP_AMO_SUBMIT=true` 跳过开关”时执行）：
    - 下载发布资产；
-   - **仅稳定 tag** 运行 `node scripts/amo-sync-policy.mjs` 把 `privacy-policy.md` 同步为 AMO 隐私政策文本（RC 跳过）；
+   - **仅稳定 tag 且未启用跳过开关** 运行 `node scripts/amo-sync-policy.mjs` 把 `privacy-policy.md` 同步为 AMO 隐私政策文本（RC 与 `SKIP_AMO_SUBMIT=true` 跳过）；
    - 创建或更新 GitHub Release：稳定版为正式 Release，RC 加 `--prerelease` 标记为 Pre-release；正文优先使用 `docs/releases/<tag>.md`，不存在时自动生成；
    - 输出运行摘要。
 
@@ -171,7 +178,8 @@ RC 说明：
 
 - RC tag 的 `submit-amo` 在 Actions 中显示为 skipped，`publish` 创建带 Pre-release 标记的 GitHub Release；日志中不应出现 `web-ext sign` 或 AMO 的隐私政策 PATCH 请求。
 - RC 验证通过后，再对相应提交打稳定 tag（如 `v1.2.0`）；如果 RC 之后只改了文档/发布说明，稳定 tag 可以指向新提交（manifest 仍为 `1.2.0`）；如果改了扩展代码，建议先重新发新的 `v1.2.0-rc.N` 验证。
-- 不要对同一 RC tag 期待它出现在 AMO；只有稳定 tag 会提交 AMO。
+- 不要对同一 RC tag 期待它出现在 AMO；只有未启用跳过开关的稳定 tag 会提交 AMO。
+- 稳定版设置 `SKIP_AMO_SUBMIT=true` 时，`submit-amo` 显示为 skipped，`publish` 仍创建正式 GitHub Release（无 `--prerelease`）；日志中不应出现 `web-ext sign` 或 AMO 隐私政策 PATCH 请求。
 
 失败处理：
 
@@ -181,7 +189,7 @@ RC 说明：
 
 ## 5. 手工兜底（不使用 Actions 或仅补做后置步骤）
 
-先确保目标提交已推送，且目标 tag 已存在（`gh release create --verify-tag` 需要远端 tag；如果 Actions 可用，推送 tag 会触发自动流程，因此手工兜底主要用于 Actions 不可用、或已提交 AMO 后补做 `publish` 的步骤）。在仓库根目录执行：
+先确保目标提交已推送，且目标 tag 已存在（`gh release create --verify-tag` 需要远端 tag；如果 Actions 可用，推送 tag 会触发自动流程，因此手工兜底主要用于 Actions 不可用、或已提交 AMO 后补做 `publish` 的步骤）。如果稳定版发布时启用了 `SKIP_AMO_SUBMIT=true`，补交时只执行构建资产、`web-ext sign` 与 `node scripts/amo-sync-policy.mjs`，跳过 `gh release create`（已有 Release）且不要重新打同版本 tag。在仓库根目录执行：
 
 ```bash
 TAG="v1.2.0"                    # RC 示例：TAG="v1.2.0-rc.4"
