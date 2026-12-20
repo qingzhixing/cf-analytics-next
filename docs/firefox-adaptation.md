@@ -511,7 +511,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - 内容：在 `v1.3.0-rc.2` 基础上纳入 11.27 的 toolbar popup 设置中心（扩展 `storage.local` 与旧 `localStorage` 迁移）和离屏 1200px 高清导出，页头移除齿轮与语言按钮；manifest 保持 `1.3.0`；RC 只创建 GitHub prerelease，不提交 AMO/Chrome/Edge。
 - 校验：`node --test tests/*.test.mjs` 152/152；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 44/44（设置持久化、实时同步、旧设置迁移、离屏导出）；`git diff --check` 通过。
-- 发布结果：待补充。
+- 发布结果：tag 对象 `04dc3d22725dfd17f80ff7e03d890eb7b149b23d` 指向提交 `f6899d4099f98c1bea3936b2062f10de0a715dae`；Actions run `50608066257` 成功（build 与 publish 通过、`submit-amo` skipped，无 AMO/商店上传）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.0-rc.3 资产 `cf-analytics-next-1.3.0-rc.3.zip`（490,060 B，SHA-256 `bb9d648e69c71197832eb8a89b4be2e695f6d0fe4b20163de2aa127c5317ccda`）、`cf-analytics-next-1.3.0-rc.3-source.zip`（1,011,513 B，SHA-256 `a417652bf70a8f2783b8cf504dcd119143a46c8b90e7de625d0b68621878b932`）、`SHA256SUMS.txt`（205 B，SHA-256 `86f58a3d193b92c711946a75dbda7013285b4c7b1b7c385673988e709d12da14`）。
 
 ## 12. 后续手动验收步骤（建议）
 
