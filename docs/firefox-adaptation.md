@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29，尚未打 tag）；随后恢复页头设置按钮（仅语言/主题，popup 保留），并把界面改为零圆角、无模糊阴影的扁平风格、8 项 KPI 分色（见 11.30）；随后把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行），并在题目难度趋势提供可记忆的平均/最高难度系列开关（见 11.31）。Firefox 对 1.3.0 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29）；随后恢复页头设置按钮（仅语言/主题，popup 保留），并把界面改为零圆角、无模糊阴影的扁平风格、8 项 KPI 分色（见 11.30）；随后把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行），并在题目难度趋势提供可记忆的平均/最高难度系列开关（见 11.31）；上述改动纳入 v1.3.0-rc.4 候选（见 11.32）。Firefox 对 1.3.0 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -152,7 +152,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
 3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
 4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.2，Apache-2.0，官方 npm 包内置 zrender 5.4.3，未修改）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 与补丁说明维护在 `amo/metadata.json`（`version.approval_notes`）与 `docs/vendor/html2canvas-1.4.1-firefox.patch`，校验方式见发布指南第 3、6 节。
-5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.3.0`。商店当前稳定版仍为 `v1.2.0`（AMO 版本 6888169，待审核）；`v1.3.0-rc.1`（学习数据导出）、`v1.3.0-rc.2`（9 控件默认布局与默认英文）与 `v1.3.0-rc.3`（popup 设置中心与离屏导出）作为 GitHub prerelease 发布，均未提交任何商店；`v1.3.0-rc.3` 之后的 `main` 尚未打 tag（popup 精简为语言/主题与中文同步修复、页头设置与扁平化 UI、KPI 2×4 放大与难度趋势系列开关，见 11.29–11.31）。稳定发布 tag `v1.2.0` 已于 2026-12-19 发布并提交 AMO；RC tag 为 `v1.2.0-rc.N`（`v1.2.0-rc.1` 为初始三 Tab 候选，`v1.2.0-rc.2` 为单页控件仪表盘第二个候选，`v1.2.0-rc.3` 为同一界面第三个候选，`v1.2.0-rc.4` 为同一界面第四个候选（维护者 Firefox 默认 8 控件布局），均只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）、`v1.1.0`（AMO 版本 6877813）与 `v1.2.0`（AMO 版本 6888169）已提交，不可覆盖。
+5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.3.0`。商店当前稳定版仍为 `v1.2.0`（AMO 版本 6888169，待审核）；`v1.3.0-rc.1`（学习数据导出）、`v1.3.0-rc.2`（9 控件默认布局与默认英文）与 `v1.3.0-rc.3`（popup 设置中心与离屏导出）作为 GitHub prerelease 发布，均未提交任何商店；`v1.3.0-rc.4` 是第四个候选，纳入 rc.3 之后的 popup 精简/中文同步修复、页头设置与扁平化 UI、KPI 2×4 放大与难度趋势系列开关（见 11.29–11.31），只作为 GitHub prerelease 发布，未提交任何商店。稳定发布 tag `v1.2.0` 已于 2026-12-19 发布并提交 AMO；RC tag 为 `v1.2.0-rc.N`（`v1.2.0-rc.1` 为初始三 Tab 候选，`v1.2.0-rc.2` 为单页控件仪表盘第二个候选，`v1.2.0-rc.3` 为同一界面第三个候选，`v1.2.0-rc.4` 为同一界面第四个候选（维护者 Firefox 默认 8 控件布局），均只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）、`v1.1.0`（AMO 版本 6877813）与 `v1.2.0`（AMO 版本 6888169）已提交，不可覆盖。
 6. **隐私政策**：`privacy-policy.md` 声明不收集个人数据、仅在本地处理；AMO 表单中的隐私政策是文本而不是公开 URL，已由发布流程的 `scripts/amo-sync-policy.mjs` 同步到 `privacy_policy`（`en-US`），联系邮箱已补全为 `qzsqqmail@qq.com`。
 7. **README**：已补 Firefox 安装方式、版本与发布文档链接；AMO 上架后再补商店链接。
 
@@ -191,7 +191,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 环境：Windows，Node 25.8.2，npm 11.21.0，Python 3.13.7；Firefox 162.0.1（`C:/Program Files/Mozilla Firefox/firefox.exe`）；Chrome 158.0.8127.108；web-ext 通过 `npx --yes` 运行。
 
-说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11；两 Tab 布局与图表交互调整（未发布）的 Chrome 回归见 11.12；最新交互调整（未发布）的 Chrome 回归见 11.13；单页控件仪表盘、控件库与编辑布局的 Chrome strict smoke 见 11.14；周期成长拆分、同行等高与控件库预览、尝试/参赛类型拆分、离线测试页与饼图尾部合并、Rating 与表现悬浮及 Other 图例明细见 11.15–11.19；`v1.2.0-rc.2` 候选的基线与发布结果见 11.20；content.js 模块拆分见 11.21，离线控件测试页状态文案修复见 11.22，Firefox 个人默认布局固化为项目默认布局见 11.23，`v1.2.0-rc.4` 与稳定 `v1.2.0` 的发布结果见 11.24；2026-12-20 的 9 控件默认布局与默认英文见 11.25，`v1.3.0-rc.2` 发布见 11.26，popup 设置中心、离屏导出与旧设置迁移的 Chrome strict smoke 见 11.27，`v1.3.0-rc.3` 候选与发布见 11.28，rc.3 之后的 popup 精简与中文同步修复见 11.29。
+说明：11.2 与 11.3 是最初 Firefox 适配验收的 smoke 记录（当时的设置含 liteMode，导出尺寸、旧品牌名与旧导出文件名也是当时结果）；当前品牌为 **Codeforces Analytics Next**，导出文件名为 `Codeforces_Analytics_Next_<handle>.png`。后续平面主题、暗色模式、饼图右侧 HTML 图例、整行图表与饼图渐进取色的最新验证见 `docs/superpowers/specs/2026-12-17-flat-theme-dark-mode-design.md` 的 Follow-up 记录。11.1 的自动化基线已更新到 2026-12-17 的 1.1.0 改动（43 tests）；品牌改名后的浏览器回归与 popup 检查见 11.5，缓存/增量/占位/进度条/语言图/圆角改动后的回归见 11.6，`v1.1.0-rc.1` 的整页全宽布局与 RC 发布回归见 11.7；按反馈恢复 `#pageContent` 布局与卡片留白后的回归见 11.8；评测中提交与薄弱点分析重做后的回归见 11.9；`v1.1.0-rc.2` 与正式 `v1.1.0` 的发布及最终验证见 11.10；`v1.2.0-rc.1` 的三 Tab/周期成长/赛时竞技回归见 11.11；两 Tab 布局与图表交互调整（未发布）的 Chrome 回归见 11.12；最新交互调整（未发布）的 Chrome 回归见 11.13；单页控件仪表盘、控件库与编辑布局的 Chrome strict smoke 见 11.14；周期成长拆分、同行等高与控件库预览、尝试/参赛类型拆分、离线测试页与饼图尾部合并、Rating 与表现悬浮及 Other 图例明细见 11.15–11.19；`v1.2.0-rc.2` 候选的基线与发布结果见 11.20；content.js 模块拆分见 11.21，离线控件测试页状态文案修复见 11.22，Firefox 个人默认布局固化为项目默认布局见 11.23，`v1.2.0-rc.4` 与稳定 `v1.2.0` 的发布结果见 11.24；2026-12-20 的 9 控件默认布局与默认英文见 11.25，`v1.3.0-rc.2` 发布见 11.26，popup 设置中心、离屏导出与旧设置迁移的 Chrome strict smoke 见 11.27，`v1.3.0-rc.3` 候选与发布见 11.28，rc.3 之后的 popup 精简与中文同步修复见 11.29，页面设置/扁平化 UI 与 KPI 2×4/难度趋势系列开关见 11.30–11.31，`v1.3.0-rc.4` 候选与发布见 11.32。
 
 ### 11.1 自动化
 
@@ -513,26 +513,32 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 校验：`node --test tests/*.test.mjs` 152/152；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 44/44（设置持久化、实时同步、旧设置迁移、离屏导出）；`git diff --check` 通过。
 - 发布结果：tag 对象 `04dc3d22725dfd17f80ff7e03d890eb7b149b23d` 指向提交 `f6899d4099f98c1bea3936b2062f10de0a715dae`；Actions run `50608066257` 成功（build 与 publish 通过、`submit-amo` skipped，无 AMO/商店上传）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.0-rc.3 资产 `cf-analytics-next-1.3.0-rc.3.zip`（490,060 B，SHA-256 `bb9d648e69c71197832eb8a89b4be2e695f6d0fe4b20163de2aa127c5317ccda`）、`cf-analytics-next-1.3.0-rc.3-source.zip`（1,011,513 B，SHA-256 `a417652bf70a8f2783b8cf504dcd119143a46c8b90e7de625d0b68621878b932`）、`SHA256SUMS.txt`（205 B，SHA-256 `86f58a3d193b92c711946a75dbda7013285b4c7b1b7c385673988e709d12da14`）。
 
-### 11.29 Popup 精简为语言/主题与中文同步修复（2026-12-20，`main` 未发布）
+### 11.29 Popup 精简为语言/主题与中文同步修复（2026-12-20，随后纳入 `v1.3.0-rc.4`）
 
 - 需求来源：用户反馈设置里不要放布局设置，只保留语言和主题；切换到中文后 Codeforces 页面栏目仍未变中文。
 - 实现：`popup.html`/`popup.js` 移除控件库/布局面板与 `CFChartCatalog` 依赖，仅保留语言（English/简体中文）、主题（自动/浅色/深色）与底部链接；`normalizeSettings` 保留 `widgetLayout` 等其余字段；popup 修改改为 `settingsApi.save` 单次完整写入（旧 `update` 需先 `load` 再写，弹窗立即关闭时存在丢失修改的竞态）；`src/i18n.js` 补齐 `popupTitle` 与 `btnGoToCF` 中英文案，删除已不用的 popup 布局键。
 - 验证：`node --test tests/*.test.mjs` 152/152；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 33/33（popup 仅语言/主题、无布局控件、单次保存保留旧 8 控件布局、切换中文后立即关闭 popup 仍保存并即时重绘页面、刷新后保持中文、主题切换保持布局、页头编辑布局仍可用，无 console error）。
-- 验证局限：Firefox 162 实机与 Edge 回归仍待补；上述改动未打 tag、未发布，manifest 保持 `1.3.0`；商店稳定版仍为 `v1.2.0`。
+- 验证局限：Firefox 162 实机与 Edge 回归仍待补；上述改动随后纳入 `v1.3.0-rc.4`（见 11.32），manifest 保持 `1.3.0`；商店稳定版仍为 `v1.2.0`。
 
-### 11.30 页面内设置与扁平化 UI（2026-12-20，`main` 未发布）
+### 11.30 页面内设置与扁平化 UI（2026-12-20，随后纳入 `v1.3.0-rc.4`）
 
 - 需求来源：用户要求设置回到页面内（语言与主题），保留工具栏 popup 的两项设置；界面改为扁平化尖角设计；KPI 数据按原插件样式着色。
 - 实现：页头在编辑布局之后新增 `Settings` 按钮，打开 `#cf-settings-modal`（仅语言 English/简体中文与主题 自动/浅色/深色），保存后即时重绘并保留 `widgetLayout`；popup 仍只保留语言/主题；`content.js` 与 `popup.html` 改用零圆角、无模糊阴影的扁平面板/按钮；`src/theme.js` 为 8 项 KPI 提供逐项颜色（浅色与深色主题），`renderKpiRow` 输出 `data-cf-kpi` 与左侧 4px 色条/同色数值；导出按钮、设置按钮与分享按钮在导出期间一并禁用。
 - 验证：`node --test tests/*.test.mjs` 153/153（`tests/theme.test.mjs` 新增 KPI 分色与扁平化断言，`tests/data-export.test.mjs` 更新禁用按钮列表）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；Chrome 158.0.8127.108 headless 打开离线 `dev/widget-gallery.html`，验证页头 Settings 弹窗仅语言/主题、选择深色+中文保存后页面即时重绘、8 项 KPI 颜色与左侧 4px 色条、弹窗/按钮/容器零圆角；未跑扩展后台真实 Codeforces 页面与 Firefox/Edge 实机回归。
-- 状态：manifest 保持 `1.3.0`，未打 tag、未发布；Firefox 162/Edge 实机回归仍待补。
+- 状态：manifest 保持 `1.3.0`，随后纳入 `v1.3.0-rc.4`（见 11.32）；Firefox 162/Edge 实机回归仍待补。
 
-### 11.31 KPI 2×4 与难度趋势系列开关（2026-12-20，`main` 未发布）
+### 11.31 KPI 2×4 与难度趋势系列开关（2026-12-20，随后纳入 `v1.3.0-rc.4`）
 
 - 需求来源：用户要求 8 项 KPI 放大并改为 2×4，同时可在题目难度趋势中关闭最高难度/平均难度。
 - 实现：`content.js` 的 `.cf-kpi-row` 在视口不小于 800px 时为 4 列 2 行，小于 800px 时加 `.cf-kpi-row-compact` 为 2 列 4 行；卡片加高（`min-height: 92px`、`padding: 14px 16px`）并放大标签（0.88em）与数值（1.9em）；离屏导出视口 1200px 仍为 4 列。题目难度趋势新增 Series/系列 chips（平均难度、最高难度）与可点击图例，新增设置字段 `growthRatingSeries: { avg, max }` 存入 `cf_analytics_settings`；切换粒度、刷新或 popup 保存后保持，隐藏系列从 tooltip 移除，重绘时 chips 与图例同步。
 - 验证：`node --test tests/*.test.mjs` 153/153（`tests/theme.test.mjs` 覆盖 KPI 4 列/紧凑 2 列/字号与难度趋势 normalize/state/chips/图例/tooltip/持久化）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；Chrome 158.0.8127.108 headless 打开离线 `dev/widget-gallery.html` 共 23 项冒烟全部通过（KPI 4 列 2 行、卡片 311.75×92、标签 14.08px、数值 30.4px；700px 视口 2 列 4 行；Series/图例切换与刷新保持、tooltip 同步、切季度保持隐藏）；`web-ext lint` 0 errors / 0 notices / 19 warnings；未跑扩展后台真实 Codeforces 页面与 Firefox/Edge 实机回归。
-- 状态：manifest 保持 `1.3.0`，未打 tag、未发布；Firefox 162/Edge 实机回归仍待补。
+- 状态：manifest 保持 `1.3.0`，随后纳入 `v1.3.0-rc.4`（见 11.32）；Firefox 162/Edge 实机回归仍待补。
+
+### 11.32 v1.3.0-rc.4 候选与发布（2026-12-20）
+
+- 内容：在 `v1.3.0-rc.3` 基础上纳入 11.29–11.31 的 popup 精简/中文同步修复、页头设置与扁平化 UI/KPI 分色、KPI 2×4 放大网格与题目难度趋势系列开关；manifest 保持 `1.3.0`；RC 只创建 GitHub prerelease，不提交 AMO/Chrome/Edge。
+- 校验：`node --test tests/*.test.mjs` 153/153；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 33/33（popup 精简、单次保存、中文同步、旧 8 控件布局保留），离线 gallery 验证页面设置（深色+中文即时重绘）、扁平零圆角与 KPI 分色，KPI 2×4 与难度趋势系列开关 23 项冒烟全部通过；`git diff --check` 通过。
+- 发布结果：待补充。
 
 ## 12. 后续手动验收步骤（建议）
 
@@ -542,4 +548,4 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 4. 点击工具栏 popup，确认设置仅含语言（English/简体中文）与主题（自动/浅色/深色）控件、标题/简介与底部 `Go to Codeforces` / `前往 Codeforces` 链接中英文案正确，无控件布局面板；页头 `Settings` 弹窗同样只有语言与主题且保存后即时重绘；刷新 popup 与页面确认设置仍保留；从旧 `localStorage` 状态首次升级时确认设置迁移并删除旧键。
 5. 在 `about:addons` 查看扩展权限条目（codeforces.com 与 `v1.3.0` 起的 storage）；如条件允许测试撤销 codeforces.com 主机权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前 manifest 版本为 `1.3.0`：`v1.3.0-rc.1` 是学习数据导出首个候选，`v1.3.0-rc.2` 增加 9 控件默认布局与默认英文，`v1.3.0-rc.3` 增加 popup 设置中心与离屏导出（均只作为 GitHub prerelease，不提交任何商店，见 11.27–11.28）；rc.3 之后 `main` 的未发布变更将 popup 精简为仅语言/主题并修复中文同步（见 11.29），并恢复页头设置、改为扁平零圆角与 KPI 分色（见 11.30），再把 KPI 改为桌面 2×4 放大网格并新增题目难度趋势系列开关（见 11.31）。商店当前稳定版为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。
+7. 当前 manifest 版本为 `1.3.0`：`v1.3.0-rc.1` 是学习数据导出首个候选，`v1.3.0-rc.2` 增加 9 控件默认布局与默认英文，`v1.3.0-rc.3` 增加 popup 设置中心与离屏导出，`v1.3.0-rc.4` 将 popup 精简为仅语言/主题并修复中文同步（见 11.29），恢复页头设置、改为扁平零圆角与 KPI 分色（见 11.30），把 KPI 改为桌面 2×4 放大网格并新增题目难度趋势系列开关（见 11.31）；这些候选均只作为 GitHub prerelease，不提交任何商店（见 11.27–11.28、11.32）。商店当前稳定版为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。
