@@ -17,6 +17,7 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /IndexedDB|local cache/i);
   assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
   assert.match(notes, /v1\.3\.0-rc\.1/);
+  assert.match(notes, /v1\.3\.0-rc\.2/);
   assert.match(notes, /学习数据导出|Study Data Export/);
   const previous = read('docs/releases/v1.2.0.md');
   assert.match(previous, /v1\.2\.0-rc\.1/);
@@ -39,6 +40,9 @@ test('manifest version is valid SemVer and has release notes', () => {
   const rc5Next = read('docs/releases/v1.3.0-rc.1.md');
   assert.match(rc5Next, /预发布|prerelease/i);
   assert.match(rc5Next, /v1\.3\.0-rc\.1/);
+  const rc6Next = read('docs/releases/v1.3.0-rc.2.md');
+  assert.match(rc6Next, /预发布|prerelease/i);
+  assert.match(rc6Next, /v1\.3\.0-rc\.2/);
   const rc2 = read('docs/releases/v1.1.0-rc.2.md');
   assert.match(rc2, /预发布|prerelease/i);
   assert.match(rc2, /v1\.1\.0-rc\.2/);

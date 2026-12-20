@@ -490,6 +490,12 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 自动化：`node --test tests/*.test.mjs` 148/148；`node --check src/chart-catalog.js content.js` 通过；Chrome 158.0.8127.108 headless CDP strict smoke 通过：离线测试页初始 33/33，点击“恢复默认布局”后状态为“默认布局 · 已渲染 9 / 33 个控件 · 410 道已解题目 · 919 条提交”，9 个控件的顺序与宽度完全匹配，新建无设置配置下页头导出按钮显示英文“Export data”，无控制台错误/warning。
 - 验证局限：本轮仅 Chrome strict smoke 与 Node 自动化；Firefox/Edge 真实页面回归仍待补。未创建 tag、未发布、未改变版本号。
 
+### 11.26 v1.3.0-rc.2 发布候选（2026-12-20）
+
+- 内容：在 `v1.3.0-rc.1` 基础上加入 11.25 的 9 控件默认布局与默认英文界面，manifest 保持 `1.3.0`；RC 只创建 GitHub prerelease，不提交 AMO/Chrome/Edge。
+- 校验：`node --test tests/*.test.mjs` 148/148；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless smoke 验证默认布局与英文界面对应 11.25。
+- 发布结果：待填写。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
@@ -498,4 +504,4 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 4. 点击工具栏 popup，确认文案与唯一链接 `Go to Codeforces` / `前往 Codeforces`。
 5. 在 `about:addons` 查看扩展权限条目（仅 codeforces.com）；如条件允许测试撤销权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前版本为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。
+7. 当前 manifest 版本为 `1.3.0`：`v1.3.0-rc.1` 是学习数据导出首个候选，`v1.3.0-rc.2` 增加 9 控件默认布局与默认英文（均只作为 GitHub prerelease，不提交任何商店）；商店当前稳定版为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。
