@@ -207,9 +207,11 @@ test('branding is renamed across runtime files and export filenames', () => {
   assert.match(read('src/settings.js'), /cf_analytics_settings/);
   assert.match(popup, /id="popup-language"/);
   assert.match(popup, /id="popup-theme"/);
-  assert.match(popup, /id="popup-widget-list"/);
-  assert.match(popup, /id="popup-widget-library"/);
+  assert.doesNotMatch(popup, /popup-widget-list|popup-widget-library|popup-reset|src="src\/chart-catalog\.js"/);
   assert.match(popup, /src="src\/settings\.js"/);
+  assert.match(i18nSource, /popupTitle: 'Codeforces Analytics Next'/);
+  assert.match(i18nSource, /btnGoToCF: 'Go to Codeforces'/);
+  assert.match(i18nSource, /btnGoToCF: '前往 Codeforces'/);
   assert.equal(AMO_GUID, 'cf-analytics-next@qingzhixing.dev');
   const policy = read('privacy-policy.md');
   assert.match(policy, /^# Privacy Policy for Codeforces Analytics Next/m);

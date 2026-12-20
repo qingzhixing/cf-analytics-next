@@ -161,15 +161,19 @@ test('popup owns theme and language settings and content follows storage changes
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const popupJs = readFileSync(new URL('../popup.js', import.meta.url), 'utf8');
   const popupHtml = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
-  for (const id of ['popup-language', 'popup-theme', 'popup-widget-list', 'popup-widget-library', 'popup-reset']) {
+  for (const id of ['popup-language', 'popup-theme']) {
     assert.match(popupHtml, new RegExp('id="' + id + '"'));
   }
-  assert.match(popupHtml, /src="src\/i18n\.js"[\s\S]*src="src\/chart-catalog\.js"[\s\S]*src="src\/theme\.js"[\s\S]*src="src\/settings\.js"[\s\S]*src="popup\.js"/);
+  for (const id of ['popup-widget-list', 'popup-widget-library', 'popup-reset']) {
+    assert.doesNotMatch(popupHtml, new RegExp('id="' + id + '"'));
+  }
+  assert.match(popupHtml, /src="src\/i18n\.js"[\s\S]*src="src\/theme\.js"[\s\S]*src="src\/settings\.js"[\s\S]*src="popup\.js"/);
+  assert.doesNotMatch(popupHtml, /src="src\/chart-catalog\.js"/);
   assert.match(popupJs, /const settingsApi = globalThis\.CFSettings;/);
   assert.match(popupJs, /themeApi\.resolveName\(settings\.theme, dark\)/);
   assert.match(popupJs, /settings\.language = event\.target\.value === 'zh' \? 'zh' : 'en';/);
-  assert.match(popupJs, /settingsApi\.update\(/);
-  assert.match(popupJs, /catalog\.defaultWidgetLayout/);
+  assert.match(popupJs, /settingsApi\.save\(Object\.assign\(\{\}, settings\)\);/);
+  assert.doesNotMatch(popupJs, /CFChartCatalog|catalog\.|widgetLayout|popup-widget|popup-reset|moveWidget|updateLayout|resetLayout/);
   assert.match(content, /function initializeSettings\(\)/);
   assert.match(content, /async function initializeSettings\(\) \{\s*let loaded = \{\};[\s\S]*?applySettings\(loaded\);[\s\S]*?subscribeSettings\(\);/);
   assert.match(content, /settingsApi\.subscribe\(function \(raw\)/);
@@ -192,6 +196,8 @@ test('content.js persists language, widget layout, and dashboard interaction set
     ['showAll', 'Show all', '全部展开'],
     ['collapse', 'Collapse', '收起'],
     ['languageLabel', 'Language', '语言'],
+    ['popupTitle', 'Codeforces Analytics Next', 'Codeforces Analytics Next'],
+    ['btnGoToCF', 'Go to Codeforces', '前往 Codeforces'],
     ['otherSlices', 'Other', '其他'],
     ['btnEditLayout', 'Edit layout', '编辑布局'],
     ['btnDoneEditing', 'Done editing', '完成编辑'],
