@@ -21,6 +21,8 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /v1\.3\.0-rc\.3/);
   assert.match(notes, /v1\.3\.0-rc\.4/);
   assert.match(notes, /学习数据导出|Study Data Export/);
+  assert.match(notes, /SKIP_AMO_SUBMIT=true/);
+  assert.match(notes, /正式 GitHub Release/);
   const previous = read('docs/releases/v1.2.0.md');
   assert.match(previous, /v1\.2\.0-rc\.1/);
   assert.match(previous, /v1\.2\.0-rc\.2/);
