@@ -544,7 +544,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - 内容：稳定版 `v1.3.0` 沿用 `v1.3.0-rc.4` 的运行时代码（popup 精简/中文同步、页头设置、扁平零圆角 UI/KPI 分色、KPI 2×4 与难度趋势系列开关），manifest 保持 `1.3.0`；发布前将仓库变量 `SKIP_AMO_SUBMIT` 设为 `true`，Release workflow 的 `submit-amo` 与 AMO 隐私政策同步步骤跳过，仅创建正式 GitHub Release；AMO 仍保持 1.2.0（版本 6888169）待审核，1.3.0 待其通过后按 `docs/amo-release.md` 第 5 节手工补交。
 - 校验：`node --test tests/*.test.mjs` 153/153；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。
-- 发布结果：待发布后补充。
+- 发布结果：`v1.3.0` 为 annotated tag（tag 对象 `eabccb409f1b90ec20b2374516699abadee6fe8f`），指向提交 `56c43c95d3e074099db69c69957d3fcb833c682c`；Release run `50627004464` 成功（`build` 22s、`publish` 7s、`submit-amo` skipped、AMO 隐私政策步骤 skipped，无商店上传），正式 GitHub Release 于 2026-12-20 12:47:05 UTC 发布（<https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.0>）；资产 `cf-analytics-next-1.3.0.zip`（490,072 字节）、`cf-analytics-next-1.3.0-source.zip`（1,024,657 字节）、`SHA256SUMS.txt`（195 字节）。
 
 ## 12. 后续手动验收步骤（建议）
 
