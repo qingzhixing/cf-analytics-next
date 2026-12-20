@@ -494,7 +494,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - 内容：在 `v1.3.0-rc.1` 基础上加入 11.25 的 9 控件默认布局与默认英文界面，manifest 保持 `1.3.0`；RC 只创建 GitHub prerelease，不提交 AMO/Chrome/Edge。
 - 校验：`node --test tests/*.test.mjs` 148/148；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless smoke 验证默认布局与英文界面对应 11.25。
-- 发布结果：待填写。
+- 发布结果：tag 对象 `4046a0d0533414f8a190222034e210f41b94a132` 指向提交 `18c3f232cb9fbe2e97e91f85fdedf1c6366f07a4`；Actions run `50603485466` 成功（build 与 publish 通过、`submit-amo` skipped，无 AMO/商店上传）；GitHub prerelease https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.0-rc.2 资产 `cf-analytics-next-1.3.0-rc.2.zip`（484,227 B，SHA-256 `19af0cb24b8db1aa4b43538469383d8b80b4290e1d4bc6306ccfea1cefda34a9`）、`cf-analytics-next-1.3.0-rc.2-source.zip`（996,087 B，SHA-256 `9af186c09773d96e838053ba3ba5933219dd901ee809bf7559c230928f1a8cc4`）、`SHA256SUMS.txt`（205 B，SHA-256 `8746a809aa8e0f83714e1cb97070d6f7c32aaa000b197ec6baa317eaa8358b68`）。
 
 ## 12. 后续手动验收步骤（建议）
 
