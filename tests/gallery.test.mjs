@@ -25,6 +25,7 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
     '../src/theme.js',
     '../src/download.js',
     '../src/cache.js',
+    '../src/settings.js',
     '../src/periods.js',
     '../src/mle.js',
     '../src/contest.js',

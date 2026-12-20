@@ -4,54 +4,210 @@
   <meta charset="UTF-8">
   <title>Codeforces Analytics Next</title>
   <style>
+    :root {
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --text: #1c2430;
+      --muted: #5b6675;
+      --border: #d8dee8;
+      --accent: #1f8ecd;
+      --accent-hover: #166b9e;
+      --accent-text: #ffffff;
+      --control: #ffffff;
+      --hover: #eef4fa;
+      --focus: #1f8ecd;
+    }
+    :root[data-theme="dark"] {
+      --bg: #151a21;
+      --panel: #1e242d;
+      --text: #e6ebf2;
+      --muted: #9aa6b5;
+      --border: #344050;
+      --accent: #4aa8e0;
+      --accent-hover: #78c0ea;
+      --accent-text: #0f141a;
+      --control: #252e39;
+      --hover: #2a3441;
+      --focus: #78c0ea;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
     body {
-      width: 280px;
-      padding: 15px;
+      width: 380px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      text-align: center;
-      color: #333;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    header { margin-bottom: 12px; }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .intro, .hint {
       margin: 0;
+      color: var(--muted);
+      font-size: 12px;
     }
-    h3 {
-      margin-top: 0;
-      color: #1f8ecd;
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
     }
-    p {
-      font-size: 14px;
-      line-height: 1.5;
-      margin-bottom: 20px;
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
     }
-    .btn {
+    .section-head h2 { margin: 0; }
+    .field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 0;
+    }
+    .field + .field { margin-top: 4px; }
+    .field label { font-weight: 600; }
+    select {
+      min-width: 132px;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--control);
+      color: var(--text);
+      font: inherit;
+    }
+    .widget-list { margin-top: 8px; }
+    .widget-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 0;
+      border-top: 1px solid var(--border);
+    }
+    .widget-row:first-child { border-top: 0; }
+    .widget-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .widget-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+    .width-select { min-width: 68px; height: 26px; padding: 0 4px; font-size: 12px; }
+    button {
+      height: 26px;
+      padding: 0 7px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--control);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: var(--hover); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+    .icon-btn { width: 26px; padding: 0; font-size: 13px; line-height: 1; }
+    .btn-add { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .btn-reset {
+      height: 24px;
+      padding: 0 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .library-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+    }
+    .library-row:first-child { border-top: 0; }
+    .library-row .widget-name { font-weight: 500; }
+    .empty {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-style: italic;
+    }
+    .footer {
       display: block;
       margin-top: 10px;
-      padding: 10px;
-      background-color: #1f8ecd;
-      color: white;
+      padding: 9px 10px;
+      background: var(--accent);
+      color: var(--accent-text);
+      text-align: center;
       text-decoration: none;
-      border-radius: 6px;
-      font-size: 14px;
-      font-weight: bold;
-      transition: background-color 0.2s;
+      font-weight: 600;
+      border-radius: 8px;
     }
-    .btn:hover {
-      background-color: #166b9e;
-    }
-    .btn-secondary {
-      background-color: #f0f0f0;
-      color: #333;
-      border: 1px solid #ddd;
-    }
-    .btn-secondary:hover {
-      background-color: #e0e0e0;
-    }
+    .footer:hover { background: var(--accent-hover); }
   </style>
 </head>
 <body>
-  <h3 data-i18n="popupTitle">Codeforces Analytics Next</h3>
-  <p data-i18n="popupDesc">The extension is active! Open a Codeforces profile page to view the Codeforces Analytics Next dashboard.</p>
-  
-  <a href="https://codeforces.com" target="_blank" class="btn btn-secondary" data-i18n="btnGoToCF">Go to Codeforces</a>
+  <header>
+    <h1 data-i18n="popupTitle">Codeforces Analytics Next</h1>
+    <p class="intro" data-i18n="popupSettingsIntro">Language, theme, and dashboard widgets.</p>
+  </header>
 
+  <section class="panel">
+    <h2 data-i18n="popupGeneralTitle">Appearance and language</h2>
+    <div class="field">
+      <label for="popup-language" data-i18n="languageLabel">Language</label>
+      <select id="popup-language"></select>
+    </div>
+    <div class="field">
+      <label for="popup-theme" data-i18n="themeLabel">Theme</label>
+      <select id="popup-theme"></select>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2 data-i18n="popupWidgetsTitle">Dashboard widgets</h2>
+      <button type="button" id="popup-reset" class="btn-reset" data-i18n="layoutReset">Reset layout</button>
+    </div>
+    <p class="hint" data-i18n="popupLayoutHint">Use the arrows to reorder widgets and choose a width for each.</p>
+    <div id="popup-widget-list" class="widget-list"></div>
+  </section>
+
+  <section class="panel">
+    <h2 data-i18n="popupLibraryTitle">Add widgets</h2>
+    <div id="popup-widget-library"></div>
+  </section>
+
+  <a href="https://codeforces.com" target="_blank" rel="noopener" class="footer" data-i18n="btnGoToCF">Go to Codeforces</a>
+
+  <script src="src/i18n.js"></script>
+  <script src="src/chart-catalog.js"></script>
+  <script src="src/theme.js"></script>
+  <script src="src/settings.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

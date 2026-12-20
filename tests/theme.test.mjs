@@ -157,18 +157,26 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes('const cacheEntry = {'));
 });
 
-test('content.js persists and follows the theme setting', () => {
+test('popup owns theme and language settings and content follows storage changes', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.match(content, /cf-theme-select/);
-  assert.match(content, /themeLabel/);
-  assert.match(content, /themeAuto/);
-  assert.match(content, /themeLight/);
-  assert.match(content, /themeDark/);
-  assert.match(content, /userSettings\.theme\s*=\s*select\.value/);
-  assert.match(content, /modal\.appendChild\(themeRow\)/);
-  assert.match(content, /addEventListener\('change',\s*handleSystemThemeChange\)/);
+  const popupJs = readFileSync(new URL('../popup.js', import.meta.url), 'utf8');
+  const popupHtml = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
+  for (const id of ['popup-language', 'popup-theme', 'popup-widget-list', 'popup-widget-library', 'popup-reset']) {
+    assert.match(popupHtml, new RegExp('id="' + id + '"'));
+  }
+  assert.match(popupHtml, /src="src\/i18n\.js"[\s\S]*src="src\/chart-catalog\.js"[\s\S]*src="src\/theme\.js"[\s\S]*src="src\/settings\.js"[\s\S]*src="popup\.js"/);
+  assert.match(popupJs, /const settingsApi = globalThis\.CFSettings;/);
+  assert.match(popupJs, /themeApi\.resolveName\(settings\.theme, dark\)/);
+  assert.match(popupJs, /settings\.language = event\.target\.value === 'zh' \? 'zh' : 'en';/);
+  assert.match(popupJs, /settingsApi\.update\(/);
+  assert.match(popupJs, /catalog\.defaultWidgetLayout/);
+  assert.match(content, /function initializeSettings\(\)/);
+  assert.match(content, /async function initializeSettings\(\) \{\s*let loaded = \{\};[\s\S]*?applySettings\(loaded\);[\s\S]*?subscribeSettings\(\);/);
+  assert.match(content, /settingsApi\.subscribe\(function \(raw\)/);
+  assert.match(content, /addEventListener\('change', handleSystemThemeChange\)/);
   assert.match(content, /addListener\(handleSystemThemeChange\)/);
-  assert.match(content, /backgroundColor:\s*getTheme\(\)\.background/);
+  assert.match(content, /backgroundColor:\s*tokens\.background/);
+  assert.doesNotMatch(content, /cf-theme-select|themeLabel/);
   assert.doesNotMatch(content, /liteMode/);
   assert.doesNotMatch(content, /setPieLegendExportMode/);
 });
@@ -214,12 +222,20 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /growthVolumeChart: 'growthChart',/);
   assert.doesNotMatch(content, /const growthMetrics =/);
   assert.doesNotMatch(content, /userSettings\.growthMetrics =/);
-  assert.match(content, /let tagsChartShowAll = userSettings\.tagsChartShowAll;/);
-  assert.match(content, /let weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
-  assert.match(content, /let widgetLayout = chartCatalog\.normalizeWidgetLayout\(userSettings\.widgetLayout\);/);
-  assert.match(content, /widgetLayout = chartCatalog\.defaultWidgetLayout\.filter\(function \(entry\) \{/);
+  assert.match(content, /function normalizeSettings\(raw\)/);
+  assert.match(content, /function applySettings\(raw\)/);
+  assert.match(content, /function buildSettingsPatch\(\)/);
+  assert.match(content, /source\.language = normalizeLanguage\(source\.language\);/);
+  assert.match(content, /const normalizedLayout = chartCatalog\.normalizeWidgetLayout\(source\.widgetLayout\);/);
+  assert.match(content, /source\.widgetLayout = normalizedLayout/);
+  assert.match(content, /chartCatalog\.defaultWidgetLayout\.filter\(function \(entry\) \{/);
   assert.match(content, /const LEGACY_WIDGET_FLAGS = \{/);
-  assert.match(content, /userSettings\.widgetLayout = widgetLayout\.map\(function \(entry\) \{ return \{ id: entry\.id, width: entry\.width \}; \}\);/);
+  assert.match(content, /widgetLayout = userSettings\.widgetLayout\.map\(function \(entry\) \{ return \{ id: entry\.id, width: entry\.width \}; \}\);/);
+  assert.match(content, /let tagsChartShowAll = false;/);
+  assert.match(content, /let weaknessChartShowAll = false;/);
+  assert.match(content, /tagsChartShowAll = userSettings\.tagsChartShowAll;/);
+  assert.match(content, /weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
+  assert.match(content, /settingsApi\.update\(patch\)/);
 
   assert.doesNotMatch(content, /const CHART_VIEW_DEFAULTS/);
   assert.doesNotMatch(content, /const VIEW_MODES/);
@@ -234,13 +250,12 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.doesNotMatch(content, /let weaknessView =/);
   assert.doesNotMatch(content, /function isChartEnabled/);
 
-  assert.match(content, /languageSelect\.id = 'cf-language-select';/);
-  assert.ok(content.includes("[['en', 'English'], ['zh', '中文']]"));
-  assert.match(content, /modal\.appendChild\(languageRow\);/);
-  assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);/);
-  assert.match(content, /currentLang = normalizeLanguage\(currentLang === 'en' \? 'zh' : 'en'\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,80}saveUserSettings\(\);/);
-  assert.match(content, /currentLang = normalizeLanguage\(languageSelect\.value\);[\s\S]{0,160}userSettings\.language = currentLang;[\s\S]{0,160}saveUserSettings\(\);/);
+  assert.match(content, /const settingsApi = globalThis\.CFSettings;/);
+  assert.match(content, /settingsApi\.subscribe\(function \(raw\)/);
+  assert.match(content, /applySettings\(normalized\);/);
+  assert.match(content, /function initializeSettings\(\)/);
   assert.doesNotMatch(content, /data-cf-setting-id/);
+  assert.doesNotMatch(content, /cf-language-select|cf-theme-select|cf-settings-btn|cf-lang-toggle|openSettingsModal|localStorage/);
 
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });
@@ -417,13 +432,30 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok(content.includes('if (!currentAnalytics || !currentSubmissions || progressActive) return;'));
   assert.ok(content.includes('}, 150);'));
   assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
+  assert.ok(content.includes('let exportInProgress = false;'));
   assert.ok(content.includes('const previousExportViewportWidth = exportViewportWidth;'));
   assert.ok(content.includes('exportViewportWidth = 1200;'));
-  assert.ok(content.includes('const wasLayoutEditing = layoutEditing;'));
+  assert.ok(content.includes('const previousStage = renderStage;'));
   assert.ok(content.includes('exportViewportWidth = previousExportViewportWidth;'));
-  assert.ok(content.includes("if (wasLayoutEditing) wrapper.classList.add('cf-layout-editing');"));
+  assert.ok(content.includes('renderStage = previousStage;'));
   assert.ok(content.includes("await renderDashboard({ progress: false, exporting: true });"));
-  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,1500}await redrawCurrent\(\);/);
+  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,600}exportInProgress = false;/);
+  assert.ok(content.includes('function createExportStage(handle, tokens) {'));
+  assert.ok(content.includes("stage.id = 'cf-export-stage';"));
+  assert.ok(content.includes("kpi.id = 'cf-export-kpi-row';"));
+  assert.ok(content.includes("filter.id = 'cf-export-filter-banner';"));
+  assert.ok(content.includes("dashboard.id = 'cf-export-dashboard';"));
+  assert.ok(!content.includes("kpi.id = 'cf-kpi-row';"));
+  assert.ok(!content.includes("dashboard.id = 'cf-analytics-dashboard';"));
+  assert.ok(content.includes('function waitForChartAnimations(scope) {'));
+  assert.ok(content.includes('await waitForChartAnimations(stage.stage);'));
+  assert.ok(content.includes('await html2canvas(stage.stage, {'));
+  assert.ok(content.includes('disposeCharts(stage.stage);'));
+  assert.ok(content.includes('stage.stage.remove();'));
+  assert.ok(content.includes('downloadBlob(blob, '));
+  assert.ok(content.includes('renderStage = { dashboard: stage.dashboard, elements: stage.elements };'));
+  assert.ok(content.includes('if (renderStage && renderStage.dashboard) return renderStage.dashboard;'));
+  assert.ok(content.includes('function renderElement(id) {'));
   assert.ok(content.includes("if (spec.kind === 'categorical') return '400px';"));
   assert.doesNotMatch(content, /window\.innerWidth\s*<\s*800/);
   assert.doesNotMatch(content, /chartCatalog\.resolveEffectiveWidths/);

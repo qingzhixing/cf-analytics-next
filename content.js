@@ -43,6 +43,7 @@
         resolveRange,
         generateReport,
     } = globalThis.CFDataExport;
+    const settingsApi = globalThis.CFSettings;
 
     const INCREMENTAL_PAGE_SIZE = 100;
     const MAX_INCREMENTAL_PAGES = 20;
@@ -88,30 +89,9 @@
     function deltaHtml(delta, currentPeriod, isTotal, tokens) { return textHelpers.deltaHtml(delta, currentPeriod, isTotal, tokens); }
 
     // --- 设置与全局状态 ---
-    function loadSettings() {
-        try {
-            const raw = localStorage.getItem('cf_analytics_settings');
-            const parsed = raw ? JSON.parse(raw) : {};
-            return parsed && typeof parsed === 'object' ? parsed : {};
-        } catch (err) {
-            return {};
-        }
-    }
-
-    function saveUserSettings() {
-        try { localStorage.setItem('cf_analytics_settings', JSON.stringify(userSettings)); } catch (err) { /* ignore */ }
-    }
-
-    function normalizeLanguage(value) {
-        return value === 'zh' ? 'zh' : 'en';
-    }
-
-    const chartInstances = [];
-    let userSettings = loadSettings();
-    currentLang = normalizeLanguage(userSettings.language);
-    userSettings.language = currentLang;
-    if (typeof userSettings.tagsChartShowAll !== 'boolean') userSettings.tagsChartShowAll = false;
-    if (typeof userSettings.weaknessChartShowAll !== 'boolean') userSettings.weaknessChartShowAll = false;
+    const GRANULARITY_OPTIONS = ['14d', 'month', 'quarter'];
+    const CONTEST_MODE_OPTIONS = ['contest', 'vp', 'all'];
+    const ABILITY_METRIC_OPTIONS = ['ratings', 'speed', 'oneShot', 'liveUpsolve'];
     const LEGACY_WIDGET_FLAGS = {
         growthVolumeChart: 'growthChart',
         ratingChartBar: 'ratingChart',
@@ -121,13 +101,37 @@
         performanceChart: 'performanceChart',
         memoryChart: 'memoryChart'
     };
-    let widgetLayout = chartCatalog.normalizeWidgetLayout(userSettings.widgetLayout);
-    if (!widgetLayout) {
-        widgetLayout = chartCatalog.defaultWidgetLayout.filter(function (entry) {
-            const legacyFlag = LEGACY_WIDGET_FLAGS[entry.id];
-            return !legacyFlag || userSettings[legacyFlag] !== false;
-        }).map(function (entry) { return { id: entry.id, width: entry.width }; });
+
+    function normalizeLanguage(value) {
+        return value === 'zh' ? 'zh' : 'en';
     }
+
+    function normalizeSettings(raw) {
+        const source = raw && typeof raw === 'object' ? Object.assign({}, raw) : {};
+        source.language = normalizeLanguage(source.language);
+        if (source.theme !== 'light' && source.theme !== 'dark') source.theme = 'auto';
+        if (typeof source.tagsChartShowAll !== 'boolean') source.tagsChartShowAll = false;
+        if (typeof source.weaknessChartShowAll !== 'boolean') source.weaknessChartShowAll = false;
+        source.growthGranularity = GRANULARITY_OPTIONS.indexOf(source.growthGranularity) !== -1 ? source.growthGranularity : 'month';
+        source.contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(source.contestAbilityMode) !== -1 ? source.contestAbilityMode : 'all';
+        source.contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(source.contestAbilityGranularity) !== -1 ? source.contestAbilityGranularity : 'month';
+        source.contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(source.contestAbilityMetric) !== -1 ? source.contestAbilityMetric : 'ratings';
+        source.contestTrajectoryMode = CONTEST_MODE_OPTIONS.indexOf(source.contestTrajectoryMode) !== -1 ? source.contestTrajectoryMode : 'all';
+        const normalizedLayout = chartCatalog.normalizeWidgetLayout(source.widgetLayout);
+        source.widgetLayout = normalizedLayout
+            ? normalizedLayout.map(function (entry) { return { id: entry.id, width: entry.width }; })
+            : chartCatalog.defaultWidgetLayout.filter(function (entry) {
+                const legacyFlag = LEGACY_WIDGET_FLAGS[entry.id];
+                return !legacyFlag || source[legacyFlag] !== false;
+            }).map(function (entry) { return { id: entry.id, width: entry.width }; });
+        return source;
+    }
+
+    const chartInstances = [];
+    let settingsSnapshot = '{}';
+    let settingsSubscribed = false;
+    let userSettings = {};
+    let widgetLayout = [];
     let layoutEditing = false;
     let dragWidgetId = null;
     let libraryPreviewCharts = [];
@@ -138,16 +142,13 @@
     let currentRatings = [];
     let contestSessions = [];
     let dataExportModalCleanup = null;
-    const GRANULARITY_OPTIONS = ['14d', 'month', 'quarter'];
-    const CONTEST_MODE_OPTIONS = ['contest', 'vp', 'all'];
-    const ABILITY_METRIC_OPTIONS = ['ratings', 'speed', 'oneShot', 'liveUpsolve'];
-    let growthGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.growthGranularity) !== -1 ? userSettings.growthGranularity : 'month';
-    let contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestAbilityMode) !== -1 ? userSettings.contestAbilityMode : 'all';
-    let contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(userSettings.contestAbilityGranularity) !== -1 ? userSettings.contestAbilityGranularity : 'month';
-    let contestAbilityMetric = ABILITY_METRIC_OPTIONS.indexOf(userSettings.contestAbilityMetric) !== -1 ? userSettings.contestAbilityMetric : 'ratings';
-    let contestTrajectoryMode = CONTEST_MODE_OPTIONS.indexOf(userSettings.contestTrajectoryMode) !== -1 ? userSettings.contestTrajectoryMode : 'all';
-    let tagsChartShowAll = userSettings.tagsChartShowAll;
-    let weaknessChartShowAll = userSettings.weaknessChartShowAll;
+    let growthGranularity = 'month';
+    let contestAbilityMode = 'all';
+    let contestAbilityGranularity = 'month';
+    let contestAbilityMetric = 'ratings';
+    let contestTrajectoryMode = 'all';
+    let tagsChartShowAll = false;
+    let weaknessChartShowAll = false;
     let timeFilter = null;
     let selectedPeriodKey = null;
     let selectedSessionId = null;
@@ -158,6 +159,74 @@
     let progressTotal = 0;
     let progressHideTimer = null;
     let loadGeneration = 0;
+
+    function applySettings(raw) {
+        userSettings = normalizeSettings(raw);
+        currentLang = normalizeLanguage(userSettings.language);
+        userSettings.language = currentLang;
+        widgetLayout = userSettings.widgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
+        growthGranularity = userSettings.growthGranularity;
+        contestAbilityMode = userSettings.contestAbilityMode;
+        contestAbilityGranularity = userSettings.contestAbilityGranularity;
+        contestAbilityMetric = userSettings.contestAbilityMetric;
+        contestTrajectoryMode = userSettings.contestTrajectoryMode;
+        tagsChartShowAll = userSettings.tagsChartShowAll;
+        weaknessChartShowAll = userSettings.weaknessChartShowAll;
+        settingsSnapshot = JSON.stringify(userSettings);
+    }
+
+    function buildSettingsPatch() {
+        const next = Object.assign({}, userSettings);
+        next.language = currentLang;
+        let prev = {};
+        try { prev = JSON.parse(settingsSnapshot || '{}'); } catch (err) { prev = {}; }
+        const patch = {};
+        Object.keys(next).forEach(function (key) {
+            if (JSON.stringify(next[key]) !== JSON.stringify(prev[key])) patch[key] = next[key];
+        });
+        Object.keys(prev).forEach(function (key) {
+            if (!Object.prototype.hasOwnProperty.call(next, key)) patch[key] = undefined;
+        });
+        settingsSnapshot = JSON.stringify(next);
+        return patch;
+    }
+
+    function saveUserSettings() {
+        userSettings.language = currentLang;
+        const patch = buildSettingsPatch();
+        if (!settingsApi || typeof settingsApi.update !== 'function') return;
+        if (Object.keys(patch).length === 0) return;
+        settingsApi.update(patch).catch(function (err) { console.warn('Failed to save settings', err); });
+    }
+
+    function subscribeSettings() {
+        if (settingsSubscribed || !settingsApi || typeof settingsApi.subscribe !== 'function') return;
+        settingsSubscribed = true;
+        settingsApi.subscribe(function (raw) {
+            const normalized = normalizeSettings(raw);
+            if (JSON.stringify(normalized) === JSON.stringify(userSettings)) return;
+            applySettings(normalized);
+            if (dataExportModalCleanup) closeDataExportModal();
+            if (document.getElementById('cf-library-modal')) closeLibraryModal();
+            if (currentAnalytics && currentSubmissions && !progressActive) {
+                redrawCurrent().catch(function (err) { console.error(err); });
+            } else {
+                renderLayoutToolbar();
+                syncCardEditBars();
+            }
+        });
+    }
+
+    async function initializeSettings() {
+        let loaded = {};
+        if (settingsApi && typeof settingsApi.load === 'function') {
+            try { loaded = await settingsApi.load(); } catch (err) { loaded = {}; }
+        }
+        applySettings(loaded);
+        subscribeSettings();
+    }
+
+    applySettings({});
 
     function getThemeSetting() {
         const mode = userSettings.theme || 'auto';
@@ -172,6 +241,8 @@
     }
 
     let exportViewportWidth = null;
+    let exportInProgress = false;
+    let renderStage = null;
 
     function getEffectiveViewportWidth() {
         return exportViewportWidth || window.innerWidth;
@@ -275,8 +346,6 @@
 
     function handleSystemThemeChange() {
         if (getThemeSetting() !== 'auto' || !currentAnalytics || progressActive) return;
-        const modal = document.getElementById('cf-settings-modal');
-        if (modal) modal.remove();
         closeDataExportModal();
         redrawCurrent();
     }
@@ -370,7 +439,7 @@
         }
         const actions = document.getElementById('cf-header-actions');
         if (actions) {
-            [['cf-edit-btn', layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'], ['cf-settings-btn', 'btnSettings'], ['cf-share-btn', 'btnShare'], ['cf-data-export-btn', 'deBtn'], ['cf-lang-toggle', 'btnSwitch']].forEach(function (pair) {
+            [['cf-edit-btn', layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'], ['cf-share-btn', 'btnShare'], ['cf-data-export-btn', 'deBtn']].forEach(function (pair) {
                 const btn = document.getElementById(pair[0]);
                 if (!btn) return;
                 btn.textContent = t(pair[1]);
@@ -784,103 +853,15 @@
 
             const actions = document.getElementById('cf-header-actions');
             actions.appendChild(makeHeaderButton('cf-edit-btn', t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'), function () { setLayoutEditing(!layoutEditing); }));
-            actions.appendChild(makeHeaderButton('cf-settings-btn', t('btnSettings'), openSettingsModal));
             actions.appendChild(makeHeaderButton('cf-share-btn', t('btnShare'), function () { exportDashboardImage(); }));
             const dataExportBtn = makeHeaderButton('cf-data-export-btn', t('deBtn'), openDataExportModal);
             dataExportBtn.title = t('deBtnTitle');
             actions.appendChild(dataExportBtn);
-            actions.appendChild(makeHeaderButton('cf-lang-toggle', t('btnSwitch'), function () {
-                if (progressActive) return;
-                currentLang = normalizeLanguage(currentLang === 'en' ? 'zh' : 'en');
-                userSettings.language = currentLang;
-                saveUserSettings();
-                redrawCurrent();
-            }));
         }
         applyWrapperTheme(container);
         renderLayoutToolbar();
         initDashboardDragAndDrop();
         return container;
-    }
-
-    function openSettingsModal() {
-        const existing = document.getElementById('cf-settings-modal');
-        if (existing) existing.remove();
-        const tokens = getTheme();
-        const overlay = document.createElement('div');
-        overlay.id = 'cf-settings-modal';
-        overlay.style.cssText = 'position: fixed; inset: 0; background: ' + tokens.modalOverlay + '; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px;';
-        const modal = document.createElement('div');
-        modal.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 8px; padding: 20px; width: min(560px, 100%); max-height: 80vh; overflow: auto; box-sizing: border-box; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);';
-        const heading = document.createElement('h3');
-        heading.textContent = t('settingsTitle');
-        heading.style.cssText = 'margin: 0 0 12px; font-size: 1.15em;';
-        modal.appendChild(heading);
-
-        const themeRow = document.createElement('label');
-        themeRow.style.cssText = 'display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.9em;';
-        const themeLabel = document.createElement('span');
-        themeLabel.textContent = t('themeLabel');
-        const select = document.createElement('select');
-        select.id = 'cf-theme-select';
-        select.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
-        [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']].forEach(function (item) {
-            const option = document.createElement('option');
-            option.value = item[0];
-            option.textContent = t(item[1]);
-            select.appendChild(option);
-        });
-        select.value = getThemeSetting();
-        themeRow.appendChild(themeLabel);
-        themeRow.appendChild(select);
-        modal.appendChild(themeRow);
-
-        const languageRow = document.createElement('label');
-        languageRow.style.cssText = 'display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.9em;';
-        const languageLabel = document.createElement('span');
-        languageLabel.textContent = t('languageLabel');
-        const languageSelect = document.createElement('select');
-        languageSelect.id = 'cf-language-select';
-        languageSelect.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
-        [['en', 'English'], ['zh', '中文']].forEach(function (item) {
-            const option = document.createElement('option');
-            option.value = item[0];
-            option.textContent = item[1];
-            languageSelect.appendChild(option);
-        });
-        languageSelect.value = currentLang;
-        languageRow.appendChild(languageLabel);
-        languageRow.appendChild(languageSelect);
-        modal.appendChild(languageRow);
-
-        const footer = document.createElement('div');
-        footer.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;';
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.textContent = t('settingsCancel');
-        cancelBtn.style.cssText = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalCancelBg + '; border: 1px solid ' + tokens.modalCancelBorder + '; color: ' + tokens.modalCancelText + ';';
-        cancelBtn.addEventListener('click', function () { overlay.remove(); });
-        const saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.id = 'cf-settings-save';
-        saveBtn.textContent = t('settingsSave');
-        saveBtn.style.cssText = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalSaveBg + '; border: none; color: ' + tokens.modalSaveText + ';';
-        saveBtn.addEventListener('click', function () {
-            userSettings.theme = select.value;
-            currentLang = normalizeLanguage(languageSelect.value);
-            userSettings.language = currentLang;
-            saveUserSettings();
-            overlay.remove();
-            redrawCurrent();
-        });
-        footer.appendChild(cancelBtn);
-        footer.appendChild(saveBtn);
-        modal.appendChild(footer);
-        overlay.appendChild(modal);
-        overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) overlay.remove();
-        });
-        document.body.appendChild(overlay);
     }
 
     // --- 学习数据导出 ---
@@ -1366,7 +1347,7 @@
 
     // --- 进度、占位与辅助 ---
     function setControlsDisabled(disabled) {
-        ['cf-edit-btn', 'cf-settings-btn', 'cf-share-btn', 'cf-data-export-btn', 'cf-lang-toggle'].forEach(function (id) {
+        ['cf-edit-btn', 'cf-share-btn', 'cf-data-export-btn'].forEach(function (id) {
             const btn = document.getElementById(id);
             if (!btn) return;
             btn.disabled = disabled;
@@ -1444,7 +1425,13 @@
     }
 
     function getDashboardEl() {
+        if (renderStage && renderStage.dashboard) return renderStage.dashboard;
         return document.getElementById('cf-analytics-dashboard') || (document.getElementById('cf-analytics-wrapper') || document).querySelector('.cf-widget-grid');
+    }
+
+    function renderElement(id) {
+        if (renderStage && renderStage.elements && renderStage.elements[id]) return renderStage.elements[id];
+        return document.getElementById(id);
     }
 
     function clearDashboard() {
@@ -1570,50 +1557,106 @@
         return !!newCard;
     }
 
-    // --- 导出（临时展开所有面板） ---
+    // --- 导出（离屏独立舞台，不改动可见页面） ---
+    function createExportStage(handle, tokens) {
+        const stage = document.createElement('div');
+        stage.id = 'cf-export-stage';
+        stage.className = 'cf-export-mode';
+        stage.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 1200px; padding: 20px; box-sizing: border-box; background: ' + tokens.background + '; color: ' + tokens.text + ';';
+        const wrapper = document.getElementById('cf-analytics-wrapper');
+        if (wrapper) {
+            try {
+                const computed = window.getComputedStyle(wrapper);
+                if (computed && computed.fontFamily) stage.style.fontFamily = computed.fontFamily;
+            } catch (err) { /* ignore */ }
+        }
+        const style = document.createElement('style');
+        style.textContent = buildStyles().replace(/#cf-analytics-wrapper/g, '#cf-export-stage');
+        stage.appendChild(style);
+        const header = document.createElement('div');
+        header.style.cssText = 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;';
+        const title = document.createElement('h2');
+        title.textContent = t('titleText') + (handle ? ' @' + handle : '');
+        title.style.cssText = 'margin: 0; font-size: 1.5em; color: ' + tokens.headerTitle + ';';
+        header.appendChild(title);
+        stage.appendChild(header);
+        const kpi = document.createElement('div');
+        kpi.id = 'cf-export-kpi-row';
+        kpi.className = 'cf-kpi-row';
+        stage.appendChild(kpi);
+        const filter = document.createElement('div');
+        filter.id = 'cf-export-filter-banner';
+        filter.className = 'cf-filter-banner';
+        filter.style.display = 'none';
+        stage.appendChild(filter);
+        const dashboard = document.createElement('div');
+        dashboard.id = 'cf-export-dashboard';
+        dashboard.className = 'cf-widget-grid';
+        dashboard.style.cssText = 'display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;';
+        stage.appendChild(dashboard);
+        document.body.appendChild(stage);
+        return { stage: stage, dashboard: dashboard, elements: { 'cf-kpi-row': kpi, 'cf-filter-banner': filter } };
+    }
+
+    function waitForChartAnimations(scope) {
+        return new Promise(function (resolve) {
+            const startedAt = Date.now();
+            const check = function () {
+                let pending = false;
+                chartInstances.forEach(function (chart) {
+                    let dom = null;
+                    try { dom = chart.getDom(); } catch (err) { dom = null; }
+                    if (!scope || !dom || !scope.contains(dom)) return;
+                    try {
+                        const zr = chart.getZr && chart.getZr();
+                        const animation = zr && zr.animation;
+                        if (animation && typeof animation.isFinished === 'function' && !animation.isFinished()) pending = true;
+                    } catch (err) { /* ignore */ }
+                });
+                if (!pending || Date.now() - startedAt >= 4000) { resolve(); return; }
+                setTimeout(check, 50);
+            };
+            check();
+        });
+    }
+
     async function exportDashboardImage() {
-        if (progressActive) return;
+        if (progressActive || exportInProgress) return;
         const btn = document.getElementById('cf-share-btn');
         const wrapper = document.getElementById('cf-analytics-wrapper');
-        if (!btn || !wrapper) return;
+        if (!btn || !wrapper || !currentAnalytics || !currentSubmissions) return;
+        exportInProgress = true;
         const originalLabel = btn.textContent;
         const originalDisabled = btn.disabled;
         const originalOpacity = btn.style.opacity;
-        const headerActions = document.getElementById('cf-header-actions');
-        const progressRow = document.getElementById('cf-progress-row');
-        const titleEl = document.getElementById('cf-dashboard-title');
-        const originalTitle = titleEl ? titleEl.textContent : '';
-        const originalWidth = wrapper.style.width;
-        const originalMaxWidth = wrapper.style.maxWidth;
         const previousExportViewportWidth = exportViewportWidth;
-        const originalHeaderDisplay = headerActions ? headerActions.style.display : '';
-        const originalProgressDisplay = progressRow ? progressRow.style.display : '';
-        const wasLayoutEditing = layoutEditing;
+        const previousStage = renderStage;
+        let stage = null;
         btn.textContent = t('generating');
         btn.disabled = true;
         btn.style.opacity = '0.7';
+        btn.setAttribute('aria-busy', 'true');
+        wrapper.setAttribute('aria-busy', 'true');
         try {
             if (!catalogState.loaded) {
                 try { await ensureCatalogData(); } catch (catErr) { console.warn('Catalog load failed during export:', catErr); }
             }
-            if (headerActions) headerActions.style.display = 'none';
-            if (progressRow) progressRow.style.display = 'none';
-            wrapper.classList.add('cf-export-mode');
-            if (wasLayoutEditing) wrapper.classList.remove('cf-layout-editing');
-            if (titleEl) titleEl.textContent = t('titleText') + (currentHandle ? ' @' + currentHandle : '');
-            wrapper.style.width = '1200px';
-            wrapper.style.maxWidth = '1200px';
+            const tokens = getTheme();
             exportViewportWidth = 1200;
-            renderKpiRow();
-            renderFilterBanner();
-            disposeCharts();
-            clearDashboard();
+            stage = createExportStage(currentHandle, tokens);
+            renderStage = { dashboard: stage.dashboard, elements: stage.elements };
+            rebuildContestSessions();
             await renderDashboard({ progress: false, exporting: true });
-            await new Promise(function (resolve) { setTimeout(resolve, 800); });
-            const canvas = await html2canvas(wrapper, {
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch (err) { /* ignore */ }
+            }
+            await new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
+            await waitForChartAnimations(stage.stage);
+            await new Promise(function (resolve) { requestAnimationFrame(function () { resolve(); }); });
+            const canvas = await html2canvas(stage.stage, {
                 scale: 2,
                 useCORS: true,
-                backgroundColor: getTheme().background,
+                backgroundColor: tokens.background,
                 width: 1200,
             });
             const blob = await new Promise(function (resolve, reject) {
@@ -1624,27 +1667,18 @@
             console.error(t('genErrorConsole'), err);
             alert(t('genErrorAlert'));
         } finally {
-            wrapper.classList.remove('cf-export-mode');
-            wrapper.style.width = originalWidth;
-            wrapper.style.maxWidth = originalMaxWidth;
+            if (stage && stage.stage) {
+                disposeCharts(stage.stage);
+                stage.stage.remove();
+            }
+            renderStage = previousStage;
             exportViewportWidth = previousExportViewportWidth;
-            lastCompactViewport = getEffectiveViewportWidth() < 800;
-            if (titleEl) titleEl.textContent = originalTitle || t('titleText');
-            if (headerActions) headerActions.style.display = originalHeaderDisplay || 'flex';
-            if (progressRow) progressRow.style.display = originalProgressDisplay || '';
-            if (wasLayoutEditing) wrapper.classList.add('cf-layout-editing');
             btn.textContent = originalLabel || t('btnShare');
             btn.disabled = originalDisabled;
             btn.style.opacity = originalOpacity;
-            renderLayoutToolbar();
-            renderFilterBanner();
-            if (currentAnalytics && currentSubmissions && !progressActive) {
-                await redrawCurrent();
-            } else {
-                chartInstances.forEach(function (chart) {
-                    try { chart.resize(); } catch (err) { /* ignore */ }
-                });
-            }
+            btn.removeAttribute('aria-busy');
+            wrapper.removeAttribute('aria-busy');
+            exportInProgress = false;
         }
     }
 
@@ -3446,7 +3480,7 @@
     }
 
     function renderKpiRow() {
-        const row = document.getElementById('cf-kpi-row');
+        const row = renderElement('cf-kpi-row');
         if (!row) return;
         row.innerHTML = '';
         if (!currentAnalytics || !currentSubmissions) return;
@@ -3480,7 +3514,7 @@
     }
 
     function renderFilterBanner() {
-        const banner = document.getElementById('cf-filter-banner');
+        const banner = renderElement('cf-filter-banner');
         if (!banner) return;
         banner.innerHTML = '';
         banner.className = 'cf-filter-banner';
@@ -3808,14 +3842,13 @@
             if (!opts.exporting && selectedSessionId) renderSessionDrawer(dashboard);
         } catch (err) {
             console.error('Failed to render dashboard', err);
-            if (!opts.exporting) {
-                dashboard.innerHTML = '';
-                const msg = document.createElement('div');
-                msg.className = 'cf-muted';
-                msg.style.cssText = 'width:100%; padding:18px 0;';
-                msg.textContent = t('fetchError');
-                dashboard.appendChild(msg);
-            }
+            if (opts.exporting) throw err;
+            dashboard.innerHTML = '';
+            const msg = document.createElement('div');
+            msg.className = 'cf-muted';
+            msg.style.cssText = 'width:100%; padding:18px 0;';
+            msg.textContent = t('fetchError');
+            dashboard.appendChild(msg);
         } finally {
             if (scrollY !== null) restoreScrollPosition(scrollY);
         }
@@ -4120,6 +4153,7 @@
 
     // --- 主入口 ---
     async function init() {
+        await initializeSettings();
         const pathname = window.location.pathname;
         let handle = pathname.substring(pathname.lastIndexOf('/') + 1);
         try {
@@ -4142,6 +4176,7 @@
         globalThis.CFWidgetGallery = {
             widgetCount: chartCatalog.length,
             mount: async function (data) {
+                await initializeSettings();
                 const sample = data && typeof data === 'object' ? data : {};
                 currentHandle = sample.handle || 'gallery';
                 currentSubmissions = normalizeSubmissions(sample.submissions || []);

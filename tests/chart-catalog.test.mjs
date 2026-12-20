@@ -167,6 +167,7 @@ test('manifest loads helper modules before content.js', () => {
         'src/theme.js',
         'src/download.js',
         'src/cache.js',
+        'src/settings.js',
         'src/periods.js',
         'src/mle.js',
         'src/contest.js',
