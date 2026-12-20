@@ -142,6 +142,7 @@
     let currentRatings = [];
     let contestSessions = [];
     let dataExportModalCleanup = null;
+    let settingsModalCleanup = null;
     let growthGranularity = 'month';
     let contestAbilityMode = 'all';
     let contestAbilityGranularity = 'month';
@@ -208,6 +209,7 @@
             applySettings(normalized);
             if (dataExportModalCleanup) closeDataExportModal();
             if (document.getElementById('cf-library-modal')) closeLibraryModal();
+            if (settingsModalCleanup) closeSettingsModal();
             if (currentAnalytics && currentSubmissions && !progressActive) {
                 redrawCurrent().catch(function (err) { console.error(err); });
             } else {
@@ -378,15 +380,17 @@
             '#cf-analytics-wrapper .cf-widget-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; width: 100%; }',
             '#cf-analytics-wrapper .cf-layout-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }',
             '#cf-analytics-wrapper .cf-card-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; margin: 0 0 8px; border: 1px solid var(--cf-border); background: var(--cf-bg); }',
-            '#cf-analytics-wrapper .cf-drag-handle { cursor: grab; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 4px; user-select: none; line-height: 1.2; }',
+            '#cf-analytics-wrapper .cf-drag-handle { cursor: grab; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 0; user-select: none; line-height: 1.2; }',
             '#cf-analytics-wrapper .cf-card-dragging { opacity: 0.55; outline: 1px dashed var(--cf-accent); }',
             '#cf-analytics-wrapper .cf-layout-editing [data-cf-widget-id] { outline: 1px dashed var(--cf-border); outline-offset: -1px; }',
             '#cf-analytics-wrapper.cf-export-mode .cf-layout-toolbar, #cf-analytics-wrapper.cf-export-mode .cf-card-edit-bar, #cf-analytics-wrapper.cf-export-mode .cf-filter-banner, #cf-analytics-wrapper.cf-export-mode .cf-controls-row { display: none !important; }',
             '@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }',
+            '#cf-analytics-wrapper .cf-header-btn:not(:disabled):hover { border-color: var(--cf-accent) !important; background: var(--cf-accent-soft) !important; color: var(--cf-accent) !important; }',
+            '#cf-analytics-wrapper .cf-header-btn:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 1px; }',
             '#cf-analytics-wrapper .cf-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 14px; }',
-            '#cf-analytics-wrapper .cf-progress-row { display: none; align-items: center; gap: 12px; margin: -5px 0 15px; padding: 8px 12px; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 3px solid var(--cf-loading-accent); border-radius: 0 4px 4px 0; }',
+            '#cf-analytics-wrapper .cf-progress-row { display: none; align-items: center; gap: 12px; margin: -5px 0 15px; padding: 8px 12px; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 3px solid var(--cf-loading-accent); border-radius: 0; }',
             '#cf-analytics-wrapper .cf-progress-text { flex: 1; color: var(--cf-title); font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-            '#cf-analytics-wrapper .cf-progress-track { flex: 0 1 220px; height: 6px; background: var(--cf-loading-track); border-radius: 3px; overflow: hidden; }',
+            '#cf-analytics-wrapper .cf-progress-track { flex: 0 1 220px; height: 6px; background: var(--cf-loading-track); border-radius: 0; overflow: hidden; }',
             '#cf-analytics-wrapper .cf-progress-bar { width: 0%; height: 100%; background: var(--cf-loading-accent); transition: width 0.2s; }',
             '#cf-analytics-wrapper .cf-progress-percent { font-size: 0.85em; color: var(--cf-muted); min-width: 3em; text-align: right; }',
             '#cf-analytics-wrapper .cf-controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; }',
@@ -395,21 +399,21 @@
             '#cf-analytics-wrapper .cf-card-chart { flex: 1 1 0; min-height: 0; width: 100%; }',
             '#cf-analytics-wrapper .cf-controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }',
             '#cf-analytics-wrapper .cf-controls-label { font-size: 0.85em; color: var(--cf-muted); margin-right: 2px; }',
-            '#cf-analytics-wrapper .cf-chip-btn { padding: 4px 10px; border: 1px solid var(--cf-border); border-radius: 999px; background: var(--cf-card); color: var(--cf-text); cursor: pointer; font-size: 0.85em; line-height: 1.4; transition: background 0.15s, border-color 0.15s; }',
+            '#cf-analytics-wrapper .cf-chip-btn { padding: 4px 10px; border: 1px solid var(--cf-border); border-radius: 0; background: var(--cf-card); color: var(--cf-text); cursor: pointer; font-size: 0.85em; line-height: 1.4; transition: background 0.15s, border-color 0.15s; }',
             '#cf-analytics-wrapper .cf-chip-btn:hover { border-color: var(--cf-accent); }',
             '#cf-analytics-wrapper .cf-chip-btn.cf-chip-active { border-color: var(--cf-accent); background: var(--cf-accent-soft); color: var(--cf-accent); font-weight: bold; }',
-            '#cf-analytics-wrapper .cf-spinner { width: 32px; height: 32px; border: 3px solid var(--cf-border); border-top-color: var(--cf-accent); border-radius: 50%; animation: cf-spin 1s linear infinite; }',
+            '#cf-analytics-wrapper .cf-spinner { width: 32px; height: 32px; border: 3px solid var(--cf-border); border-top-color: var(--cf-accent); border-radius: 0; animation: cf-spin 1s linear infinite; }',
             '#cf-analytics-wrapper .cf-pie-legend { flex: 0 0 32%; min-width: 0; height: 100%; overflow-y: auto; padding: 36px 2px 10px 2px; box-sizing: border-box; scrollbar-color: var(--cf-muted) transparent; }',
-            '#cf-analytics-wrapper .cf-drawer { width: 100%; box-sizing: border-box; padding: 1.2em 1.5em; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 4px solid var(--cf-accent); border-radius: 4px; color: var(--cf-text); font-size: 0.9em; }',
+            '#cf-analytics-wrapper .cf-drawer { width: 100%; box-sizing: border-box; padding: 1.2em 1.5em; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 4px solid var(--cf-accent); border-radius: 0; color: var(--cf-text); font-size: 0.9em; }',
             '#cf-analytics-wrapper .cf-drawer-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }',
             '#cf-analytics-wrapper .cf-drawer-title { font-weight: bold; color: var(--cf-title); font-size: 1.05em; }',
-            '#cf-analytics-wrapper .cf-close-btn { border: 1px solid var(--cf-border); background: transparent; color: var(--cf-muted); border-radius: 4px; cursor: pointer; padding: 2px 8px; font-size: 1em; }',
+            '#cf-analytics-wrapper .cf-close-btn { border: 1px solid var(--cf-border); background: transparent; color: var(--cf-muted); border-radius: 0; cursor: pointer; padding: 2px 8px; font-size: 1em; }',
             '#cf-analytics-wrapper .cf-close-btn:hover { color: var(--cf-accent); border-color: var(--cf-accent); }',
             '#cf-analytics-wrapper .cf-problem-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }',
             '#cf-analytics-wrapper .cf-problem-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; line-height: 1.5; }',
             '#cf-analytics-wrapper .cf-problem-link { color: var(--cf-accent); text-decoration: none; }',
             '#cf-analytics-wrapper .cf-problem-link:hover { text-decoration: underline; }',
-            '#cf-analytics-wrapper .cf-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.8em; border: 1px solid var(--cf-border); color: var(--cf-muted); white-space: nowrap; }',
+            '#cf-analytics-wrapper .cf-badge { display: inline-block; padding: 1px 7px; border-radius: 0; font-size: 0.8em; border: 1px solid var(--cf-border); color: var(--cf-muted); white-space: nowrap; }',
             '#cf-analytics-wrapper .cf-badge-rating { color: #1f2328; border: none; font-weight: bold; }',
             '#cf-analytics-wrapper .cf-badge-ok { color: #ffffff; border: none; background: #2da44e; font-weight: bold; }',
             '#cf-analytics-wrapper .cf-section-label { margin: 10px 0 4px; font-weight: bold; color: var(--cf-title); font-size: 0.95em; }',
@@ -420,7 +424,7 @@
 
     function applyWrapperTheme(container) {
         const tokens = getTheme();
-        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-radius: 8px; box-sizing: border-box; color: ' + tokens.text + ';';
+        container.style.cssText = 'margin-top: 2em; padding: 20px; background: ' + tokens.background + '; border: 1px solid ' + tokens.border + '; border-top: 3px solid ' + tokens.accent + '; border-radius: 0; box-sizing: border-box; color: ' + tokens.text + ';';
         container.style.setProperty('--cf-accent', tokens.accent);
         container.style.setProperty('--cf-accent-soft', tokens.accentSoft);
         container.style.setProperty('--cf-border', tokens.border);
@@ -439,7 +443,7 @@
         }
         const actions = document.getElementById('cf-header-actions');
         if (actions) {
-            [['cf-edit-btn', layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'], ['cf-share-btn', 'btnShare'], ['cf-data-export-btn', 'deBtn']].forEach(function (pair) {
+            [['cf-edit-btn', layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'], ['cf-settings-btn', 'btnSettings'], ['cf-share-btn', 'btnShare'], ['cf-data-export-btn', 'deBtn']].forEach(function (pair) {
                 const btn = document.getElementById(pair[0]);
                 if (!btn) return;
                 btn.textContent = t(pair[1]);
@@ -817,7 +821,8 @@
         btn.type = 'button';
         btn.id = id;
         btn.textContent = label;
-        btn.style.cssText = 'padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.9em;';
+        btn.className = 'cf-header-btn';
+        btn.style.cssText = 'padding: 6px 12px; border-radius: 0; cursor: pointer; font-size: 0.9em;';
         btn.addEventListener('click', handler);
         return btn;
     }
@@ -853,6 +858,7 @@
 
             const actions = document.getElementById('cf-header-actions');
             actions.appendChild(makeHeaderButton('cf-edit-btn', t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'), function () { setLayoutEditing(!layoutEditing); }));
+            actions.appendChild(makeHeaderButton('cf-settings-btn', t('btnSettings'), openSettingsModal));
             actions.appendChild(makeHeaderButton('cf-share-btn', t('btnShare'), function () { exportDashboardImage(); }));
             const dataExportBtn = makeHeaderButton('cf-data-export-btn', t('deBtn'), openDataExportModal);
             dataExportBtn.title = t('deBtnTitle');
@@ -862,6 +868,129 @@
         renderLayoutToolbar();
         initDashboardDragAndDrop();
         return container;
+    }
+
+    function closeSettingsModal() {
+        if (typeof settingsModalCleanup === 'function') {
+            const cleanup = settingsModalCleanup;
+            settingsModalCleanup = null;
+            cleanup();
+        }
+    }
+
+    function openSettingsModal() {
+        closeSettingsModal();
+        const tokens = getTheme();
+        const lastFocused = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.id = 'cf-settings-modal';
+        overlay.style.cssText = 'position: fixed; inset: 0; background: ' + tokens.modalOverlay + '; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px;';
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'cf-settings-title');
+        dialog.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; border-top: 3px solid ' + tokens.accent + '; color: ' + tokens.modalText + '; padding: 18px 20px 20px; width: min(420px, 100%); max-height: 85vh; overflow: auto; box-sizing: border-box;';
+        const heading = document.createElement('h3');
+        heading.id = 'cf-settings-title';
+        heading.textContent = t('settingsTitle');
+        heading.style.cssText = 'margin: 0 0 14px; font-size: 1.15em;';
+        dialog.appendChild(heading);
+        const fields = document.createElement('div');
+        fields.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;';
+        function makeField(labelText, control) {
+            const label = document.createElement('label');
+            label.style.cssText = 'display: flex; flex-direction: column; gap: 6px; font-size: 0.9em; color: ' + tokens.text + ';';
+            const text = document.createElement('span');
+            text.textContent = labelText;
+            label.appendChild(text);
+            label.appendChild(control);
+            fields.appendChild(label);
+        }
+        const themeSelect = document.createElement('select');
+        themeSelect.id = 'cf-theme-select';
+        themeSelect.style.cssText = 'height: 32px; padding: 0 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 0; font: inherit;';
+        [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']].forEach(function (entry) {
+            const option = document.createElement('option');
+            option.value = entry[0];
+            option.textContent = t(entry[1]);
+            themeSelect.appendChild(option);
+        });
+        themeSelect.value = getThemeSetting();
+        makeField(t('themeLabel'), themeSelect);
+        const languageSelect = document.createElement('select');
+        languageSelect.id = 'cf-language-select';
+        languageSelect.style.cssText = 'height: 32px; padding: 0 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 0; font: inherit;';
+        [['en', 'English'], ['zh', '中文']].forEach(function (entry) {
+            const option = document.createElement('option');
+            option.value = entry[0];
+            option.textContent = entry[1];
+            languageSelect.appendChild(option);
+        });
+        languageSelect.value = currentLang;
+        makeField(t('languageLabel'), languageSelect);
+        dialog.appendChild(fields);
+        const footer = document.createElement('div');
+        footer.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.id = 'cf-settings-cancel';
+        cancelBtn.textContent = t('settingsCancel');
+        cancelBtn.style.cssText = 'padding: 6px 14px; border: 1px solid ' + tokens.modalCancelBorder + '; background: ' + tokens.modalCancelBg + '; color: ' + tokens.modalCancelText + '; border-radius: 0; cursor: pointer; font-size: 0.9em;';
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.id = 'cf-settings-save';
+        saveBtn.textContent = t('settingsSave');
+        saveBtn.style.cssText = 'padding: 6px 14px; border: 1px solid ' + tokens.accent + '; background: ' + tokens.modalSaveBg + '; color: ' + tokens.modalSaveText + '; border-radius: 0; cursor: pointer; font-size: 0.9em; font-weight: bold;';
+        footer.appendChild(cancelBtn);
+        footer.appendChild(saveBtn);
+        dialog.appendChild(footer);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        let closed = false;
+        function cleanup() {
+            if (closed) return;
+            closed = true;
+            document.removeEventListener('keydown', onKeyDown);
+            overlay.remove();
+            if (settingsModalCleanup === cleanup) settingsModalCleanup = null;
+            if (lastFocused && typeof lastFocused.focus === 'function' && document.contains(lastFocused)) {
+                try { lastFocused.focus(); } catch (err) { /* ignore */ }
+            }
+        }
+        function onKeyDown(event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeSettingsModal();
+            }
+        }
+        settingsModalCleanup = cleanup;
+        function applyAndClose() {
+            const nextTheme = themeSelect.value === 'light' || themeSelect.value === 'dark' ? themeSelect.value : 'auto';
+            const nextLanguage = normalizeLanguage(languageSelect.value);
+            const changed = getThemeSetting() !== nextTheme || currentLang !== nextLanguage;
+            userSettings.theme = nextTheme;
+            currentLang = nextLanguage;
+            userSettings.language = nextLanguage;
+            if (changed) saveUserSettings();
+            closeSettingsModal();
+            if (!changed) return;
+            if (currentAnalytics && currentSubmissions && !progressActive) {
+                redrawCurrent().catch(function (err) { console.error(err); });
+            } else {
+                const wrapper = document.getElementById('cf-analytics-wrapper');
+                if (wrapper) applyWrapperTheme(wrapper);
+                renderLayoutToolbar();
+                syncCardEditBars();
+            }
+        }
+        cancelBtn.addEventListener('click', closeSettingsModal);
+        saveBtn.addEventListener('click', applyAndClose);
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) closeSettingsModal();
+        });
+        document.addEventListener('keydown', onKeyDown);
+        themeSelect.focus();
     }
 
     // --- 学习数据导出 ---
@@ -932,7 +1061,7 @@
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-labelledby', 'cf-data-export-title');
-        dialog.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 8px; padding: 20px; width: min(620px, 100%); max-height: 85vh; overflow: auto; box-sizing: border-box; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);';
+        dialog.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; border-top: 3px solid ' + tokens.accent + '; color: ' + tokens.modalText + '; padding: 20px; width: min(620px, 100%); max-height: 85vh; overflow: auto; box-sizing: border-box;';
 
         const heading = document.createElement('h3');
         heading.id = 'cf-data-export-title';
@@ -954,7 +1083,7 @@
         function makeSelect(id) {
             const select = document.createElement('select');
             select.id = id;
-            select.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
+            select.style.cssText = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 0;';
             return select;
         }
 
@@ -1005,7 +1134,7 @@
 
         const customRow = document.createElement('div');
         customRow.style.cssText = 'display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; font-size: 0.9em;';
-        const dateInputStyle = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 4px;';
+        const dateInputStyle = 'padding: 4px 8px; background: ' + tokens.card + '; color: ' + tokens.text + '; border: 1px solid ' + tokens.border + '; border-radius: 0;';
         function appendDateField(labelText, input) {
             const label = document.createElement('label');
             label.style.cssText = 'display: flex; align-items: center; gap: 6px;';
@@ -1074,7 +1203,7 @@
         previewEl.id = 'cf-data-export-preview';
         previewEl.setAttribute('role', 'status');
         previewEl.setAttribute('aria-live', 'polite');
-        previewEl.style.cssText = 'white-space: pre-line; font-size: 0.88em; line-height: 1.55; padding: 10px 12px; border: 1px solid ' + tokens.border + '; border-radius: 6px; background: ' + tokens.card + '; color: ' + tokens.text + ';';
+        previewEl.style.cssText = 'white-space: pre-line; font-size: 0.88em; line-height: 1.55; padding: 10px 12px; border: 1px solid ' + tokens.border + '; border-radius: 0; background: ' + tokens.card + '; color: ' + tokens.text + ';';
         dialog.appendChild(previewEl);
 
         const statusEl = document.createElement('div');
@@ -1086,8 +1215,8 @@
 
         const footer = document.createElement('div');
         footer.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap;';
-        const cancelButtonStyle = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalCancelBg + '; border: 1px solid ' + tokens.modalCancelBorder + '; color: ' + tokens.modalCancelText + ';';
-        const primaryButtonStyle = 'padding: 6px 14px; border-radius: 4px; cursor: pointer; background: ' + tokens.modalSaveBg + '; border: none; color: ' + tokens.modalSaveText + ';';
+        const cancelButtonStyle = 'padding: 6px 14px; border-radius: 0; cursor: pointer; background: ' + tokens.modalCancelBg + '; border: 1px solid ' + tokens.modalCancelBorder + '; color: ' + tokens.modalCancelText + ';';
+        const primaryButtonStyle = 'padding: 6px 14px; border-radius: 0; cursor: pointer; background: ' + tokens.modalSaveBg + '; border: 1px solid ' + tokens.accent + '; color: ' + tokens.modalSaveText + ';';
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
@@ -1347,7 +1476,7 @@
 
     // --- 进度、占位与辅助 ---
     function setControlsDisabled(disabled) {
-        ['cf-edit-btn', 'cf-share-btn', 'cf-data-export-btn'].forEach(function (id) {
+        ['cf-edit-btn', 'cf-settings-btn', 'cf-share-btn', 'cf-data-export-btn'].forEach(function (id) {
             const btn = document.getElementById(id);
             if (!btn) return;
             btn.disabled = disabled;
@@ -1692,7 +1821,7 @@
             borderWidth: 1,
             padding: [10, 15],
             textStyle: { color: tokens.tooltipText },
-            extraCssText: 'border-radius: 6px;'
+            extraCssText: 'border-radius: 0; box-shadow: none;'
         };
     }
 
@@ -2101,7 +2230,7 @@
             const row = document.createElement('div');
             row.style.cssText = 'display: flex; align-items: flex-start; gap: 7px; font-size: 0.82em; color: ' + tokens.text + '; line-height: 1.35;';
             const swatch = document.createElement('span');
-            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; box-sizing: border-box;';
+            swatch.style.cssText = 'width: 12px; height: 12px; border-radius: 0; flex: 0 0 auto; margin-top: 2px; background: ' + sliceColors[index] + '; box-sizing: border-box;';
             const text = document.createElement('span');
             text.style.cssText = 'min-width: 0; word-break: break-word;';
             text.textContent = options && typeof options.legendFormatter === 'function' ? options.legendFormatter(entry) : entry.label + ' : ' + entry.value;
@@ -2608,7 +2737,7 @@
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             link.textContent = id;
-            link.style.cssText = 'text-decoration: none; color: ' + tokens.unsolvedLink + '; background: ' + tokens.unsolvedBg + '; padding: 4px 10px; border-radius: 6px; border: 1px solid ' + tokens.unsolvedBorder + '; font-size: 0.85em;';
+            link.style.cssText = 'text-decoration: none; color: ' + tokens.unsolvedLink + '; background: ' + tokens.unsolvedBg + '; padding: 4px 10px; border-radius: 0; border: 1px solid ' + tokens.unsolvedBorder + '; font-size: 0.85em;';
             link.addEventListener('mouseover', function () { link.style.background = tokens.unsolvedHoverBg; link.style.color = tokens.unsolvedHoverText; });
             link.addEventListener('mouseout', function () { link.style.background = tokens.unsolvedBg; link.style.color = tokens.unsolvedLink; });
             list.appendChild(link);
@@ -3489,23 +3618,25 @@
         const contestCount = (contestSessions || []).filter(function (session) { return session && !session.isGym; }).length;
         const avgRating = getAverageSolvedRating(currentAnalytics);
         const items = [
-            { label: t('kpiTotal'), value: stats.totalSubmissions || 0 },
-            { label: t('kpiSolved'), value: stats.solvedProblems || 0 },
-            { label: t('kpiContests'), value: contestCount },
-            { label: t('kpiHighest'), value: stats.highestRating || '—' },
-            { label: t('kpiAvg'), value: avgRating > 0 ? Math.round(avgRating) : '—' },
-            { label: t('kpiAcRate'), value: (Number(stats.acRate) || 0).toFixed(1) + '%' },
-            { label: t('kpiStreak'), value: (stats.maxStreak || 0) + ' ' + t('days') },
-            { label: t('kpiPoints'), value: Math.round(Number(stats.totalPoints) || 0) }
+            { key: 'total', label: t('kpiTotal'), value: stats.totalSubmissions || 0, color: tokens.summaryTotal },
+            { key: 'solved', label: t('kpiSolved'), value: stats.solvedProblems || 0, color: tokens.summarySolved },
+            { key: 'contests', label: t('kpiContests'), value: contestCount, color: tokens.summaryContests },
+            { key: 'highest', label: t('kpiHighest'), value: stats.highestRating || '—', color: tokens.summaryHighest },
+            { key: 'average', label: t('kpiAvg'), value: avgRating > 0 ? Math.round(avgRating) : '—', color: tokens.summaryAverage },
+            { key: 'acRate', label: t('kpiAcRate'), value: (Number(stats.acRate) || 0).toFixed(1) + '%', color: tokens.summaryAcRate },
+            { key: 'streak', label: t('kpiStreak'), value: (stats.maxStreak || 0) + ' ' + t('days'), color: tokens.summaryStreak },
+            { key: 'points', label: t('kpiPoints'), value: Math.round(Number(stats.totalPoints) || 0), color: tokens.summaryPoints }
         ];
         items.forEach(function (item) {
             const card = document.createElement('div');
-            card.style.cssText = 'background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-radius: 4px; padding: 8px 10px; min-width: 0; box-sizing: border-box;';
+            card.className = 'cf-kpi-card';
+            card.setAttribute('data-cf-kpi', item.key);
+            card.style.cssText = 'background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; border-left: 4px solid ' + item.color + '; border-radius: 0; padding: 8px 10px; min-width: 0; box-sizing: border-box;';
             const label = document.createElement('div');
             label.style.cssText = 'font-size: 0.78em; color: ' + tokens.muted + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
             label.textContent = item.label;
             const value = document.createElement('div');
-            value.style.cssText = 'font-size: 1.25em; font-weight: bold; color: ' + tokens.title + '; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            value.style.cssText = 'font-size: 1.3em; font-weight: bold; color: ' + item.color + '; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
             value.textContent = String(item.value);
             card.appendChild(label);
             card.appendChild(value);
@@ -3524,7 +3655,7 @@
         }
         const tokens = getTheme();
         const filtered = getFilteredSubmissions();
-        banner.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; padding:6px 10px; border:1px solid ' + tokens.accent + '; border-left:3px solid ' + tokens.accent + '; border-radius:4px; background:' + tokens.accentSoft + '; color:' + tokens.text + '; font-size:0.88em; box-sizing:border-box;';
+        banner.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; padding:6px 10px; border:1px solid ' + tokens.accent + '; border-left:3px solid ' + tokens.accent + '; border-radius:0; background:' + tokens.accentSoft + '; color:' + tokens.text + '; font-size:0.88em; box-sizing:border-box;';
         const text = document.createElement('span');
         text.style.cssText = 'flex:1 1 auto; min-width:0;';
         text.textContent = t('filterBanner', { label: timeFilter.label || '', count: filtered.length });
@@ -3764,7 +3895,7 @@
         const tokens = getTheme();
         const box = document.createElement('div');
         box.className = 'cf-catalog-error';
-        box.style.cssText = 'width:100%; box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; padding:8px 12px; border:1px solid ' + tokens.border + '; border-left:3px solid #f85149; border-radius:4px; background:' + tokens.card + '; color:' + tokens.text + '; font-size:0.88em;';
+        box.style.cssText = 'width:100%; box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; padding:8px 12px; border:1px solid ' + tokens.border + '; border-left:3px solid #f85149; border-radius:0; background:' + tokens.card + '; color:' + tokens.text + '; font-size:0.88em;';
         const text = document.createElement('span');
         text.style.cssText = 'flex:1 1 auto; min-width:0;';
         text.textContent = t('catalogError');
@@ -3946,7 +4077,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = t('retry');
-        button.style.cssText = 'padding: 5px 15px; cursor: pointer; border-radius: 4px; border: 1px solid ' + tokens.loadingAccent + '; background: ' + tokens.loadingAccent + '; color: ' + tokens.loadingCard + '; font-weight: bold;';
+        button.style.cssText = 'padding: 5px 15px; cursor: pointer; border-radius: 0; border: 1px solid ' + tokens.loadingAccent + '; background: ' + tokens.loadingAccent + '; color: ' + tokens.loadingCard + '; font-weight: bold;';
         button.addEventListener('click', function () {
             if (typeof onRetry === 'function') onRetry();
         });

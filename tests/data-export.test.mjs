@@ -1711,8 +1711,9 @@ test('wires the export data button, dialog, clipboard, download, and i18n keys',
   assert.match(source, /const \{[^}]*generateReport[^}]*\} = globalThis\.CFDataExport;/);
   assert.match(source, /makeHeaderButton\('cf-data-export-btn', t\('deBtn'\), openDataExportModal\)/);
   assert.match(source, /\['cf-share-btn', 'btnShare'\], \['cf-data-export-btn', 'deBtn'\]/);
-  assert.match(source, /\['cf-edit-btn', 'cf-share-btn', 'cf-data-export-btn'\]/);
-  assert.doesNotMatch(source, /cf-settings-btn|cf-lang-toggle/);
+  assert.match(source, /\['cf-edit-btn', 'cf-settings-btn', 'cf-share-btn', 'cf-data-export-btn'\]/);
+  assert.doesNotMatch(source, /cf-lang-toggle/);
+  assert.match(source, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
   assert.match(source, /deBtnTitle/);
   assert.match(source, /overlay\.id = 'cf-data-export-modal'/);
   assert.match(source, /dialog\.setAttribute\('role', 'dialog'\)/);

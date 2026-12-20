@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29，尚未打 tag）。Firefox 对 1.3.0 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29，尚未打 tag）；随后恢复页头设置按钮（仅语言/主题，popup 保留），并把界面改为零圆角、无模糊阴影的扁平风格、8 项 KPI 分色（见 11.30）。Firefox 对 1.3.0 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -11,7 +11,7 @@
 
 - 没有 background / service worker；
 - 无 `host_permissions`；`v1.3.0` 起仅申请 `storage` 权限保存界面设置；
-- `popup.js` 使用 `browser`/`chrome` 的 i18n 与 storage API，`content.js` 通过 `src/settings.js` 使用同一 `storage.local`；popup 设置中心与已打开的 profile 页通过 `storage.onChanged` 同步；
+- `popup.js` 使用 `browser`/`chrome` 的 i18n 与 storage API，`content.js` 通过 `src/settings.js` 使用同一 `storage.local`；popup、页头设置弹窗与已打开的 profile 页通过 `storage.onChanged` 同步；
 - 页面数据请求是 `codeforces.com` 同源请求。
 
 Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.js` 改用 `browser ?? chrome` 命名空间、把图片导出从 `data:` URL 改为 `canvas.toBlob` + Blob URL（实现抽到 `src/download.js`），并修补 `lib/html2canvas.min.js` 在 Firefox content script 下访问 about:blank iframe 触发的 `SecurityError`（见 3.8）。另外按用户要求完成了零构建重构：统计逻辑、图表目录、下载工具分别在 `src/analytics.js`、`src/chart-catalog.js`、`src/download.js`，测试在 `tests/`（Node 内置测试运行器）。
@@ -22,14 +22,14 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 |---|---|---|
 | `manifest.json:8-18` | `browser_specific_settings.gecko`：id、strict_min_version 140.0、data_collection_permissions required none | 已加入（方案 A） |
 | `manifest.json` | content script 仅匹配 `*://codeforces.com/profile/*`；js 顺序：lib/echarts.min.js、lib/html2canvas.min.js、src/analytics.js、src/chart-catalog.js、src/theme.js、src/download.js、src/cache.js、src/settings.js、src/periods.js、src/mle.js、src/contest.js、src/pie-merge.js、src/i18n.js、src/format.js、src/chart-entries.js、src/widget-previews.js、src/data-export.js、content.js | 已加入重构模块与 `src/settings.js`；`v1.3.0` 起 permissions 仅 `storage`，无 host_permissions |
-| `popup.js` | `const ext = globalThis.browser ?? globalThis.chrome;`，通过 `CFI18n`、`CFTheme`、`CFSettings` 渲染语言/主题设置中心 | 已兼容 Firefox / Chrome；popup 仅编辑语言与主题，控件布局仍在页头编辑布局 |
+| `popup.js` | `const ext = globalThis.browser ?? globalThis.chrome;`，通过 `CFI18n`、`CFTheme`、`CFSettings` 渲染语言/主题设置 | 已兼容 Firefox / Chrome；popup 与页头设置弹窗仅编辑语言与主题，控件布局仍在页头编辑布局 |
 | `content.js:927-961` | init：同源 fetch `https://codeforces.com/api/user.status?handle=<profile>`；`status == "OK"` 才 `drawCharts`；`FAILED` 时静默结束；异常时 console.error + alert | 保持不改 |
-| `src/settings.js` + `content.js` + `popup.js` | 设置保存到扩展 `storage.local` 键 `cf_analytics_settings`（不使用 `storage.sync`、不发起网络请求）；首次从页面 `localStorage` 迁移并删除旧键；popup 只编辑语言/主题，布局仍在页头编辑布局，content 订阅变更重绘 | `v1.3.0` 起的实现；Firefox/Chrome 共用 |
+| `src/settings.js` + `content.js` + `popup.js` | 设置保存到扩展 `storage.local` 键 `cf_analytics_settings`（不使用 `storage.sync`、不发起网络请求）；首次从页面 `localStorage` 迁移并删除旧键；popup 与页头设置弹窗只编辑语言/主题，布局仍在页头编辑布局，content 订阅变更重绘 | `v1.3.0` 起的实现；Firefox/Chrome 共用 |
 | `content.js`（`createExportStage`/`exportDashboardImage`） | 导出：离屏 `#cf-export-stage`（fixed 左侧 -10000px、1200px 宽）渲染标题与可见控件、等待 ECharts 动画结束、html2canvas、`canvas.toBlob` + `downloadBlob`、finally 清理舞台并恢复按钮/视口 | 已改为 Blob 导出且不重绘/闪动可见页面；不依赖 data URL |
 | `src/download.js` | `CFDownload`：`triggerDownload`、`downloadDataUrl`、`downloadBlob`（Blob URL + 挂载 `<a>` 后点击 + 1000ms revoke，支持注入 URL/timer/document 便于测试） | 新增；Firefox 导出走 `downloadBlob` |
 | `lib/html2canvas.min.js` | 1.4.1；在 `toIFrame()` 中单处修补 `o.open()` 为 `(o.wrappedJSObject||o).open()` | 已修补，见 3.8；Chrome 回退原行为 |
 | `lib/echarts.min.js` | 5.4.2（官方 npm 包，内置 zrender 5.4.3）；压缩包存在 1 处 Function 构造器关键字（lint：`DANGEROUS_EVAL`） | 实机渲染与导出均正常，未观察到 CSP/eval 报错 |
-| `_locales/` | `en` + `zh_CN`，`default_locale: en` | 不改；popup 文案由 `src/i18n.js` 字典渲染，语言默认英文并可在 popup 选择中文 |
+| `_locales/` | `en` + `zh_CN`，`default_locale: en` | 不改；popup 文案由 `src/i18n.js` 字典渲染，语言默认英文并可在 popup 或页头设置选择中文 |
 | `content.js`（`initDashboardContainer`） | 容器挂载到 `#pageContent` 内（与上游 / 1.0.0 一致）；`v1.1.0-rc.1` 曾改为 `document.body` 顶层全宽，正式 `1.1.0` 按反馈恢复 | 恢复页面内容列宽度；1.1.0 起图表/占位卡片上下内边距统一为 `2em` |
 
 ## 3. Firefox MV3 关键规则（与本扩展相关）
@@ -63,7 +63,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 
 ### 3.6 持久化
 
-- `v1.3.0` 起界面设置保存在扩展 `storage.local`（键 `cf_analytics_settings`）：popup 与 profile 页共享同一份数据，不使用 `storage.sync`，也不发送到网络；需在 `manifest.json` 声明 `storage` 权限。
+- `v1.3.0` 起界面设置保存在扩展 `storage.local`（键 `cf_analytics_settings`）：popup、页头设置弹窗与 profile 页共享同一份数据，不使用 `storage.sync`，也不发送到网络；需在 `manifest.json` 声明 `storage` 权限。
 - 首次运行仍读取页面源下的旧 `localStorage` 键 `cf_analytics_settings`，写入 `storage.local` 后删除旧键；此后以 `storage.local` 为唯一来源。
 - `storage.onChanged` 驱动已打开的 profile 页即时重绘；Firefox 的 `browser.storage` 忽略回调、返回 Promise，`src/settings.js` 同时兼容 Promise 与回调风格的 `chrome.storage`。
 - 页面源下的 `localStorage` 仍只用于旧设置的一次性迁移，不再是当前设置的存放位置。
@@ -134,10 +134,10 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - [x] 图表渲染：本地 mock profile 页面 + 真实 `user.status` 数据下 15 个 canvas、17 个 dashboard 节点、宽度/布局与标题正确（真实 codeforces.com 页面被本机网络 Cloudflare 拦，列入手动待办）
 - [x] 加载方式：全屏加载遮罩已移除；无缓存首载显示各栏目占位卡与顶部进度行，渲染完成后占位与进度行消失；不存在的 handle（API FAILED）显示非阻塞错误卡与 Retry 按钮，无未捕获错误
 - [x] API 异常（网络/限流）：Chrome mock 500 刷新失败保留缓存图表并在进度行显示红色提示；Firefox 真实 API FAILED 显示非阻塞错误卡与 Retry；不弹 alert
-- [x] 工具栏 popup 设置中心（`v1.3.0` 起）：切换语言（English/简体中文）与主题（自动/浅色/深色）会保存到 `storage.local` 并使已打开 profile 页即时重绘；控件布局仍在页头编辑布局中调整（排序、宽度预设 1/3、1/2、2/3、整宽、隐藏、从控件库添加、恢复默认）；首次打开从旧 `localStorage` 迁移设置并删除旧键（rc.3 的 Chrome strict smoke 44/44 覆盖；rc.3 之后 popup 精简与即时保存的 Chrome strict smoke 33/33 见 11.29）
-- [x] 中英文切换：默认语言为英文且不跟随浏览器语言；在 popup 选择中文后标题、统计摘要、未解决题列表、按钮与 chart 标题即时切换，立即关闭 popup 也不丢失修改，刷新后保持中文，再切回英文正常（Chrome strict smoke 33/33 见 11.29）
+- [x] 工具栏 popup 与页头设置弹窗（`v1.3.0` 起，仅语言/主题）：切换语言（English/简体中文）与主题（自动/浅色/深色）会保存到 `storage.local` 并使已打开 profile 页即时重绘；控件布局仍在页头编辑布局中调整（排序、宽度预设 1/3、1/2、2/3、整宽、隐藏、从控件库添加、恢复默认）；首次打开从旧 `localStorage` 迁移设置并删除旧键（rc.3 的 Chrome strict smoke 44/44 覆盖；rc.3 之后 popup 精简与即时保存的 Chrome strict smoke 33/33 见 11.29；页面设置弹窗、扁平化与 KPI 分色在离线 gallery 验证，见 11.30）
+- [x] 中英文切换：默认语言为英文且不跟随浏览器语言；在 popup 或页头设置选择中文后标题、统计摘要、未解决题列表、按钮与 chart 标题即时切换，立即关闭弹窗也不丢失修改，刷新后保持中文，再切回英文正常（Chrome strict smoke 33/33 见 11.29；页头设置见 11.30）
 - [x] 导出图片成功下载（当前文件名 `Codeforces_Analytics_Next_<handle>.png`），离屏 1200px 舞台输出 2400px 宽 PNG，内容完整、PNG 签名正确；导出过程中可见页面不重绘/不滚动，结束后按钮、`aria-busy` 与舞台清理恢复正常（Chrome strict smoke 44/44 覆盖）
-- [x] Popup：`v1.3.0` 起为语言/主题设置中心，保留底部 `Go to Codeforces` / `前往 Codeforces` 链接；标题与链接中英文案、语言/主题持久化、单次立即保存与页面实时同步在 Chrome mock 中验证（见 11.29），Firefox 实机设置中心仍待手动复核
+- [x] Popup：`v1.3.0` 起为语言/主题设置，页头设置弹窗提供相同两项；保留底部 `Go to Codeforces` / `前往 Codeforces` 链接；标题与链接中英文案、语言/主题持久化、单次立即保存与页面实时同步在 Chrome mock 中验证（见 11.29），Firefox 实机设置仍待手动复核
 - [x] Chrome 加载同一份 manifest 与代码，渲染/中文/设置/导出/popup/未知 handle 全部回归通过，`ERROR_EVENTS(0)`
 - [x] 渲染/导出过程中未观察到 CSP/eval 报错（lint 仍有 ECharts `DANGEROUS_EVAL` warning）
 - [ ] 在真实 `https://codeforces.com/profile/<handle>` 页面（通过 about:debugging 或已签名包）完成手工烟雾测试
@@ -152,7 +152,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 2. **数据声明**：`data_collection_permissions.required` 为 `["none"]`（或按审核意见调整）；与 `privacy-policy.md` 保持一致。
 3. **签名渠道**：AMO 网站 listed 上架，或 `web-ext sign --channel listed/unlisted`（API 密钥由维护者生成，不写入仓库）。
 4. **压缩/第三方库**：`lib/echarts.min.js`（5.4.2，Apache-2.0，官方 npm 包内置 zrender 5.4.3，未修改）、`lib/html2canvas.min.js`（1.4.1，MIT，带 3.8 的本地补丁）；reviewer notes 与补丁说明维护在 `amo/metadata.json`（`version.approval_notes`）与 `docs/vendor/html2canvas-1.4.1-firefox.patch`，校验方式见发布指南第 3、6 节。
-5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.3.0`。商店当前稳定版仍为 `v1.2.0`（AMO 版本 6888169，待审核）；`v1.3.0-rc.1`（学习数据导出）、`v1.3.0-rc.2`（9 控件默认布局与默认英文）与 `v1.3.0-rc.3`（popup 设置中心与离屏导出）作为 GitHub prerelease 发布，均未提交任何商店；`v1.3.0-rc.3` 之后的 `main` 尚未打 tag（popup 精简为语言/主题与中文同步修复，见 11.29）。稳定发布 tag `v1.2.0` 已于 2026-12-19 发布并提交 AMO；RC tag 为 `v1.2.0-rc.N`（`v1.2.0-rc.1` 为初始三 Tab 候选，`v1.2.0-rc.2` 为单页控件仪表盘第二个候选，`v1.2.0-rc.3` 为同一界面第三个候选，`v1.2.0-rc.4` 为同一界面第四个候选（维护者 Firefox 默认 8 控件布局），均只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）、`v1.1.0`（AMO 版本 6877813）与 `v1.2.0`（AMO 版本 6888169）已提交，不可覆盖。
+5. **版本号**：`manifest.json` 是唯一版本源；当前 `1.3.0`。商店当前稳定版仍为 `v1.2.0`（AMO 版本 6888169，待审核）；`v1.3.0-rc.1`（学习数据导出）、`v1.3.0-rc.2`（9 控件默认布局与默认英文）与 `v1.3.0-rc.3`（popup 设置中心与离屏导出）作为 GitHub prerelease 发布，均未提交任何商店；`v1.3.0-rc.3` 之后的 `main` 尚未打 tag（popup 精简为语言/主题与中文同步修复、页头设置与扁平化 UI，见 11.29–11.30）。稳定发布 tag `v1.2.0` 已于 2026-12-19 发布并提交 AMO；RC tag 为 `v1.2.0-rc.N`（`v1.2.0-rc.1` 为初始三 Tab 候选，`v1.2.0-rc.2` 为单页控件仪表盘第二个候选，`v1.2.0-rc.3` 为同一界面第三个候选，`v1.2.0-rc.4` 为同一界面第四个候选（维护者 Firefox 默认 8 控件布局），均只创建 GitHub prerelease，不提交任何商店）。每次重新签名/提交需递增版本号，AMO 上已提交的同版本不能覆盖；此前 `v1.0.0`（AMO 版本 6876686）、`v1.1.0`（AMO 版本 6877813）与 `v1.2.0`（AMO 版本 6888169）已提交，不可覆盖。
 6. **隐私政策**：`privacy-policy.md` 声明不收集个人数据、仅在本地处理；AMO 表单中的隐私政策是文本而不是公开 URL，已由发布流程的 `scripts/amo-sync-policy.mjs` 同步到 `privacy_policy`（`en-US`），联系邮箱已补全为 `qzsqqmail@qq.com`。
 7. **README**：已补 Firefox 安装方式、版本与发布文档链接；AMO 上架后再补商店链接。
 
@@ -170,7 +170,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 
 - `content.js` 本身是 IIFE，不直接调用 `chrome.*` / `browser.*`、没有 `import/export`；但 `v1.3.0` 起依赖 `src/settings.js` 提供的 `CFSettings`（优先扩展 `storage.local`，不可用时回退页面 `localStorage`）。
 - 数据请求是同源 `fetch`；在油猴脚本 `@grant none` 下 `CFSettings` 使用页面 `localStorage`，与普通页面脚本行为一致。
-- `v1.3.0` 起语言与主题的编辑入口在工具栏 popup（设置中心），油猴脚本没有该 popup；若做油猴版，需要自带语言/主题 UI 或直接写页面 `localStorage`（`CFSettings` 在无扩展存储时回退 `localStorage`）。控件布局仍在页头编辑布局中调整，不依赖 popup。此部分属于独立交付物，本次不实现。
+- `v1.3.0` 起语言与主题还可在页头设置弹窗编辑（属于 content.js，油猴脚本若复用 content.js 即可使用）；油猴脚本没有工具栏 popup；若做油猴版，需要自带语言/主题 UI 或复用页头设置并回退页面 `localStorage`（`CFSettings` 在无扩展存储时回退 `localStorage`）。控件布局仍在页头编辑布局中调整，不依赖 popup。此部分属于独立交付物，本次不实现。
 - 需要额外准备的内容只有：
   1. UserScript 元数据头（`@match https://codeforces.com/profile/*`、`@run-at document-end`、`@grant none`）；
   2. 前置加载 ECharts、html2canvas 与 `src/*.js`：用固定版本的 `@require`（需要联网）或直接拼接进 `.user.js`（离线可用；当前两个库 + content.js + src 约 1.28 MB）。注意 `src/*.js` 依赖 `globalThis.CFAnalytics/CFChartCatalog/CFTheme/CFDownload/CFCache/CFSettings` 等全局模块。
@@ -520,12 +520,19 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 验证：`node --test tests/*.test.mjs` 152/152；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158.0.8127.108 headless CDP strict smoke 33/33（popup 仅语言/主题、无布局控件、单次保存保留旧 8 控件布局、切换中文后立即关闭 popup 仍保存并即时重绘页面、刷新后保持中文、主题切换保持布局、页头编辑布局仍可用，无 console error）。
 - 验证局限：Firefox 162 实机与 Edge 回归仍待补；上述改动未打 tag、未发布，manifest 保持 `1.3.0`；商店稳定版仍为 `v1.2.0`。
 
+### 11.30 页面内设置与扁平化 UI（2026-12-20，`main` 未发布）
+
+- 需求来源：用户要求设置回到页面内（语言与主题），保留工具栏 popup 的两项设置；界面改为扁平化尖角设计；KPI 数据按原插件样式着色。
+- 实现：页头在编辑布局之后新增 `Settings` 按钮，打开 `#cf-settings-modal`（仅语言 English/简体中文与主题 自动/浅色/深色），保存后即时重绘并保留 `widgetLayout`；popup 仍只保留语言/主题；`content.js` 与 `popup.html` 改用零圆角、无模糊阴影的扁平面板/按钮；`src/theme.js` 为 8 项 KPI 提供逐项颜色（浅色与深色主题），`renderKpiRow` 输出 `data-cf-kpi` 与左侧 4px 色条/同色数值；导出按钮、设置按钮与分享按钮在导出期间一并禁用。
+- 验证：`node --test tests/*.test.mjs` 153/153（`tests/theme.test.mjs` 新增 KPI 分色与扁平化断言，`tests/data-export.test.mjs` 更新禁用按钮列表）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；Chrome 158.0.8127.108 headless 打开离线 `dev/widget-gallery.html`，验证页头 Settings 弹窗仅语言/主题、选择深色+中文保存后页面即时重绘、8 项 KPI 颜色与左侧 4px 色条、弹窗/按钮/容器零圆角；未跑扩展后台真实 Codeforces 页面与 Firefox/Edge 实机回归。
+- 状态：manifest 保持 `1.3.0`，未打 tag、未发布；Firefox 162/Edge 实机回归仍待补。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
 2. 打开真实 Codeforces 个人主页（普通 handle 与 `tourist` 各一次），确认仪表盘出现、顶部 8 项 KPI 与默认 9 个控件（首项为难度条形，包含未解决题，顺序与宽度见 11.25）；从控件库添加难度趋势、AC 率趋势与参赛趋势并确认各自轴与系列正确；点击 `Edit layout` 验证拖拽排序、宽度预设（1/3、1/2、2/3、整宽）、隐藏/添加与重置，刷新后布局仍在；控件库为多列大窗口并给所有 33 个控件展示例图，已添加控件显示“已在仪表盘”，同一行控件等高；标签/弱点条形图滚动、Show all/Collapse 与横向 X 轴刻度正常；可先直接打开仓库的 `dev/widget-gallery.html` 用离线合成数据验收全部 33 个控件与控件库，再在真实页复核；在测试页悬停 `Rating 与单场表现` 时间轴（含虚拟赛点）确认显示最近场次详情，并检查难度/判定饼图 Other 图例后缩进列出的合并项；DevTools Console 无错误。
-3. 打开工具栏 popup 切换主题与中英文（独立于浏览器语言，默认英文），立即关闭 popup 后确认已打开页面即时更新并刷新保持；在页头 `Edit layout` 调整控件顺序/宽度/隐藏/添加并确认已打开的 profile 页即时更新；点击页头分享按钮导出，确认页面不闪动/不滚动，并用看图工具检查 2400px 宽 PNG 包含当前可见控件，结束后按钮与页面恢复正常。
-4. 点击工具栏 popup，确认设置中心仅含语言（English/简体中文）与主题（自动/浅色/深色）控件、标题/简介与底部 `Go to Codeforces` / `前往 Codeforces` 链接中英文案正确，无控件布局面板；刷新 popup 与页面确认设置仍保留；从旧 `localStorage` 状态首次升级时确认设置迁移并删除旧键。
+3. 打开工具栏 popup 或点击页头 `Settings` 切换主题与中英文（独立于浏览器语言，默认英文），立即关闭弹窗后确认已打开页面即时更新并刷新保持；确认设置弹窗只有语言与主题两项；在页头 `Edit layout` 调整控件顺序/宽度/隐藏/添加并确认已打开的 profile 页即时更新；点击页头分享按钮导出，确认页面不闪动/不滚动，并用看图工具检查 2400px 宽 PNG 包含当前可见控件，结束后按钮与页面恢复正常。
+4. 点击工具栏 popup，确认设置仅含语言（English/简体中文）与主题（自动/浅色/深色）控件、标题/简介与底部 `Go to Codeforces` / `前往 Codeforces` 链接中英文案正确，无控件布局面板；页头 `Settings` 弹窗同样只有语言与主题且保存后即时重绘；刷新 popup 与页面确认设置仍保留；从旧 `localStorage` 状态首次升级时确认设置迁移并删除旧键。
 5. 在 `about:addons` 查看扩展权限条目（codeforces.com 与 `v1.3.0` 起的 storage）；如条件允许测试撤销 codeforces.com 主机权限后页面不再注入、重新授权后恢复。
 6. 真实 `https://codeforces.com/profile/tourist` 上用 Chrome/Edge 再回归一次；Edge 需实机确认。
-7. 当前 manifest 版本为 `1.3.0`：`v1.3.0-rc.1` 是学习数据导出首个候选，`v1.3.0-rc.2` 增加 9 控件默认布局与默认英文，`v1.3.0-rc.3` 增加 popup 设置中心与离屏导出（均只作为 GitHub prerelease，不提交任何商店，见 11.27–11.28）；rc.3 之后 `main` 的未发布变更将 popup 精简为仅语言/主题并修复中文同步（见 11.29）。商店当前稳定版为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。
+7. 当前 manifest 版本为 `1.3.0`：`v1.3.0-rc.1` 是学习数据导出首个候选，`v1.3.0-rc.2` 增加 9 控件默认布局与默认英文，`v1.3.0-rc.3` 增加 popup 设置中心与离屏导出（均只作为 GitHub prerelease，不提交任何商店，见 11.27–11.28）；rc.3 之后 `main` 的未发布变更将 popup 精简为仅语言/主题并修复中文同步（见 11.29），并恢复页头设置、改为扁平零圆角与 KPI 分色（见 11.30）。商店当前稳定版为 `1.2.0`：`v1.2.0-rc.1` 是初始三 Tab 候选，`v1.2.0-rc.2`、`v1.2.0-rc.3` 与 `v1.2.0-rc.4` 是单页控件仪表盘候选（rc.3 为模块拆分与离线测试页状态修复，rc.4 为维护者 Firefox 8 控件默认布局），均仅作为 GitHub prerelease 发布，不提交任何商店；稳定 `v1.2.0` 已于 2026-12-19 发布并提交 AMO（版本 6888169，待审核，发布结果见 11.24）。历史 `v1.1.0-rc.1`、`v1.1.0-rc.2` 与稳定 `v1.1.0`（AMO 版本 `6877813`，详见 11.10）以及 `v1.0.0` tag 与 AMO 版本 6876686 均保持不变；`v1.2.0` tag 与 AMO 版本 6888169 已提交，同样不可覆盖。

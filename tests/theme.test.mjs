@@ -92,7 +92,7 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /function renderPieBody\(/);
   assert.match(content, /itemStyle: \{ borderWidth: 2, borderColor: tokens\.card \}/);
   assert.doesNotMatch(content, /border: 2px solid ' \+ tokens\.axis/);
-  assert.match(content, /width: 12px; height: 12px; border-radius: 2px;/);
+  assert.match(content, /width: 12px; height: 12px; border-radius: 0;/);
   assert.match(content, /legend: \{ show: false \}/);
   assert.match(content, /function drawLangStatsChart\(/);
   assert.match(content, /case 'langStats':/);
@@ -157,7 +157,7 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes('const cacheEntry = {'));
 });
 
-test('popup owns theme and language settings and content follows storage changes', () => {
+test('popup and page expose theme and language settings and content follows storage changes', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const popupJs = readFileSync(new URL('../popup.js', import.meta.url), 'utf8');
   const popupHtml = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
@@ -180,9 +180,34 @@ test('popup owns theme and language settings and content follows storage changes
   assert.match(content, /addEventListener\('change', handleSystemThemeChange\)/);
   assert.match(content, /addListener\(handleSystemThemeChange\)/);
   assert.match(content, /backgroundColor:\s*tokens\.background/);
-  assert.doesNotMatch(content, /cf-theme-select|themeLabel/);
+  assert.match(content, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
+  assert.match(content, /function openSettingsModal\(\)/);
+  assert.match(content, /overlay\.id = 'cf-settings-modal'/);
   assert.doesNotMatch(content, /liteMode/);
   assert.doesNotMatch(content, /setPieLegendExportMode/);
+});
+
+test('KPI cards use per-stat colors and the interface stays flat with sharp corners', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const themeSource = readFileSync(new URL('../src/theme.js', import.meta.url), 'utf8');
+  const popupHtml = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
+  for (const token of ['summaryTotal', 'summarySolved', 'summaryContests', 'summaryHighest', 'summaryAverage', 'summaryAcRate', 'summaryStreak', 'summaryPoints']) {
+    assert.match(content, new RegExp('color: tokens\\.' + token));
+  }
+  assert.match(content, /card\.className = 'cf-kpi-card';/);
+  assert.match(content, /card\.setAttribute\('data-cf-kpi', item\.key\);/);
+  assert.match(content, /border-left: 4px solid ' \+ item\.color/);
+  assert.match(content, /color: ' \+ item\.color/);
+  assert.match(themeSource, /summaryContests: '#17a2b8'/);
+  assert.match(themeSource, /summaryAverage: '#e83e8c'/);
+  assert.match(themeSource, /summaryContests: '#73e8ff'/);
+  assert.match(themeSource, /summaryAverage: '#ff8fc7'/);
+  assert.match(content, /border-top: 3px solid ' \+ tokens\.accent/);
+  assert.doesNotMatch(content, /border-radius: [1-9]|border-radius: 50%/);
+  assert.doesNotMatch(content, /box-shadow(?!:\s*none)/);
+  assert.doesNotMatch(content, /gradient/);
+  assert.doesNotMatch(popupHtml, /border-radius: [1-9]|border-radius: 50%|box-shadow|gradient/);
+  assert.match(popupHtml, /border-top: 3px solid var\(--accent\)/);
 });
 
 test('content.js persists language, widget layout, and dashboard interaction settings and guards the analytics cache version', () => {
@@ -261,7 +286,11 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /applySettings\(normalized\);/);
   assert.match(content, /function initializeSettings\(\)/);
   assert.doesNotMatch(content, /data-cf-setting-id/);
-  assert.doesNotMatch(content, /cf-language-select|cf-theme-select|cf-settings-btn|cf-lang-toggle|openSettingsModal|localStorage/);
+  assert.doesNotMatch(content, /cf-lang-toggle|localStorage/);
+  assert.match(content, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
+  assert.match(content, /themeSelect\.id = 'cf-theme-select'/);
+  assert.match(content, /languageSelect\.id = 'cf-language-select'/);
+  assert.match(content, /saveBtn\.id = 'cf-settings-save'/);
 
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });

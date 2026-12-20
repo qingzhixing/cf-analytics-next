@@ -7,7 +7,8 @@
 
 ## 已完成（2026-12-20，随 v1.3.0 交付）
 
-- 截图 / 导出逻辑改善：高清 PNG 导出改为在离屏 1200px 舞台渲染，不再重建或闪动可见仪表盘；等待 ECharts 动画完成后调用 html2canvas，导出期间禁用分享按钮并设置 `aria-busy`，成功或失败都清理舞台、恢复按钮状态与视口。
-- 插件设置迁移到 popup：工具栏 popup 成为设置中心，可设置语言（English/简体中文）与主题（自动/浅色/深色）；控件布局在页头编辑布局中调整（排序、宽度预设、隐藏、从控件库添加、恢复默认）；设置保存到扩展 `storage.local`（键 `cf_analytics_settings`，不使用 `storage.sync`、不发起网络请求），已打开的 profile 页通过 storage 变更事件即时重绘；首次运行从旧页面 `localStorage` 迁移并删除旧键。页头移除齿轮与语言按钮，只保留编辑布局、分享 PNG 与导出数据。
+- 截图 / 导出逻辑改善：高清 PNG 导出改为在离屏 1200px 舞台渲染，不再重建或闪动可见仪表盘；等待 ECharts 动画完成后调用 html2canvas，导出期间禁用页头按钮并设置 `aria-busy`，成功或失败都清理舞台、恢复按钮状态与视口。
+- 插件设置迁移到 popup：工具栏 popup 成为设置中心，可设置语言（English/简体中文）与主题（自动/浅色/深色）；控件布局在页头编辑布局中调整（排序、宽度预设、隐藏、从控件库添加、恢复默认）；设置保存到扩展 `storage.local`（键 `cf_analytics_settings`，不使用 `storage.sync`、不发起网络请求），已打开的 profile 页通过 storage 变更事件即时重绘；首次运行从旧页面 `localStorage` 迁移并删除旧键。当时页头移除齿轮与语言按钮，只保留编辑布局、分享 PNG 与导出数据（后续条目恢复设置按钮）。
 - Popup 精简与中文同步修复：工具栏 popup 仅保留语言与主题（控件布局仍在页头编辑布局）；popup 修改改为单次完整写入 `storage.local` 并保留既有 `widgetLayout`，立即关闭 popup 不再丢失语言/主题修改；补齐 popup 标题与底部链接的中英文案；切换中文后已打开页面的卡片/图表标题即时切换。
-- 详见 [`docs/releases/v1.3.0.md`](docs/releases/v1.3.0.md)、[`privacy-policy.md`](privacy-policy.md)、[`docs/firefox-adaptation.md`](docs/firefox-adaptation.md) 11.27 与后端测试（`tests/settings.test.mjs`、`tests/firefox-port.test.mjs`、`tests/theme.test.mjs`、`tests/release.test.mjs`）。
+- 页面内设置与扁平化 UI：页头恢复“设置”按钮，弹窗仅调整语言（English/简体中文）与主题（自动/浅色/深色），工具栏 popup 保留同样两项，布局仍在页头编辑布局；全站改为零圆角、无模糊阴影的扁平面板，8 项 KPI 卡片按原插件分色（左侧 4px 色条与数值同色）；Chrome 158 headless 离线 gallery 验证弹窗/保存/即时重绘/KPI 分色/零圆角，全量测试 153/153。
+- 详见 [`docs/releases/v1.3.0.md`](docs/releases/v1.3.0.md)、[`privacy-policy.md`](privacy-policy.md)、[`docs/firefox-adaptation.md`](docs/firefox-adaptation.md) 11.27、11.30 与后端测试（`tests/settings.test.mjs`、`tests/firefox-port.test.mjs`、`tests/theme.test.mjs`、`tests/release.test.mjs`）。
