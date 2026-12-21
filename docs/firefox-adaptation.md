@@ -559,7 +559,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 内容：manifest 由 `1.3.0` 升至 `1.3.1`，仅包含 11.34 的散点图修复（横轴自适应单位、轴标题居中、tooltip 同单位、内存点存原始字节），其余界面与行为沿用 `v1.3.0`；发布前仓库变量 `SKIP_AMO_SUBMIT` 仍为 `true`，`submit-amo` 与 AMO 隐私政策同步步骤跳过，只创建正式 GitHub Release；AMO listed 版本仍为待审核的 `v1.2.0`（版本 6888169）。
 - 校验：`node --test tests/*.test.mjs` 155/155；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 验证两张散点图刻度、轴名与中英文 tooltip。
 - 未做：真实扩展页面与 Firefox/Edge 实机回归。
-- 发布结果：待补充。
+- 发布结果：2026-12-21T02:16:05Z 发布成功，run [50712990101](https://github.com/qingzhixing/cf-analytics-next/actions/runs/50712990101) 的 `build`/`publish` 均 success、`submit-amo` skipped，正式 GitHub Release <https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.1>；tag 对象 `28cde9f0` → `76f5ee0`；`cf-analytics-next-1.3.1.zip` 490,604 B（SHA-256 `543b4219…9abb520`）、source zip 1,032,137 B（`bd1b721e…454a50a`）；首次 tag 因 `manifest.json` 未入提交而失败（run `50712787243`），补交后重打 tag 成功。
 
 ## 12. 后续手动验收步骤（建议）
 

@@ -138,7 +138,7 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（与 `v1.3.0` 相同）；
 - 说明：`v1.3.1` 只包含 `v1.3.0` 之后的散点图修复：运行时/内存散点图横坐标由毫秒/KB 原值改为自适应单位（用时 `ms`/`s`、内存 `B`/`KB`/`MiB`），刻度加 `hideOverlap`；横轴标题居中置于轴下方（`nameLocation: 'middle'`、`nameGap: 28`）且容器底部内边距固定 28px，轴名不再被裁；tooltip 使用同一套单位（用时 `<1s` 毫秒、`1–59.9s` 一位小数秒、更长 `m:ss`/`h:mm:ss`）；内存点改为保存原始字节。manifest 由 `1.3.0` 升至 `1.3.1`，发布时继续启用仓库变量 `SKIP_AMO_SUBMIT=true`，`submit-amo` 与 AMO 隐私政策同步按设计跳过，只创建正式 GitHub Release；Chrome 158 离线 gallery 验证两张散点图刻度、轴名与 tooltip（含中文），未跑真实扩展页面与 Firefox/Edge 实机。
-- 结果：待补充。
+- 结果：2026-12-21T02:16:05Z 发布成功（run [50712990101](https://github.com/qingzhixing/cf-analytics-next/actions/runs/50712990101) 的 `build` 与 `publish` 均 success，`submit-amo` skipped），正式 GitHub Release <https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.1>；tag 对象 `28cde9f0` 指向 `76f5ee0`。资产：`cf-analytics-next-1.3.1.zip` 490,604 B / SHA-256 `543b4219…9abb520`，`cf-analytics-next-1.3.1-source.zip` 1,032,137 B / SHA-256 `bd1b721e…454a50a`，`SHA256SUMS.txt` 195 B / SHA-256 `f9734f86…03587e`，`sha256sum -c` 全部 OK。AMO 仍为待审 `v1.2.0`（6888169），未提交。首次 tag 指向 `c1d1d6e` 时 `manifest.json` 未随提交进入（git index stat 缓存），run `50712787243` 在版本校验处失败且未发布，补交 `76f5ee0` 后重建 tag 成功。
 
 2026-12-21（`main` 未发布：散点图横轴自适应单位）：
 
