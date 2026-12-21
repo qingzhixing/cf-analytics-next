@@ -1,0 +1,499 @@
+// 离线控件测试页的浏览器回归（Chrome headless + CDP，零 npm 依赖）。
+//
+// 目的：Node 单元测试只能看到源码文本，浏览器里才会暴露
+// 'closeSettingsModal is not defined' / 'formatAxisSeconds is not defined'
+// 这类抽取期错误，所以这里直接打开 dev/widget-gallery.html 跑真实 DOM。
+//
+// 用法：
+//   node scripts/e2e-gallery.mjs
+//   node scripts/e2e-gallery.mjs --json
+//   CHROME_PATH=/path/to/chrome node scripts/e2e-gallery.mjs
+//   E2E_CHROME_ARGS=--no-sandbox node scripts/e2e-gallery.mjs   # CI 容器
+//
+// 找不到 Chrome 时以退出码 2 结束并打印 skip 原因，便于在无浏览器的 CI 里跳过。
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const chartCatalog = require('../src/chart-catalog.js');
+const WIDGET_COUNT = chartCatalog.length;
+
+const ROOT = resolve(decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
+const GALLERY_URL = pathToFileURL(join(ROOT, 'dev', 'widget-gallery.html')).href;
+const VIEWPORT_WIDTH = 1400;
+const VIEWPORT_HEIGHT = 1000;
+const BOOT_TIMEOUT_MS = 30000;
+
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].filter(Boolean);
+
+function findChrome() {
+  for (const candidate of CHROME_CANDIDATES) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function delay(ms) {
+  return new Promise((done) => setTimeout(done, ms));
+}
+
+async function waitForDevtoolsPort(profileDir, child) {
+  const portFile = join(profileDir, 'DevToolsActivePort');
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error('browser exited before DevTools became available');
+    if (existsSync(portFile)) {
+      const text = await readFile(portFile, 'utf8').catch(() => '');
+      const port = Number(text.split('\n')[0]);
+      if (port > 0) return port;
+    }
+    await delay(100);
+  }
+  throw new Error('timed out waiting for DevToolsActivePort');
+}
+
+class CdpSession {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Set();
+    this.consoleErrors = [];
+    this.pageErrors = [];
+    socket.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch (err) {
+        return;
+      }
+      if (typeof message.id === 'number') {
+        const entry = this.pending.get(message.id);
+        if (!entry) return;
+        this.pending.delete(message.id);
+        if (message.error) entry.reject(new Error(message.error.message));
+        else entry.resolve(message.result);
+        return;
+      }
+      for (const listener of this.listeners) listener(message);
+    });
+  }
+
+  static async connect(url) {
+    const socket = new WebSocket(url);
+    await new Promise((done, fail) => {
+      socket.addEventListener('open', done, { once: true });
+      socket.addEventListener('error', () => fail(new Error('failed to open DevTools websocket')), { once: true });
+    });
+    const session = new CdpSession(socket);
+    session.enableDiagnostics();
+    return session;
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    const payload = JSON.stringify({ id, method, params });
+    return new Promise((done, fail) => {
+      this.pending.set(id, { resolve: done, reject: fail });
+      this.socket.send(payload);
+    });
+  }
+
+  on(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  enableDiagnostics() {
+    this.on((message) => {
+      if (message.method === 'Runtime.exceptionThrown') {
+        const details = message.params.exceptionDetails || {};
+        const text = (details.exception && (details.exception.description || details.exception.value)) || details.text;
+        this.pageErrors.push(String(text || 'unknown page error'));
+      }
+      if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+        this.consoleErrors.push(message.params.args.map((arg) => arg.value || arg.description || '').join(' '));
+      }
+      if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') {
+        this.consoleErrors.push(message.params.entry.text);
+      }
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) {
+      const details = result.exceptionDetails;
+      throw new Error((details.exception && (details.exception.description || details.exception.value)) || details.text);
+    }
+    return result.result.value;
+  }
+
+  waitForEvent(method) {
+    return new Promise((done) => {
+      const off = this.on((message) => {
+        if (message.method !== method) return;
+        off();
+        done(message.params);
+      });
+    });
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch (err) {
+      /* ignore */
+    }
+  }
+}
+
+async function createPageTarget(port) {
+  const response = await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' });
+  if (!response.ok) throw new Error('failed to create page target: ' + response.status);
+  const target = await response.json();
+  return target.id;
+}
+
+async function withTimeout(promise, ms, label) {
+  let timer = null;
+  const timeout = new Promise((_, fail) => {
+    timer = setTimeout(() => fail(new Error(label + ' timed out after ' + ms + 'ms')), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function waitForExpression(session, expression, label, timeoutMs = BOOT_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      if (await session.evaluate(expression)) return;
+    } catch (err) {
+      lastError = err;
+    }
+    await delay(100);
+  }
+  throw new Error('timed out waiting for ' + label + (lastError ? ': ' + lastError.message : ''));
+}
+
+const GROWTH_SERIES_CHART = 'document.querySelector(\'[data-cf-widget-id=growthRatingChart]\')';
+const SERIES_CHIPS = GROWTH_SERIES_CHART + '.querySelectorAll(\'.cf-chip-btn[aria-pressed]\')';
+
+function sel(selector) {
+  return 'document.querySelector(' + JSON.stringify(selector) + ')';
+}
+
+// 真实扩展里走 chrome.storage.local；离线测试页没有扩展上下文，
+// settings.js 会退回到 localStorage，这里两种都读，保证同一个断言两处都成立。
+async function readSettings(session) {
+  return session.evaluate([
+    '(() => {',
+    '  const key = "cf_analytics_settings";',
+    '  const storage = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;',
+    '  if (storage) {',
+    '    return new Promise((done) => storage.get(key, (result) => done(result && result[key] ? result[key] : null)));',
+    '  }',
+    '  const raw = window.localStorage.getItem(key);',
+    '  return raw ? JSON.parse(raw) : null;',
+    '})()',
+  ].join('\n'));
+}
+
+// 模拟数据都在最近 90 天内，默认周期（last90）可能为空，这里切到 all 再断言。
+async function selectAllPeriod(session) {
+  await session.evaluate([
+    '(() => {',
+    '  const select = document.getElementById("cf-data-export-period");',
+    '  select.value = "all";',
+    '  select.dispatchEvent(new Event("change", { bubbles: true }));',
+    '})()',
+  ].join('\n'));
+  await delay(150);
+}
+
+// 主题表里存的是 css 颜色字符串，浏览器读回来是 rgb()，这里统一换算成比较用的形式。
+const THEME_BACKGROUND_HELPER = [
+  '(() => {',
+  '  window.backgroundOf = function (tokens) {',
+  '    const probe = document.createElement("div");',
+  '    probe.style.background = tokens.background;',
+  '    document.body.appendChild(probe);',
+  '    const color = getComputedStyle(probe).backgroundColor;',
+  '    probe.remove();',
+  '    return color;',
+  '  };',
+  '  return typeof window.backgroundOf;',
+  '})()',
+].join('\n');
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const checks = [];
+
+checks.push({ name: 'gallery boots and renders every widget', fn: async (session) => {
+  await waitForExpression(session, 'document.body.hasAttribute("data-gallery-ready")', 'gallery ready');
+  const rendered = await session.evaluate('document.querySelectorAll("[data-cf-widget-id]").length');
+  assert(rendered === WIDGET_COUNT, 'rendered ' + rendered + ' widgets, expected ' + WIDGET_COUNT);
+  const status = await session.evaluate('document.getElementById("gallery-status").getAttribute("data-state")');
+  assert(status === 'ready', 'gallery status is ' + status);
+}});
+
+checks.push({ name: 'every chart widget has a canvas', fn: async (session) => {
+  const canvases = await session.evaluate('document.querySelectorAll("[data-cf-widget-id] canvas").length');
+  const widgets = await session.evaluate('document.querySelectorAll("[data-cf-widget-id]").length');
+  assert(canvases >= Math.floor(widgets * 0.9), 'only ' + canvases + ' canvases for ' + widgets + ' widgets');
+}});
+
+checks.push({ name: 'settings modal opens, is flat, and closes via cancel', fn: async (session) => {
+  await session.evaluate(sel('#cf-settings-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-settings-modal'), 'settings modal');
+  const shape = await session.evaluate([
+    '(() => {',
+    '  const dialog = document.querySelector("#cf-settings-modal [role=dialog]");',
+    '  const style = getComputedStyle(dialog);',
+    '  return {',
+    '    radius: style.borderTopLeftRadius,',
+    '    shadow: style.boxShadow,',
+    '    borderTop: style.borderTopWidth,',
+    '    langOptions: document.querySelectorAll("#cf-language-select option").length,',
+    '    themeOptions: document.querySelectorAll("#cf-theme-select option").length',
+    '  };',
+    '})()',
+  ].join('\n'));
+  assert(shape.radius === '0px', 'settings modal radius is ' + shape.radius);
+  assert(shape.shadow === 'none', 'settings modal has a shadow: ' + shape.shadow);
+  assert(shape.borderTop === '3px', 'settings modal top border is ' + shape.borderTop);
+  assert(shape.langOptions === 2, 'language options: ' + shape.langOptions);
+  assert(shape.themeOptions === 3, 'theme options: ' + shape.themeOptions);
+  await session.evaluate(sel('#cf-settings-cancel') + '.click()');
+  await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed');
+}});
+
+checks.push({ name: 'settings modal saves theme and language through the settings API', fn: async (session) => {
+  await session.evaluate(THEME_BACKGROUND_HELPER);
+  await session.evaluate(sel('#cf-settings-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-settings-modal'), 'settings modal');
+  await session.evaluate([
+    '(() => {',
+    '  document.getElementById("cf-theme-select").value = "dark";',
+    '  document.getElementById("cf-language-select").value = "zh";',
+    '  document.getElementById("cf-settings-save").click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after save');
+  const saved = await readSettings(session);
+  assert(saved, 'settings were not persisted');
+  assert(saved.theme === 'dark', 'saved theme is ' + saved.theme);
+  assert(saved.language === 'zh', 'saved language is ' + saved.language);
+  assert(Array.isArray(saved.widgetLayout) && saved.widgetLayout.length > 0, 'widgetLayout was dropped');
+  // 面板主题没有 data-* 标记，只能比对容器背景色与主题表里 dark 的背景是否一致。
+  const expectedBackground = await session.evaluate('backgroundOf(CFTheme.get("dark", false))');
+  await waitForExpression(
+    session,
+    'getComputedStyle(' + sel('#cf-analytics-wrapper') + ').backgroundColor === ' + JSON.stringify(expectedBackground),
+    'dashboard repaints with the dark theme',
+    8000,
+  );
+  await session.evaluate(sel('#cf-settings-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-settings-modal'), 'settings modal');
+  await session.evaluate([
+    '(() => {',
+    '  document.getElementById("cf-theme-select").value = "light";',
+    '  document.getElementById("cf-language-select").value = "en";',
+    '  document.getElementById("cf-settings-save").click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after reset');
+}});
+
+checks.push({ name: 'library modal lists every widget and closes from its close button', fn: async (session) => {
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');
+  await session.evaluate(sel('#cf-library-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-modal'), 'library modal');
+  const cards = await session.evaluate('document.querySelectorAll("[data-cf-library-card]").length');
+  assert(cards === WIDGET_COUNT, 'library shows ' + cards + ' cards, expected ' + WIDGET_COUNT);
+  const previews = await session.evaluate('document.querySelectorAll("[data-cf-library-preview]").length');
+  assert(previews === WIDGET_COUNT, 'library shows ' + previews + ' previews');
+  const canvases = await session.evaluate('document.querySelectorAll("[data-cf-library-preview] canvas").length');
+  assert(canvases > 0, 'library previews rendered no canvases');
+  await session.evaluate(sel('#cf-library-modal button') + '.click()');
+  await waitForExpression(session, '!' + sel('#cf-library-modal'), 'library modal closed by close button');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, '!' + sel('#cf-library-btn'), 'edit toolbar hidden');
+}});
+
+checks.push({ name: 'growth series chips toggle and persist', fn: async (session) => {
+  const count = await session.evaluate('(' + SERIES_CHIPS + ').length');
+  assert(count >= 2, 'growth chart has ' + count + ' series chips');
+  const beforePressed = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  await session.evaluate('(' + SERIES_CHIPS + ')[1].click()');
+  await delay(300);
+  const afterPressed = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  assert(beforePressed !== afterPressed, 'series chip state did not change');
+  const settings = await readSettings(session);
+  const saved = settings.growthRatingSeries || null;
+  assert(saved, 'growthRatingSeries was not persisted');
+  const values = Object.keys(saved).map((key) => saved[key]);
+  assert(values.indexOf(false) !== -1, 'persisted series has no hidden entry: ' + JSON.stringify(saved));
+  await session.evaluate('(' + SERIES_CHIPS + ')[1].click()');
+  await delay(300);
+  const restored = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  assert(restored === beforePressed, 'series chip did not restore');
+}});
+
+checks.push({ name: 'data export modal builds a preview and closes on Escape', fn: async (session) => {
+  await session.evaluate(sel('#cf-data-export-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-data-export-modal'), 'data export modal');
+  await selectAllPeriod(session);
+  const preview = await session.evaluate(sel('#cf-data-export-preview') + '.textContent');
+  assert(preview && preview.trim().length > 20, 'export preview is empty');
+  const downloadEnabled = await session.evaluate('!' + sel('#cf-data-export-download') + '.disabled');
+  assert(downloadEnabled, 'download button is disabled with data loaded');
+  const modalFlag = await session.evaluate(sel('#cf-data-export-modal [role=dialog]') + '.getAttribute("aria-modal")');
+  assert(modalFlag === 'true', 'export dialog aria-modal is ' + modalFlag);
+  await session.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await waitForExpression(session, '!' + sel('#cf-data-export-modal'), 'export modal closed on Escape');
+}});
+
+checks.push({ name: 'data export download produces one markdown file', fn: async (session) => {
+  await session.evaluate(sel('#cf-data-export-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-data-export-modal'), 'data export modal');
+  await selectAllPeriod(session);
+  const started = session.waitForEvent('Browser.downloadWillBegin');
+  await session.evaluate(sel('#cf-data-export-download') + '.click()');
+  const begin = await withTimeout(started, 10000, 'download start');
+  assert(/\.md$/i.test(begin.suggestedFilename || ''), 'unexpected download filename: ' + begin.suggestedFilename);
+  await session.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await waitForExpression(session, '!' + sel('#cf-data-export-modal'), 'export modal closed');
+}});
+
+checks.push({ name: 'page logged no console or runtime errors', fn: async (session) => {
+  const statusErrors = await session.evaluate([
+    '(() => {',
+    '  const problems = [];',
+    '  document.querySelectorAll("[data-state=error]").forEach((node) => problems.push(node.textContent));',
+    '  return problems;',
+    '})()',
+  ].join('\n'));
+  assert(statusErrors.length === 0, 'gallery error states: ' + statusErrors.join(' | '));
+  assert(session.pageErrors.length === 0, 'runtime errors: ' + session.pageErrors.join(' | '));
+  assert(session.consoleErrors.length === 0, 'console errors: ' + session.consoleErrors.join(' | '));
+}});
+
+async function run() {
+  const chrome = findChrome();
+  const jsonOutput = process.argv.includes('--json');
+  if (!chrome) {
+    console.log('SKIP e2e-gallery: no Chrome/Edge binary found (set CHROME_PATH to enable)');
+    return 2;
+  }
+  const profileDir = await mkdtemp(join(tmpdir(), 'cf-e2e-'));
+  const downloadDir = join(profileDir, 'downloads');
+  await mkdir(downloadDir, { recursive: true });
+  // CHROME_PATH 可覆盖浏览器位置；E2E_CHROME_ARGS 用来传入 CI 容器需要的额外参数（例如 --no-sandbox）。
+  const extraArgs = (process.env.E2E_CHROME_ARGS || '').split(/\s+/).filter(Boolean);
+  const child = spawn(chrome, [
+    '--headless=new',
+    ...extraArgs,
+    '--remote-debugging-port=0',
+    '--user-data-dir=' + profileDir,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--window-size=' + VIEWPORT_WIDTH + ',' + VIEWPORT_HEIGHT,
+    'about:blank',
+  ], { stdio: 'ignore' });
+
+  let exitCode = 0;
+  const results = [];
+  try {
+    const port = await waitForDevtoolsPort(profileDir, child);
+    const versionResponse = await fetch('http://127.0.0.1:' + port + '/json/version');
+    const version = await versionResponse.json();
+    const targetId = await createPageTarget(port);
+    const targetResponse = await fetch('http://127.0.0.1:' + port + '/json/list');
+    const targets = await targetResponse.json();
+    const page = targets.find((item) => item.id === targetId);
+    if (!page || !page.webSocketDebuggerUrl) throw new Error('page target has no debugger url');
+    const session = await CdpSession.connect(page.webSocketDebuggerUrl);
+    // Page.setDownloadBehavior 在无头模式里不派发 Browser.download* 事件，必须用 Browser 域并打开 eventsEnabled。
+  await session.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir, eventsEnabled: true }).catch(() => {});
+    await session.send('Runtime.enable');
+    await session.send('Log.enable');
+    await session.send('Page.enable');
+    const loaded = session.waitForEvent('Page.loadEventFired');
+    await session.send('Page.navigate', { url: GALLERY_URL });
+    await withTimeout(loaded, BOOT_TIMEOUT_MS, 'page load');
+
+    for (const item of checks) {
+      const startedAt = Date.now();
+      try {
+        await item.fn(session);
+        results.push({ name: item.name, ok: true, ms: Date.now() - startedAt });
+        if (!jsonOutput) console.log('PASS ' + item.name);
+      } catch (err) {
+        exitCode = 1;
+        results.push({ name: item.name, ok: false, ms: Date.now() - startedAt, error: err.message });
+        if (!jsonOutput) console.log('FAIL ' + item.name + '\n     ' + err.message);
+      }
+    }
+    session.close();
+  } catch (err) {
+    exitCode = 1;
+    results.push({ name: 'e2e boot', ok: false, error: err.message });
+    console.error('FAIL e2e boot: ' + err.message);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await delay(200);
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  }
+
+  if (jsonOutput) {
+    console.log(JSON.stringify({
+      chrome,
+      passed: results.filter((item) => item.ok).length,
+      failed: results.filter((item) => !item.ok).length,
+      results,
+    }, null, 2));
+  } else {
+    const passed = results.filter((item) => item.ok).length;
+    console.log('');
+    console.log(passed + '/' + results.length + ' gallery e2e checks passed');
+  }
+  return exitCode;
+}
+
+run().then((code) => {
+  process.exitCode = code;
+}, (err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

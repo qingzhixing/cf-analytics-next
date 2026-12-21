@@ -56,3 +56,11 @@
 - 新增测试 `tests/growth-rating-series.test.mjs`（纯逻辑 6 项）与 `tests/modals.test.mjs` 中三个控件库测试（工厂导出与 `ctx.*` 访问、模块自有 `open`/`close` 处理、无 DOM 环境下不崩）；`tests/theme.test.mjs` 的控件库断言改读新模块。
 - 验证：`node --test` 178/178；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 控件库冒烟 14/14（33 张控件卡、32 个预览画布、隐藏控件后出现“添加”、添加后仪表盘 32→33、重建后该控件显示“已在仪表盘”、关闭按钮与遮罩关闭、无 console error）与系列开关冒烟 9/9。
 - 教训：`const xxxApi = globalThis.CFXxx` 之类的模块引用必须写在文件顶部、首次使用之前，否则会触发 TDZ `Cannot access 'xxxApi' before initialization`，而且整页脚本静默失效（gallery 不加载、无界面报错）。
+
+## 浏览器回归：scripts/e2e-gallery.mjs
+
+- 拆分之后，单测只能看源码文本，而抽取期的真实故障（`closeSettingsModal is not defined`、`formatAxisSeconds is not defined`、`Assignment to constant variable`）全部只在浏览器里炸开。因此新增 `scripts/e2e-gallery.mjs`：零依赖，spawn headless Chrome/Edge（`CHROME_PATH` 覆盖路径，`E2E_CHROME_ARGS` 传容器参数），通过 CDP 打开 `dev/widget-gallery.html` 并真实驱动 DOM。
+- 9 项检查：gallery 启动与 33 个控件、每个图表控件都有 canvas、设置弹窗外观（零圆角 / 无阴影 / 3px 顶边）与取消关闭、保存后主题与语言写入存储且面板背景随之重绘、控件库 33 卡 + 预览画布 + 内置关闭按钮、难度趋势系列 chips 切换并落盘、数据导出预览 + Escape 关闭、真实 `.md` 下载完成、全程无 console/运行时错误。
+- 该脚本抓到了 Phase 3 遗留缺陷：`src/data-export-modal.js` 的 `reportTranslate` 用了未定义的 `i18n`，导出预览恒显示失败文案且下载/复制按钮被禁用。修法是遵守契约「模块不碰全局」——从 `ctx.i18n` 取翻译，content.js 注入 `i18n: { translate: (lang, key, params) => globalThis.CFI18n.translate(lang, key, params) }`，并在 `tests/modals.test.mjs` 加回归断言。
+- 环境事实（写死在脚本里，改动时注意）：`applyWrapperTheme` 只写内联样式与 CSS 变量、不写 `data-*` 属性，主题只能比对面板 computed 背景色；离线 gallery 没有 `chrome.storage`，设置落在 `localStorage` 的 `cf_analytics_settings`；`Page.setDownloadBehavior` 在无头模式不派发下载事件，必须用 `Browser.setDownloadBehavior` 且 `eventsEnabled: true`。
+- CI：`.github/workflows/tests.yml` 在 push main / PR 上跑单元测试与浏览器 e2e 两个 job；`release.yml` 的 build 在打包前也跑一遍 e2e。无浏览器时脚本以退出码 2 结束并打印 skip。

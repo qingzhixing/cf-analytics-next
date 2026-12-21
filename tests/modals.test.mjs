@@ -68,6 +68,14 @@ test('data export modal factory defers DOM work and tolerates missing state', ()
   assert.doesNotThrow(() => modal.close());
 });
 
+test('data export modal translates report keys through ctx.i18n instead of a global', () => {
+  const source = readFileSync(new URL('../src/data-export-modal.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('const i18n = ctx.i18n;'), 'modal must take i18n from ctx');
+  assert.ok(source.includes("i18n.translate(reportLanguageSelect.value"), 'report translation must use the ctx copy');
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.match(content, /i18n: \{ translate: function \(lang, key, params\)/);
+});
+
 test('both dialog modules load before content.js in the manifest and the widget gallery', () => {
   const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
   const scripts = manifest.content_scripts[0].js;

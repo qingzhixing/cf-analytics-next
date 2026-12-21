@@ -108,12 +108,27 @@ test('privacy policy matches actual permissions, storage, and contact', () => {
   assert.doesNotMatch(policy, /via GitHub or email/);
 });
 
+test('CI workflow runs unit tests and the offline gallery e2e on every push', () => {
+  const workflow = read('.github/workflows/tests.yml');
+  assert.match(workflow, /branches:\s*\n\s*- main/);
+  assert.match(workflow, /pull_request:/);
+  assert.match(workflow, /permissions:\s*\n\s+contents: read/);
+  assert.match(workflow, /node --test tests\/\*\.test\.mjs/);
+  assert.match(workflow, /node scripts\/e2e-gallery\.mjs/);
+  assert.match(workflow, /E2E_CHROME_ARGS: '--no-sandbox'/);
+  assert.match(workflow, /node --check "\$file"/);
+  const gallery = read('scripts/e2e-gallery.mjs');
+  assert.match(gallery, /process\.env\.E2E_CHROME_ARGS/);
+  assert.match(gallery, /process\.env\.CHROME_PATH/);
+});
+
 test('release workflow validates version, submits stable releases to AMO unless skipped, and publishes assets', () => {
   const workflow = read('.github/workflows/release.yml');
   assert.match(workflow, /tags:\s*\n\s*- 'v\*'/);
   assert.match(workflow, /secrets\.AMO_API_KEY/);
   assert.match(workflow, /secrets\.AMO_API_SECRET/);
   assert.match(workflow, /node --test tests\/\*\.test\.mjs/);
+  assert.match(workflow, /node scripts\/e2e-gallery\.mjs/, 'release build must run the offline gallery e2e before publishing');
   assert.match(workflow, /cp -R manifest\.json content\.js popup\.html popup\.js src lib icons _locales dist\/extension\//);
   assert.match(workflow, /web-ext@10\.10\.0 lint --source-dir dist\/extension/);
   assert.match(workflow, /web-ext@10\.10\.0 sign/);

@@ -1,0 +1,66 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run unit tests
+        shell: bash
+        run: node --test tests/*.test.mjs
+
+      - name: Syntax check every shipped script
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in content.js popup.js src/*.js scripts/*.mjs dev/*.js; do
+            node --check "$file"
+          done
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install a headless browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends chromium || sudo apt-get install -y --no-install-recommends chromium-browser
+          fi
+          command -v google-chrome || command -v chromium || command -v chromium-browser
+
+      - name: Run the offline gallery end-to-end checks
+        shell: bash
+        env:
+          # 无沙箱容器里 Chrome 需要 --no-sandbox；本机跑不需要。
+          E2E_CHROME_ARGS: '--no-sandbox'
+        run: node scripts/e2e-gallery.mjs

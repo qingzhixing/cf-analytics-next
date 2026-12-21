@@ -72,6 +72,12 @@ jobs:
             node --check "$file"
           done
 
+      - name: Run the offline gallery end-to-end checks
+        shell: bash
+        env:
+          E2E_CHROME_ARGS: '--no-sandbox'
+        run: node scripts/e2e-gallery.mjs
+
       - name: Stage extension files and build release archives
         shell: bash
         run: |

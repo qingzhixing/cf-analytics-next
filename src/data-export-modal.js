@@ -25,6 +25,7 @@
         const applySettings = ctx.applySettings;
         const downloadBlob = ctx.downloadBlob;
         const { getCalendarContext, resolveRange, generateReport } = ctx.dataExport;
+        const i18n = ctx.i18n;
 
         let cleanupRef = null;
 

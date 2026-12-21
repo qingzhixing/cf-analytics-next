@@ -609,6 +609,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 验证：`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 控件库冒烟 14/14、系列开关冒烟 9/9。
 - 未跑真实扩展页面与 Firefox/Edge 实机回归。
 
+### 11.42 浏览器回归 e2e 与导出弹窗 i18n 修复（2026-12-21，main 未发布）
+
+- 新增 `scripts/e2e-gallery.mjs`：零 npm 依赖，spawn headless Chrome/Edge 后用 CDP 打开离线 `dev/widget-gallery.html`，真实跑 9 项检查（33 控件与 canvas、设置弹窗外观与保存、控件库、系列 chips、导出预览与 Escape、真实 `.md` 下载、无 console/运行时错误）；`CHROME_PATH` 覆盖浏览器位置，`E2E_CHROME_ARGS` 传容器参数，无浏览器时退出码 2。
+- e2e 抓到真实缺陷：`src/data-export-modal.js` 的 `reportTranslate` 引用未定义的 `i18n`（抽离漏接），导出预览恒显示“生成报告失败/Unable to generate the report.”且下载、复制按钮被禁用；改为从 `ctx.i18n` 取翻译，content.js 注入 `i18n: { translate: ... }`，并加 `tests/modals.test.mjs` 回归断言。
+- 环境修正：主题只能比对面板 computed 背景色（`applyWrapperTheme` 不写 `data-*`）；下载事件必须用 `Browser.setDownloadBehavior` 并开 `eventsEnabled`（`Page.setDownloadBehavior` 在无头模式不派发事件）。
+- CI：新增 `.github/workflows/tests.yml`（push main / PR：单元测试 + 语法检查 + 浏览器 e2e 两个 job），`release.yml` 的 build 在打包前也跑一遍 e2e。
+- 验证：`node --test` 180/180；`node scripts/e2e-gallery.mjs` 9/9；`web-ext lint` 0 errors / 0 notices / 19 warnings。Firefox/Edge 实机仍未跑。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。

@@ -820,6 +820,7 @@
         normalizeLanguage: normalizeLanguage,
         applySettings: applySettings,
         downloadBlob: downloadBlob,
+        i18n: { translate: function (lang, key, params) { return globalThis.CFI18n.translate(lang, key, params); } },
         dataExport: { getCalendarContext: getCalendarContext, resolveRange: resolveRange, generateReport: generateReport },
     });
 
