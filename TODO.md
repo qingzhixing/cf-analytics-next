@@ -5,6 +5,11 @@
 
 当前没有暂缓或待确认事项。
 
+## 待办（商店上架，随 v1.3.3）
+
+- Chrome Web Store 与 Microsoft Edge Add-ons 的首次提交：文本、素材、权限说明、隐私披露与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，操作步骤与验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。两项都必须在各自后台手工创建 listing（两家 API 只能更新已存在的 listing），优先 Edge。
+- `assets/screenshot.png` 仍是 2026-12-17 的旧界面（无 KPI 顶栏、无 Edit layout/Export data），重拍 1280×800 的浅色与深色截图后再提交商店，构图清单见 `EDGE-STORE.md` 第 2.1 节。
+
 ## 待办（Phase 6 边界，见契约文档）
 
 - 离屏 PNG 导出编排的模块化：`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量仍是 content.js 内最高耦合的一簇；`chartRegistry` 的 `scopeOf` 已就位，可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。

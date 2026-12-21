@@ -10,7 +10,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.version, '1.3.2');
+  assert.equal(manifest.version, '1.3.3');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
@@ -79,7 +79,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.equal(metadata.version.license, 'MIT');
   for (const locale of ['en-US', 'zh-CN']) {
     assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
-    assert.match(metadata.version.release_notes[locale], /1\.3\.0/);
+    assert.match(metadata.version.release_notes[locale], /1\.3\.3/);
   }
   const notes = metadata.version.approval_notes;
   assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
@@ -91,7 +91,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
-  assert.match(notes, /cf-analytics-next-1\.3\.2-source\.zip/);
+  assert.match(notes, /cf-analytics-next-1\.3\.3-source\.zip/);
   assert.match(notes, /cf-analytics-next-cache/);
 });
 

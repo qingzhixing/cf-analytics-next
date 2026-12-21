@@ -24,4 +24,7 @@ node_modules/
 
 # Release staging
 dist/
+
+# Local smoke probes
+.smoke/
 web-ext-artifacts/
