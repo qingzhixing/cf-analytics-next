@@ -48,6 +48,8 @@
     const INCREMENTAL_PAGE_SIZE = 100;
     const MAX_INCREMENTAL_PAGES = 20;
     const CATALOG_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// 刚加载过的档案在 2 分钟内重复打开时不再打一次 API，避免翻页/刷新把 CF 的 call limit 打满。
+const PROFILE_TTL_MS = 2 * 60 * 1000;
     const darkModeQuery = typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
@@ -3151,12 +3153,106 @@
         return map;
     }
 
+    // Codeforces 在负载高时返回 429/503（偶尔 502），以及 JSON 里的 "Call limit exceeded"。
+    // 这些是瞬时错误：按指数退避重试一次即可救回，长期超出 call limit 时让上层回退到缓存。
+    const API_RETRY_DELAYS_MS = [1200, 3000];
+    const API_BUSY_STATUSES = [429, 502, 503, 504];
+
+    function apiError(message, extra) {
+        const error = new Error(message);
+        if (extra) Object.assign(error, extra);
+        return error;
+    }
+
+    function isRetryableApiFailure(error) {
+        if (!error) return false;
+        if (error.codeLikes === 'rate_limited') return false;
+        return error.retryable === true;
+    }
+
+    function apiErrorMessage(json) {
+        return json && json.comment ? String(json.comment) : 'Invalid response';
+    }
+
+    // 短窗口限流（例如 “Call limit exceeded. Try again in 0.5 minutes”）值得退避重试；
+    // per hour / per day 这类长窗口配额靠重试救不回来，直接交给缓存兜底。
+    function isRetryableApiComment(json) {
+        const comment = json && json.comment ? String(json.comment) : '';
+        if (/per (?:hour|day)/i.test(comment)) return false;
+        return /call limit exceeded|try again in|try again later|too many requests|temporarily unavailable/i.test(comment);
+    }
+
+    // 退避重试时把真实原因告诉用户，别让他们以为页面卡住了。
+    let apiRetryNoticeTimer = null;
+    function reportApiRetry(error, attempt, delayMs) {
+        const status = Number(error && error.status) || 0;
+        const message = status === 429
+            ? t('apiRateLimited', { status: status })
+            : t('apiBusy', { status: status || '?' });
+        console.warn('Codeforces API retry in ' + delayMs + 'ms (attempt ' + (attempt + 1) + ')', error && error.message);
+        if (typeof flashStatus !== 'function') return;
+        flashStatus(message, true);
+        if (apiRetryNoticeTimer) clearTimeout(apiRetryNoticeTimer);
+        apiRetryNoticeTimer = setTimeout(function () { apiRetryNoticeTimer = null; }, delayMs + 1000);
+    }
+
+    function isFreshProfile(record, now) {
+        const updatedAt = Number(record && record.updatedAt) || 0;
+        return updatedAt > 0 && (Number(now) || Date.now()) - updatedAt < PROFILE_TTL_MS;
+    }
+
+    function apiFailureMessage(err) {
+        const status = Number(err && err.status) || 0;
+        if (!status) return t('fetchError');
+        // 403 是 CF 对匿名 API 的封锁（通常是 IP 被临时限流），单独提示比笼统失败更有用。
+        if (status === 403) return t('apiRateLimited', { status: status });
+        if (status === 429) return t('apiRateLimited', { status: status });
+        return t('fetchError') + ' (HTTP ' + status + ')';
+    }
+
+    async function fetchApiJson(url, options) {
+        const opts = options || {};
+        const delays = Array.isArray(opts.retryDelays) ? opts.retryDelays : API_RETRY_DELAYS_MS;
+        const onRetry = typeof opts.onRetry === 'function' ? opts.onRetry : null;
+        const fetchImpl = typeof opts.fetchImpl === 'function' ? opts.fetchImpl : fetch;
+        const sleep = typeof opts.sleep === 'function' ? opts.sleep : function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); };
+        let attempt = 0;
+        for (;;) {
+            let failure = null;
+            try {
+                const response = await fetchImpl(url);
+                if (response && response.ok === false) {
+                    const status = Number(response.status) || 0;
+                    const busy = API_BUSY_STATUSES.indexOf(status) !== -1;
+                    failure = apiError('API Error: ' + status, { status: status, retryable: busy, rateLimited: status === 429 });
+                } else if (!response) {
+                    failure = apiError('API Error: empty response', { retryable: true, status: 0 });
+                } else {
+                    const json = await response.json().catch(function () { return null; });
+                    if (!json || json.status !== 'OK') {
+                        failure = apiError('API Error: ' + apiErrorMessage(json), { retryable: isRetryableApiComment(json), status: Number(response.status) || 200 });
+                    } else {
+                        return json;
+                    }
+                }
+            } catch (err) {
+                // 网络层错误（离线、DNS、连接重置）同样值得重试。
+                failure = err instanceof Error ? err : new Error(String(err));
+                failure.retryable = true;
+            }
+            if (!failure.retryable || attempt >= delays.length) throw failure;
+            if (onRetry) {
+                try { onRetry(failure, attempt, delays[attempt]); } catch (hookErr) { console.warn('API retry hook failed', hookErr); }
+            }
+            await sleep(delays[attempt]);
+            attempt += 1;
+        }
+    }
+
     async function fetchProblemset() {
-        const response = await fetch('https://codeforces.com/api/problemset.problems');
-        if (!response.ok) throw new Error('API Error: ' + response.status);
-        const json = await response.json();
-        if (!json || json.status !== 'OK' || !json.result || !Array.isArray(json.result.problems)) {
-            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        const json = await fetchApiJson('https://codeforces.com/api/problemset.problems', { onRetry: reportApiRetry });
+        if (!json.result || !Array.isArray(json.result.problems)) {
+            throw apiError('API Error: Invalid response');
         }
         const byContest = {};
         json.result.problems.forEach(function (problem) {
@@ -3177,11 +3273,9 @@
     }
 
     async function fetchContestList() {
-        const response = await fetch('https://codeforces.com/api/contest.list?gym=false');
-        if (!response.ok) throw new Error('API Error: ' + response.status);
-        const json = await response.json();
-        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
-            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
+        const json = await fetchApiJson('https://codeforces.com/api/contest.list?gym=false', { onRetry: reportApiRetry });
+        if (!Array.isArray(json.result)) {
+            throw apiError('API Error: Invalid response');
         }
         const contests = [];
         json.result.forEach(function (contest) {
@@ -3438,33 +3532,21 @@
 
     // --- 数据获取与本地缓存 ---
     async function fetchAllStatus(handle) {
-        const response = await fetch('https://codeforces.com/api/user.status?handle=' + encodeURIComponent(handle));
-        if (!response.ok) throw new Error('API Error: ' + response.status);
-        const json = await response.json();
-        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
-            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
-        }
+        const json = await fetchApiJson('https://codeforces.com/api/user.status?handle=' + encodeURIComponent(handle), { onRetry: reportApiRetry });
+        if (!Array.isArray(json.result)) throw apiError('API Error: Invalid response');
         return json.result;
     }
 
     async function fetchStatusPage(handle, from, count) {
         const url = 'https://codeforces.com/api/user.status?handle=' + encodeURIComponent(handle) + '&from=' + from + '&count=' + count;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('API Error: ' + response.status);
-        const json = await response.json();
-        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
-            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
-        }
+        const json = await fetchApiJson(url, { onRetry: reportApiRetry });
+        if (!Array.isArray(json.result)) throw apiError('API Error: Invalid response');
         return json.result;
     }
 
     async function fetchRatings(handle) {
-        const response = await fetch('https://codeforces.com/api/user.rating?handle=' + encodeURIComponent(handle));
-        if (!response.ok) throw new Error('API Error: ' + response.status);
-        const json = await response.json();
-        if (!json || json.status !== 'OK' || !Array.isArray(json.result)) {
-            throw new Error('API Error: ' + (json && json.comment ? json.comment : 'Invalid response'));
-        }
+        const json = await fetchApiJson('https://codeforces.com/api/user.rating?handle=' + encodeURIComponent(handle), { onRetry: reportApiRetry });
+        if (!Array.isArray(json.result)) throw apiError('API Error: Invalid response');
         return normalizeRatings(json.result);
     }
 
@@ -3549,7 +3631,7 @@
             console.error('Failed to load CF Data:', err);
             if (generation !== loadGeneration) return;
             endProgress();
-            renderErrorState(t('fetchError'), function () { loadInitial(); });
+            renderErrorState(apiFailureMessage(err), function () { loadInitial(); });
         }
     }
 
@@ -3669,7 +3751,7 @@
             sliceCache = { key: null, analytics: null };
             rebuildContestSessions();
             redrawCurrent().catch(function (renderErr) { console.error(renderErr); });
-            flashStatus(t('refreshFailed'), true);
+            flashStatus(err && Number(err.status) ? apiFailureMessage(err) : t('refreshFailed'), true);
         }
     }
 
@@ -3706,6 +3788,15 @@
             rebuildContestSessions();
             await redrawCurrent();
             if (generation !== loadGeneration) return;
+            if (isFreshProfile(cached, Date.now())) {
+                // 缓存足够新：直接用它，省掉一次必然带回同一份数据的 API 调用。
+                updateProgress(t('upToDate'), 1);
+                progressActive = false;
+                setControlsDisabled(false);
+                if (progressHideTimer) clearTimeout(progressHideTimer);
+                progressHideTimer = setTimeout(endProgress, 1500);
+                return;
+            }
             await checkForUpdates(cacheEntry, generation);
         } else {
             await fetchAllAndRender(generation);
@@ -3726,6 +3817,17 @@
         currentHandle = handle;
         await loadInitial();
     }
+
+    // 给 Node 单测留一个只读探针：脚本在 vm 里加载时 init() 会因缺少页面环境提前返回，
+    // 这些纯助手因此没有别的入口可测。
+    globalThis.__CF_INTERNALS__ = {
+        fetchApiJson: fetchApiJson,
+        isFreshProfile: isFreshProfile,
+        apiFailureMessage: apiFailureMessage,
+        isRetryableApiComment: isRetryableApiComment,
+        PROFILE_TTL_MS: PROFILE_TTL_MS,
+        API_RETRY_DELAYS_MS: API_RETRY_DELAYS_MS,
+    };
 
     if (globalThis.__CF_WIDGET_GALLERY__) {
         const buildAllWidgetLayout = function () {

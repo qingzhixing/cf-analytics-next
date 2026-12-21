@@ -617,6 +617,15 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - CI：新增 `.github/workflows/tests.yml`（push main / PR：单元测试 + 语法检查 + 浏览器 e2e 两个 job），`release.yml` 的 build 在打包前也跑一遍 e2e。
 - 验证：`node --test` 180/180；`node scripts/e2e-gallery.mjs` 9/9；`web-ext lint` 0 errors / 0 notices / 19 warnings。Firefox/Edge 实机仍未跑。
 
+### 11.43 Codeforces API 限流退避与本地缓存 TTL（2026-12-21，main 未发布）
+
+- 新增 `fetchApiJson(url, { onRetry, fetchImpl, sleep })`：HTTP 429/502/503/504、JSON `status: FAILED` 里的短窗口限流文案（`Call limit exceeded…Try again in N minutes`）以及网络层错误按 1.2s → 3s 退避重试两次；`per hour`/`per day` 的长窗口配额不重试，直接让上层用旧缓存并把失败抛出去。
+- 四个调用点（`problemset.problems`、`contest.list?gym=false`、`user.status`（全量与分页）、`user.rating`）全部改走该助手，解析逻辑不变。
+- 用户可见：退避时 `flashStatus` 显示具体原因（新增 `apiBusy`/`apiRateLimited` 中英文案），最终失败时错误卡片与 toast 带 HTTP 状态，403/429 单独提示限流。
+- 本地档案新增 2 分钟 TTL（`PROFILE_TTL_MS`）：2 分钟内重复打开同一 handle 直接用缓存并显示“已是最新数据”，不再多打 `user.status` + `user.rating`；目录缓存仍是 7 天（`CATALOG_TTL_MS`）。
+- 测试：新增 `tests/api-retry.test.mjs`（7 项），用 vm 载入全部依赖与 content.js，通过只读探针 `globalThis.__CF_INTERNALS__` 验证重试次数、放弃条件、TTL 与失败文案；全量 187/187，e2e 9/9。
+- 未在真实 Codeforces 上触发过限流（需要人为超配额），只验证了本地的重试逻辑与 UI 文案。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
