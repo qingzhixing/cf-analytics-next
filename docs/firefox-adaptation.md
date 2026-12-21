@@ -570,6 +570,12 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；Chrome 158 headless 离线 gallery 实测：1400px 视口（卡片 602px）用时轴 `0 s / 1000 s / … / 6000 s`、内存轴 `0 KB / 98 KB / … / 784 KB`；980px 视口用时轴 `0 s / 2000 s / 4000 s / 6000 s`；把两张卡片强制为 32% 宽度（242px）后用时轴 `0 s / 2000 s / 4000 s / 6000 s`、内存轴 `0 KB / 195 KB / 390 KB / 585 KB / 780 KB`，标签均不重叠。每个刻度一条虚线。
 - 未做：真实扩展页面与 Firefox/Edge 实机回归。
 
+### 11.37 v1.3.2 稳定版发布（2026-12-21，继续跳过 AMO）
+
+- 内容：manifest 由 `1.3.1` 升至 `1.3.2`，包含 11.36 的散点图横轴等距刻度、每刻度虚线竖线、刻度密度按卡片真实宽度自适应与整轴单一单位；其余界面与行为沿用 `v1.3.1`/`v1.3.0`。发布前仓库变量 `SKIP_AMO_SUBMIT` 仍为 `true`，`submit-amo` 与 AMO 隐私政策同步步骤跳过，只创建正式 GitHub Release；AMO listed 版本仍为待审核的 `v1.2.0`（版本 6888169）。
+- 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 离线 gallery 三种卡片宽度（602/392/242px）刻度与标签验证见 11.36。
+- 发布结果：2026-12-21T04:43:16Z 发布成功，run [50729946877](https://github.com/qingzhixing/cf-analytics-next/actions/runs/50729946877) 的 `build`/`publish` 均 success、`submit-amo` skipped，正式 GitHub Release <https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.2>；tag 对象 `68173f4e` → `4db3fa7`；`cf-analytics-next-1.3.2.zip` 491,905 B（SHA-256 `d1cbed69…baef915e`）、source zip 1,040,478 B（`46dadff2…9c6b45be7`），下载后 `sha256sum -c` 全部 OK。提交前用 `git hash-object` + `git update-index --cacheinfo` 强制刷新 `manifest.json` 索引，避免 11.35 的 stat 缓存问题，本次一次发布成功。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
