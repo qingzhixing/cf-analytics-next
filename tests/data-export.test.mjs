@@ -1696,14 +1696,18 @@ test('registers the study data export module in the manifest and widget gallery'
   const exportIndex = scripts.indexOf('src/data-export.js');
   assert.notEqual(exportIndex, -1, 'manifest must load src/data-export.js');
   assert.equal(exportIndex, scripts.indexOf('src/widget-previews.js') + 1);
-  assert.equal(scripts[exportIndex + 1], 'content.js');
+  assert.equal(scripts[exportIndex + 1], 'src/settings-modal.js');
+  assert.equal(scripts[exportIndex + 2], 'src/data-export-modal.js');
+  assert.equal(scripts[exportIndex + 3], 'content.js');
 
   const html = readFileSync(new URL('../dev/widget-gallery.html', import.meta.url), 'utf8');
   const galleryScripts = Array.from(html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g), match => match[1]);
   const galleryExportIndex = galleryScripts.indexOf('../src/data-export.js');
   assert.notEqual(galleryExportIndex, -1, 'gallery must load src/data-export.js');
   assert.equal(galleryExportIndex, galleryScripts.indexOf('../src/widget-previews.js') + 1);
-  assert.equal(galleryScripts[galleryExportIndex + 1], 'gallery-flag.js');
+  assert.equal(galleryScripts[galleryExportIndex + 1], '../src/settings-modal.js');
+  assert.equal(galleryScripts[galleryExportIndex + 2], '../src/data-export-modal.js');
+  assert.equal(galleryScripts[galleryExportIndex + 3], 'gallery-flag.js');
 });
 
 test('wires the export data button, dialog, clipboard, download, and i18n keys', () => {
@@ -1715,24 +1719,27 @@ test('wires the export data button, dialog, clipboard, download, and i18n keys',
   assert.doesNotMatch(source, /cf-lang-toggle/);
   assert.match(source, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
   assert.match(source, /deBtnTitle/);
-  assert.match(source, /overlay\.id = 'cf-data-export-modal'/);
-  assert.match(source, /dialog\.setAttribute\('role', 'dialog'\)/);
-  assert.match(source, /dialog\.setAttribute\('aria-modal', 'true'\)/);
-  assert.match(source, /overlay\.appendChild\(dialog\)/);
+  const modal = readFileSync(new URL('../src/data-export-modal.js', import.meta.url), 'utf8');
+  assert.match(source, /globalThis\.CFDataExportModal\.createDataExportModal\(/);
+  assert.match(modal, /overlay\.id = 'cf-data-export-modal'/);
+  assert.match(modal, /dialog\.setAttribute\('role', 'dialog'\)/);
+  assert.match(modal, /dialog\.setAttribute\('aria-modal', 'true'\)/);
+  assert.match(modal, /overlay\.appendChild\(dialog\)/);
   assert.match(source, /function openDataExportModal\(\)/);
   assert.match(source, /function closeDataExportModal\(\)/);
-  assert.match(source, /generateReport\(/);
-  assert.match(source, /const reportLanguageSelect = makeSelect\('cf-data-export-language'\);/);
-  assert.match(source, /reportLanguageSelect\.value = 'en';/);
-  assert.match(source, /\[\['en', 'deReportLanguageEnglish'\], \['zh', 'deReportLanguageChinese'\]\]/);
-  assert.match(source, /language: reportLanguageSelect\.value/);
-  assert.match(source, /translate: reportTranslate/);
+  assert.match(modal, /generateReport\(/);
+  assert.match(modal, /const reportLanguageSelect = makeSelect\('cf-data-export-language'\);/);
+  assert.match(modal, /reportLanguageSelect\.value = 'en';/);
+  assert.match(modal, /\[\['en', 'deReportLanguageEnglish'\], \['zh', 'deReportLanguageChinese'\]\]/);
+  assert.match(modal, /language: reportLanguageSelect\.value/);
+  assert.match(modal, /translate: reportTranslate/);
   assert.equal(source.includes('dePrompt'), false);
-  assert.match(source, /rebuildContestSessions\(\)/);
-  assert.match(source, /navigator\.clipboard\.writeText/);
-  assert.match(source, /document\.execCommand\('copy'\)/);
-  assert.match(source, /downloadBlob\(new Blob\(\[report\.markdown\]/);
-  assert.match(source, /event\.key === 'Escape'/);
+  assert.match(source, /rebuildContestSessions: function \(\) \{ return rebuildContestSessions\(\); \}/);
+  assert.match(modal, /rebuildContestSessions\(\)/);
+  assert.match(modal, /navigator\.clipboard\.writeText/);
+  assert.match(modal, /document\.execCommand\('copy'\)/);
+  assert.match(modal, /downloadBlob\(new Blob\(\[report\.markdown\]/);
+  assert.match(modal, /event\.key === 'Escape'/);
   assert.match(source, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(currentHandle \|\| 'profile'\) \+ '\.png'\);/);
 
   const requiredKeys = [

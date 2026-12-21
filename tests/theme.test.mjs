@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const theme = require('../src/theme.js');
+const settingsModal = readFileSync(new URL('../src/settings-modal.js', import.meta.url), 'utf8');
+const dataExportModal = readFileSync(new URL('../src/data-export-modal.js', import.meta.url), 'utf8');
 
 const expectedPalette = ['#ff867c', '#ff77a9', '#df78ef', '#b085f5', '#8e99f3', '#80d6ff', '#73e8ff', '#6ff9ff', '#64d8cb', '#98ee99', '#cfff95', '#ffff89', '#ffff8b', '#fffd61', '#ffd95b', '#ffa270'];
 
@@ -99,7 +101,7 @@ test('content.js renders flat charts from shared theme tokens', () => {
   assert.match(content, /drawLangStatsChart\(spec\.id, title, analytics \? analytics\.lang : \{\}, analytics \? analytics\.langDifficulty : \{\}, width\)/);
   assert.match(content, /interval: entries\.length <= 6 \? 0 : 'auto'/);
   assert.match(content, /rotate: entries\.length > 8 \? 28 : 0,/);
-  assert.match(content, /if \(progressActive\) return;/);
+  assert.match(dataExportModal, /if \(progressActive\(\)\) return;/);
   assert.match(content, /FLAT_COLORS\[index % FLAT_COLORS\.length\]/);
   assert.doesNotMatch(content, /isCompact/);
   assert.doesNotMatch(content, /orient: 'horizontal'/);
@@ -182,7 +184,7 @@ test('popup and page expose theme and language settings and content follows stor
   assert.match(content, /backgroundColor:\s*tokens\.background/);
   assert.match(content, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
   assert.match(content, /function openSettingsModal\(\)/);
-  assert.match(content, /overlay\.id = 'cf-settings-modal'/);
+  assert.match(settingsModal, /overlay\.id = 'cf-settings-modal'/);
   assert.doesNotMatch(content, /liteMode/);
   assert.doesNotMatch(content, /setPieLegendExportMode/);
 });
@@ -295,9 +297,10 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.doesNotMatch(content, /data-cf-setting-id/);
   assert.doesNotMatch(content, /cf-lang-toggle|localStorage/);
   assert.match(content, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
-  assert.match(content, /themeSelect\.id = 'cf-theme-select'/);
-  assert.match(content, /languageSelect\.id = 'cf-language-select'/);
-  assert.match(content, /saveBtn\.id = 'cf-settings-save'/);
+  assert.match(settingsModal, /themeSelect\.id = 'cf-theme-select'/);
+  assert.match(settingsModal, /languageSelect\.id = 'cf-language-select'/);
+  assert.match(settingsModal, /saveBtn\.id = 'cf-settings-save'/);
+  assert.match(content, /globalThis\.CFSettingsModal\.createSettingsModal\(/);
 
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });

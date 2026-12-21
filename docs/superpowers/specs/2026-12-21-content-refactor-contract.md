@@ -40,3 +40,11 @@
 - content.js 保留同名薄包装（委托 `chartAxis.*`），`xTicksAxisFormatter` 通过注入的格式化器对象选择单位（seconds/mib/kib/bytes/millis），不再闭包依赖 content.js 的 `formatAxis*` 包装。
 - 新测试 `tests/chart-axis.test.mjs` 以行为断言覆盖样式、轴合并、刻度数学（等距、单位锁定、宽度自适应、空数据）与格式化器映射；`tests/theme.test.mjs` 的散点断言改为验证 content.js 委托与包装存在。
 - 全量测试 164/164；Chrome 158 headless 离线 gallery 冒烟：33 控件渲染、两张散点图刻度/竖线/tooltip 与抽取前一致、无 console error。
+
+## Phase 3：设置弹窗与数据导出弹窗
+
+- 新增 `src/settings-modal.js`（UMD `globalThis.CFSettingsModal`，`createSettingsModal(ctx)` → `{ open, close }`）与 `src/data-export-modal.js`（UMD `globalThis.CFDataExportModal`，`createDataExportModal(ctx)` → `{ open, close }`），在 manifest.json 与 dev/widget-gallery.html 中排在 content.js 之前。
+- 状态仍由 content.js 单一持有：模块只拿到读取器（`getTheme`、`getCurrentLang`、`getCurrentSubmissions` 等）与写入钩子（`setCurrentLang`、`saveUserSettings`、`applySettings`、`downloadBlob`、`dataExport.*`）；content.js 保留 `openSettingsModal`/`closeSettingsModal`/`openDataExportModal`/`closeDataExportModal` 四个薄委托。
+- 抽取缺陷教训：DOM 构建代码迁移后仍有三处引用 content.js 作用域名字（`cancelBtn` 的 `closeSettingsModal`、`closeBtn` 的 `closeDataExportModal`、订阅回调里的 `settingsModalCleanup` 判断），以及一处把 ctx 读取器当变量赋值（`currentLang = nextLanguage` → `Assignment to constant variable`）。因此约定：**模块内事件处理必须绑定模块自己的 `open`/`close`；对共享状态的写入一律走 ctx 写入钩子，模块内不得给 ctx 读取器赋值。**
+- 测试：新增 `tests/modals.test.mjs`（工厂导出、DOM id 保留、不提前触达 DOM、ctx 读取状态、manifest/gallery 顺序）；`tests/data-export.test.mjs`、`tests/theme.test.mjs`、`tests/gallery.test.mjs`、`tests/release.test.mjs` 的源码断言改读新模块。
+- 验证：`node --test` 169/169；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 冒烟 16/16（设置弹窗打开/保存/主题与语言写入本地存储/`widgetLayout` 保留、导出弹窗 role+aria、Escape 关闭、无 console error）。

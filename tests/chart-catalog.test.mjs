@@ -178,6 +178,8 @@ test('manifest loads helper modules before content.js', () => {
         'src/chart-entries.js',
         'src/widget-previews.js',
         'src/data-export.js',
+        'src/settings-modal.js',
+        'src/data-export-modal.js',
         'content.js',
     ]);
 });
