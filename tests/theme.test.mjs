@@ -537,12 +537,10 @@ test('growth widgets split series into independent charts and weekly submissions
   assert.ok(content.includes('const chartPixelWidth = chartDom && chartDom.clientWidth ? chartDom.clientWidth : getChartInnerWidth(width);'));
   assert.ok(content.includes('function getChartInnerWidth(width) {'));
   assert.ok(content.includes('const formatX = xTicksAxisFormatter(xTicks.unit);'));
-  assert.ok(content.includes('function buildScatterTicks(dataArr, unit, chartWidth) {'));
-  assert.ok(content.includes("const tickUnit = unit === 'bytes' ? (max >= scale ? 'mib' : 'kib') : (max >= 1000 ? 'seconds' : 'millis');"));
-  assert.ok(content.includes('function xTicksAxisFormatter(unit) {'));
-  assert.ok(content.includes("if (unit === 'kib') return formatAxisKibibytes;"));
+  assert.ok(content.includes('const chartAxis = globalThis.CFChartAxis;'));
+  assert.ok(content.includes('function buildScatterTicks(dataArr, unit, chartWidth) { return chartAxis.buildScatterTicks(dataArr, unit, chartWidth); }'));
+  assert.ok(content.includes('return chartAxis.xTicksAxisFormatter(unit, {'));
   assert.ok(content.includes('axisLabel: { color: tokens.axis, formatter: formatX, interval: 0, hideOverlap: false, width: xTicks.width }'));
-  assert.ok(content.includes('const maxTicks = Math.max(2, Math.min(7, Math.floor(plot / minSlot)));'));
   assert.ok(content.includes('splitLine: { show: true, lineStyle: { color: tokens.split, type: \'dashed\' } }'));
   assert.ok(content.includes('min: xTicks.min,'));
   assert.ok(content.includes('max: xTicks.max,'));

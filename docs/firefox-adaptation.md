@@ -576,13 +576,21 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 离线 gallery 三种卡片宽度（602/392/242px）刻度与标签验证见 11.36。
 - 发布结果：2026-12-21T04:43:16Z 发布成功，run [50729946877](https://github.com/qingzhixing/cf-analytics-next/actions/runs/50729946877) 的 `build`/`publish` 均 success、`submit-amo` skipped，正式 GitHub Release <https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.2>；tag 对象 `68173f4e` → `4db3fa7`；`cf-analytics-next-1.3.2.zip` 491,905 B（SHA-256 `d1cbed69…baef915e`）、source zip 1,040,478 B（`46dadff2…9c6b45be7`），下载后 `sha256sum -c` 全部 OK。提交前用 `git hash-object` + `git update-index --cacheinfo` 强制刷新 `manifest.json` 索引，避免 11.35 的 stat 缓存问题，本次一次发布成功。
 
-### 11.38 设置写入串行化与 content.js 渐进拆分 Phase 1（2026-12-21，main 未发布）
+### 11.38 content.js 渐进拆分 Phase 1 后续：设置写入串行化（2026-12-21，main 未发布）
 
 - 问题：`src/settings.js` 的 `update(patch)` 原先是无队列的 async 读-合并-写；扩展存储存在延迟时，极快速连续调用可能都读取同一旧值，后写入者覆盖先写入者的 patch。
 - 实现：新增模块级 Promise 队列，`update()` 将 `applyUpdate(patch)` 排到队尾；用于续接队列的 Promise 吞掉上一棒 rejection，但每个调用方拿到的 Promise 仍保留自身成功/失败结果。legacy `localStorage` 分支、返回值、存储键 `cf_analytics_settings` 与数据 schema 均不变。
 - 回归测试：`tests/settings.test.mjs` 新增 5ms 延迟存储，并发提交 `{a:1}`、`{b:2}`、`{c:3}`，断言最终保存与最后一次返回值都包含 `base/a/b/c`。独立对照脚本移除队列后复现最终仅剩 `{"base":1,"c":3}`，当前实现得到 `{"base":1,"a":1,"b":2,"c":3}`。
 - 拆分契约：Phase 1 仅在 `docs/superpowers/specs/2026-12-21-content-refactor-contract.md` 约定状态由 `content.js` 单一持有、纯助手不接收 ctx、DOM 模块采用 `createX(ctx)`；本阶段没有移动 `content.js` 代码，没有改变 `CFWidgetGallery`、ECharts、离屏导出或布局行为。
 - 校验：`node --test tests/*.test.mjs` 157/157；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；未跑真实扩展页面与 Firefox/Edge 实机回归。
+
+### 11.39 content.js 渐进拆分 Phase 2：坐标轴助手试点（2026-12-21，main 未发布）
+
+- 抽取：新建 `src/chart-axis.js`（UMD，`globalThis.CFChartAxis`），移入 `getTooltipStyle`、`getTitleStyle`、`categoryAxis`、`valueAxis`、`buildScatterTicks`、`xTicksAxisFormatter`；manifest.json 与 dev/widget-gallery.html 在 content.js 之前加载。
+- content.js 保留同名薄包装委托 `chartAxis.*`；`xTicksAxisFormatter(unit, formatters)` 改为注入 seconds/mib/kib/bytes/millis 格式化器，不再闭包依赖 `formatAxis*` 包装。
+- 测试：新增 `tests/chart-axis.test.mjs`（7 个行为断言测试）；`tests/theme.test.mjs` 散点断言改为委托与包装存在；manifest/gallery/release 文件清单同步。
+- 验证：`node --test` 164/164；`node --check` 通过；Chrome 158 headless 离线 gallery 冒烟：33 控件渲染、performanceChart/memoryChart 刻度（`0 s…6000 s`、`0 KB…780 KB`）、虚线竖线、tooltip（`Solve Time: 14:28`、`Memory: 0.6 MiB`）与抽取前一致、无 console error。
+- 未跑真实扩展页面与 Firefox/Edge 实机回归。
 
 ## 12. 后续手动验收步骤（建议）
 

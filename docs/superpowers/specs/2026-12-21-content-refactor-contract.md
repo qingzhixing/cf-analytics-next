@@ -1,6 +1,6 @@
 # content.js 渐进拆分：ctx 契约（Phase 1）
 
-> 日期：2026-12-21。状态：仅完成 Phase 1 基础设施；尚未从 content.js 抽出新模块。
+> 日期：2026-12-21。状态：Phase 1 基础设施完成；Phase 2 已将坐标轴/提示框/散点刻度助手抽入 `src/chart-axis.js`（纯助手模块试点），content.js 仅保留薄包装。
 
 ## 目标与边界
 
@@ -33,3 +33,10 @@
 - settings.update 通过模块级 Promise 队列串行执行读-合并-写；legacy localStorage 分支与返回值语义不变。
 - 单次更新失败仍拒绝该调用方 Promise，但不会阻塞队列后续更新。
 - tests/settings.test.mjs 使用延迟存储并发提交三个 patch，断言最终状态包含全部 patch。
+
+## Phase 2 试点：src/chart-axis.js
+
+- 已从 content.js 抽出纯助手：`getTooltipStyle`、`getTitleStyle`、`categoryAxis`、`valueAxis`、`buildScatterTicks`、`xTicksAxisFormatter`；UMD 导出 `globalThis.CFChartAxis`，在 manifest.json 与 dev/widget-gallery.html 中排在 content.js 之前。
+- content.js 保留同名薄包装（委托 `chartAxis.*`），`xTicksAxisFormatter` 通过注入的格式化器对象选择单位（seconds/mib/kib/bytes/millis），不再闭包依赖 content.js 的 `formatAxis*` 包装。
+- 新测试 `tests/chart-axis.test.mjs` 以行为断言覆盖样式、轴合并、刻度数学（等距、单位锁定、宽度自适应、空数据）与格式化器映射；`tests/theme.test.mjs` 的散点断言改为验证 content.js 委托与包装存在。
+- 全量测试 164/164；Chrome 158 headless 离线 gallery 冒烟：33 控件渲染、两张散点图刻度/竖线/tooltip 与抽取前一致、无 console error。

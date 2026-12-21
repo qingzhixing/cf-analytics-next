@@ -1825,50 +1825,12 @@
     // --- 图表通用辅助 ---
     const chartGrid = { left: '3%', right: '4%', bottom: '3%', containLabel: true };
 
-    function getTooltipStyle(tokens) {
-        return {
-            backgroundColor: tokens.tooltipBg,
-            borderColor: tokens.tooltipBorder,
-            borderWidth: 1,
-            padding: [10, 15],
-            textStyle: { color: tokens.tooltipText },
-            extraCssText: 'border-radius: 0; box-shadow: none;'
-        };
-    }
-
-    function getTitleStyle(titleText, tokens, subtext) {
-        const style = {
-            text: titleText,
-            left: 10,
-            top: 0,
-            textStyle: { fontSize: 14, fontWeight: 'bold', color: tokens.title }
-        };
-        if (subtext) {
-            style.subtext = subtext;
-            style.subtextStyle = { color: tokens.muted, fontSize: 11 };
-            style.itemGap = 4;
-        }
-        return style;
-    }
-
-    function categoryAxis(tokens, extra) {
-        return Object.assign({
-            type: 'category',
-            axisLine: { lineStyle: { color: tokens.axis } },
-            axisTick: { show: false },
-            axisLabel: { color: tokens.axis }
-        }, extra || {});
-    }
-
-    function valueAxis(tokens, extra) {
-        return Object.assign({
-            type: 'value',
-            axisLine: { show: false },
-            axisTick: { show: false },
-            axisLabel: { color: tokens.axis },
-            splitLine: { lineStyle: { color: tokens.split } }
-        }, extra || {});
-    }
+    // --- 坐标轴与提示框 (CFChartAxis) ---
+    const chartAxis = globalThis.CFChartAxis;
+    function getTooltipStyle(tokens) { return chartAxis.getTooltipStyle(tokens); }
+    function getTitleStyle(titleText, tokens, subtext) { return chartAxis.getTitleStyle(titleText, tokens, subtext); }
+    function categoryAxis(tokens, extra) { return chartAxis.categoryAxis(tokens, extra); }
+    function valueAxis(tokens, extra) { return chartAxis.valueAxis(tokens, extra); }
 
     function initChartOn(dom) {
         if (!dom) return null;
@@ -2482,43 +2444,16 @@
         return Math.max(160, Math.round(card) - 56);
     }
 
-    // Evenly spaced axis ticks whose labels never overlap: the step is raised until
-    // every label fits in its share of a chart this wide, and the whole axis keeps
-    // one unit (seconds, or KB/MiB) so labels read consistently.
-    function buildScatterTicks(dataArr, unit, chartWidth) {
-        const values = dataArr.map(function (point) { return Number(point && point[0]); }).filter(function (value) { return Number.isFinite(value); });
-        const upper = values.length ? Math.max.apply(null, values) : 0;
-        const niceSteps = [1, 2, 5];
-        const pickStep = function (raw, fallback) {
-            if (!Number.isFinite(raw) || raw <= 0) return fallback;
-            const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
-            for (let index = 0; index < niceSteps.length; index++) {
-                const candidate = niceSteps[index] * magnitude;
-                if (candidate >= raw) return candidate;
-            }
-            return 10 * magnitude;
-        };
-        const scale = unit === 'bytes' ? 1024 * 1024 : 1000;
-        const atomic = unit === 'bytes' ? 1024 : 1000;
-        const plot = Math.max(100, (Number(chartWidth) || 320) - 70);
-        const minSlot = 64;
-        const maxTicks = Math.max(2, Math.min(7, Math.floor(plot / minSlot)));
-        let step = unit === 'bytes' ? Math.max(Math.round(pickStep(upper / maxTicks, atomic) / atomic) * atomic, atomic) : pickStep(upper / maxTicks, 1);
-        let max = Math.ceil(upper / step) * step;
-        if (max <= 0) max = step;
-        const steps = function () { return Math.round(max / step); };
-        while (steps() + 1 > maxTicks) { step *= 2; max = Math.ceil(upper / step) * step; }
-        while (steps() + 1 < 2) { step = step / 2; max = Math.ceil(upper / step) * step; }
-        const tickUnit = unit === 'bytes' ? (max >= scale ? 'mib' : 'kib') : (max >= 1000 ? 'seconds' : 'millis');
-        return { min: 0, max: max, interval: step, unit: tickUnit, count: steps() + 1, width: Math.max(40, Math.min(96, Math.floor(plot / Math.max(1, steps() + 1)) - 6)) };
-    }
+    function buildScatterTicks(dataArr, unit, chartWidth) { return chartAxis.buildScatterTicks(dataArr, unit, chartWidth); }
 
     function xTicksAxisFormatter(unit) {
-        if (unit === 'seconds') return formatAxisSeconds;
-        if (unit === 'mib') return formatAxisMebibytes;
-        if (unit === 'kib') return formatAxisKibibytes;
-        if (unit === 'bytes') return formatAxisBytes;
-        return formatAxisMillis;
+        return chartAxis.xTicksAxisFormatter(unit, {
+            seconds: formatAxisSeconds,
+            mib: formatAxisMebibytes,
+            kib: formatAxisKibibytes,
+            bytes: formatAxisBytes,
+            millis: formatAxisMillis
+        });
     }
 
     function drawScatterChart(id, titleText, dataArr, metric, width) {

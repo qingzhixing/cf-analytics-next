@@ -32,6 +32,7 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
     '../src/pie-merge.js',
     '../src/i18n.js',
     '../src/format.js',
+    '../src/chart-axis.js',
     '../src/chart-entries.js',
     '../src/widget-previews.js',
     '../src/data-export.js',
