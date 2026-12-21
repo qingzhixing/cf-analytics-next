@@ -81,6 +81,9 @@
     function getRatingColor(rating) { return textHelpers.getRatingColor(rating); }
     function formatDate(seconds) { return textHelpers.formatDate(seconds); }
     function formatClock(seconds) { return textHelpers.formatClock(seconds); }
+    function formatAxisMillis(value) { return textHelpers.formatAxisMillis(value); }
+    function formatAxisBytes(value) { return textHelpers.formatAxisBytes(value); }
+    function formatConsumedMillis(value) { return textHelpers.formatConsumedMillis(value); }
     function validRelativeSeconds(problem) { return textHelpers.validRelativeSeconds(problem); }
     function problemUrl(contestId, index) { return textHelpers.problemUrl(contestId, index); }
     function contestUrl(contestId) { return textHelpers.contestUrl(contestId); }
@@ -2471,6 +2474,8 @@
         const isMemory = metric === 'memory';
         const axisName = isMemory ? t('memory') : t('time');
         const color = isMemory ? '#64d8cb' : '#8e99f3';
+        const formatX = isMemory ? formatAxisBytes : formatAxisMillis;
+        const formatTip = isMemory ? formatAxisBytes : formatConsumedMillis;
         const chartDom = createChartContainer(id, width, '400px');
         const myChart = initChartOn(chartDom);
         if (!myChart) return;
@@ -2481,11 +2486,18 @@
                 trigger: 'item',
                 formatter: function (params) {
                     const item = params.data || [];
-                    return '<b>' + escapeHtml(item[2] || '') + '</b><br/>' + axisName + ': ' + item[0] + '<br/>' + t('rating') + ': ' + item[1];
+                    return '<b>' + escapeHtml(item[2] || '') + '</b><br/>' + axisName + ': ' + escapeHtml(formatTip(item[0])) + '<br/>' + t('rating') + ': ' + item[1];
                 }
             }),
-            grid: { left: '3%', right: '8%', bottom: '3%', top: 48, containLabel: true },
-            xAxis: Object.assign({}, valueAxis(tokens), { name: axisName, nameTextStyle: { color: tokens.muted }, splitLine: { show: false } }),
+            grid: { left: '3%', right: '8%', bottom: 28, top: 48, containLabel: true },
+            xAxis: Object.assign({}, valueAxis(tokens), {
+                name: axisName,
+                nameLocation: 'middle',
+                nameGap: 28,
+                nameTextStyle: { color: tokens.muted },
+                axisLabel: { color: tokens.axis, formatter: formatX, hideOverlap: true },
+                splitLine: { show: false }
+            }),
             yAxis: Object.assign({}, valueAxis(tokens), { name: t('rating'), nameTextStyle: { color: tokens.muted } }),
             series: [{
                 type: 'scatter',

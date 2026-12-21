@@ -20,7 +20,7 @@ test('format module builds a text helper set from injected translator and escape
     escapeHtml: value => String(value === null || value === undefined ? '' : value),
     translate: key => key,
   });
-  for (const name of ['formatDate', 'formatClock', 'validRelativeSeconds', 'problemUrl', 'contestUrl', 'getRatingColor', 'ratingBadgeHtml', 'problemRowHtml', 'deltaHtml']) {
+  for (const name of ['formatDate', 'formatClock', 'formatAxisMillis', 'formatAxisBytes', 'formatConsumedMillis', 'validRelativeSeconds', 'problemUrl', 'contestUrl', 'getRatingColor', 'ratingBadgeHtml', 'problemRowHtml', 'deltaHtml']) {
     assert.equal(typeof text[name], 'function', name);
   }
 });
@@ -50,6 +50,31 @@ test('formatDate and formatClock guard invalid values and format durations', () 
   assert.equal(formatClock(2147483647), '');
   assert.equal(formatClock(-1), '');
   assert.equal(formatClock('x'), '');
+});
+
+test('axis formatters switch units so long tick labels stay short', () => {
+  const { formatAxisMillis, formatAxisBytes } = makeText();
+  assert.equal(formatAxisMillis(0), '0 ms');
+  assert.equal(formatAxisMillis(540000), '540 s');
+  assert.equal(formatAxisMillis(1200000), '1200 s');
+  assert.equal(formatAxisMillis(-300), '-300 ms');
+  assert.equal(formatAxisMillis('bad'), '');
+  assert.equal(formatAxisBytes(0), '0 B');
+  assert.equal(formatAxisBytes(512 * 1024), '512 KB');
+  assert.equal(formatAxisBytes(1536 * 1024), '1.5 MiB');
+  assert.equal(formatAxisBytes(256 * 1024 * 1024), '256 MiB');
+  assert.equal(formatAxisBytes('bad'), '');
+});
+
+test('tooltip time values use the most readable unit', () => {
+  const { formatConsumedMillis } = makeText();
+  assert.equal(formatConsumedMillis(780), '780 ms');
+  assert.equal(formatConsumedMillis(1560), '1.6 s');
+  assert.equal(formatConsumedMillis(45900), '45.9 s');
+  assert.equal(formatConsumedMillis(185000), '3:05');
+  assert.equal(formatConsumedMillis(45900), '45.9 s');
+  assert.equal(formatConsumedMillis(3725000), '1:02:05');
+  assert.equal(formatConsumedMillis('bad'), '');
 });
 
 test('validRelativeSeconds accepts bounded non-negative seconds', () => {

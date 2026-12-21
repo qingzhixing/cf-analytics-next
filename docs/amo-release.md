@@ -130,7 +130,14 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `node --test tests/*.test.mjs`：153/153 通过；
 - `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（与 rc.4 相同）；
-- 说明：稳定版沿用 `v1.3.0-rc.4` 的运行时代码与界面改动；发布前按 `SKIP_AMO_SUBMIT=true` 设置仓库变量，`submit-amo` 与 AMO 隐私政策同步步骤按设计跳过，仅创建正式 GitHub Release；AMO 仍保持 1.2.0（版本 `6888169`）待审核，1.3.0 待其通过后按第 5 节手工补交。
+- 说明：稳定版沿用 `v1.3.0-rc.4` 的运行时代码与界面改动（其后的散点图横轴单位调整未包含在 `v1.3.0` 中，见下一节）；发布前按 `SKIP_AMO_SUBMIT=true` 设置仓库变量，`submit-amo` 与 AMO 隐私政策同步步骤按设计跳过，仅创建正式 GitHub Release；AMO 仍保持 1.2.0（版本 `6888169`）待审核，1.3.0 待其通过后按第 5 节手工补交。
+
+2026-12-21（`main` 未发布：散点图横轴自适应单位）：
+
+- `node --test tests/*.test.mjs`：155/155 通过；
+- `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
+- `web-ext lint`：0 errors / 0 notices / 19 warnings（与 `v1.3.0` 相同）；
+- 说明：运行时/内存散点图的横坐标原先直接显示毫秒与 KB 原值（如 `0 / 1000 / 2000 …`、`0 / 100,000 … 600,000`），右端刻度与轴名被裁切。现改为自适应单位：用时按 `ms`/`s`（`0 ms`、`1000 s`、`6000 s`），内存按 `B`/`KB`/`MiB`（`0 B`、`195.3 KB`、`1.5 MiB`），刻度加 `hideOverlap`；横轴标题改为居中置于轴下方（`nameLocation: 'middle'`、`nameGap: 28`），容器底部内边距固定 28px，轴名不再被裁；tooltip 复用同一套格式化（用时 `<1s` 毫秒、`1–59.9s` 一位小数秒、更长 `m:ss`/`h:mm:ss`；内存 B/KB/MiB）；`src/analytics.js` 内存点改为保存原始字节，`src/widget-previews.js` 与 `dev/gallery-data.js` 同步；中英文轴名为 `Solve Time`/`用时`、`Memory`/`内存`。Chrome 158 离线 gallery 验证两张散点图的刻度、轴名与 tooltip（含切换中文）；未跑真实扩展页面与 Firefox/Edge 实机。
 - 结果：tag 对象 `eabccb409f1b90ec20b2374516699abadee6fe8f` 指向提交 `56c43c95d3e074099db69c69957d3fcb833c682c`；Release run `50627004464` 成功（`build` 22s 与 `publish` 7s 通过，`submit-amo` 与 AMO 隐私政策步骤 skipped，无商店上传）；正式 GitHub Release 于 2026-12-20 12:47:05 UTC 发布；资产为 `cf-analytics-next-1.3.0.zip`（490,072 字节，SHA-256 `83227cf9c5ab6d6ba683c767918a6d638090bafe8a85f3d6ce44820eb6bb236f`）、`cf-analytics-next-1.3.0-source.zip`（1,024,657 字节，SHA-256 `44fc6a328a8b7e070b84d1d639d4815838719d2d5f969cd4d2ec7148f4bb52ea`）、`SHA256SUMS.txt`（195 字节，SHA-256 `5b3f734071be9dd6dcc8314c81b313a09e10b78bdbfba12f1d30886580afa657`）；AMO 仍为 1.2.0（版本 `6888169`，待审核）。
 
 测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20、11.21、11.22）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。

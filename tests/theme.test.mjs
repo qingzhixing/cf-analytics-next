@@ -532,6 +532,13 @@ test('growth widgets split series into independent charts and weekly submissions
   assert.ok(content.includes("if (growthSpecHasMetric(spec, 'max') && growthRatingMetricVisible(spec, 'max') && bucket.maxProblem && Number.isFinite(Number(bucket.maxProblem.rating))) {"));
   assert.match(content, /function growthTooltipFormatter\(buckets, tokens, spec\)/);
   assert.ok(content.includes('formatter: growthTooltipFormatter(buckets, tokens, spec)'));
+  assert.ok(content.includes("const formatX = isMemory ? formatAxisBytes : formatAxisMillis;"));
+  assert.ok(content.includes("const formatTip = isMemory ? formatAxisBytes : formatConsumedMillis;"));
+  assert.ok(content.includes('axisLabel: { color: tokens.axis, formatter: formatX, hideOverlap: true }'));
+  assert.ok(content.includes("axisName + ': ' + escapeHtml(formatTip(item[0]))"));
+  assert.ok(content.includes("nameLocation: 'middle'"));
+  assert.ok(content.includes('nameGap: 28'));
+  assert.ok(content.includes("grid: { left: '3%', right: '8%', bottom: 28, top: 48, containLabel: true }"));
   assert.match(content, /function drawGrowthChart\(spec, titleText, width\)/);
   assert.match(content, /const hasRating = growthSpecHasMetric\(spec, 'avg'\) \|\| growthSpecHasMetric\(spec, 'max'\);/);
   assert.match(content, /const hasCount = growthSpecHasMetric\(spec, 'solved'\) \|\| growthSpecHasMetric\(spec, 'submissions'\) \|\| growthSpecHasMetric\(spec, 'contests'\);/);

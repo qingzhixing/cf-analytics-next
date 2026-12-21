@@ -150,9 +150,9 @@ test('scatter, time-of-day, and fallback previews keep their sample data', () =>
   assert.equal(memory.yAxis.scale, true);
   assert.equal(memory.series[0].type, 'scatter');
   assert.equal(memory.series[0].symbolSize, 5);
-  assert.deepEqual(memory.series[0].data[0], [900, 12000]);
+  assert.deepEqual(memory.series[0].data[0], [900, 12288000]);
   const speed = api.buildWidgetPreviewOption({ kind: 'scatter' }, tokens);
-  assert.deepEqual(speed.series[0].data[0], [900, 12]);
+  assert.deepEqual(speed.series[0].data[0], [900, 12000]);
 
   const tod = api.buildWidgetPreviewOption({ kind: 'timeOfDay' }, tokens);
   assert.equal(tod.xAxis.data.length, 24);

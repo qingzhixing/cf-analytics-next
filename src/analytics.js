@@ -158,8 +158,7 @@
 
                     // Memory performance data
                     if (problem.rating && sub.memoryConsumedBytes !== undefined) {
-                        const memoryKB = Math.round(sub.memoryConsumedBytes / 1024);
-                        res.memoryPerformance.push([memoryKB, problem.rating, problem.name]);
+                        res.memoryPerformance.push([sub.memoryConsumedBytes, problem.rating, problem.name]);
                     }
 
                     // Points tracking

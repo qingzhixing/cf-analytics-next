@@ -135,10 +135,11 @@ test('processSubmissions aggregates all analytics without mutating the input arr
         [250, 1200, '200B'],
         [300, 1600, '300C'],
     ]);
+    // Memory points keep raw byte values; charts format them as KB/MiB.
     assert.deepEqual(res.memoryPerformance, [
-        [1024, 800, '100A'],
-        [2048, 1200, '200B'],
-        [4096, 1600, '300C'],
+        [1024 * 1024, 800, '100A'],
+        [2048 * 1024, 1200, '200B'],
+        [4096 * 1024, 1600, '300C'],
     ]);
     assert.deepEqual(res.movingAverage.map(item => item[1]), [800, 1000, 1200]);
     assert.deepEqual(res.tagAttemptsAvg, { dp: 3 });

@@ -43,6 +43,45 @@
             return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
         }
 
+        // Axis ticks for millisecond values, switching to seconds only for long runs.
+        function formatAxisMillis(value) {
+            const ms = Number(value);
+            if (!Number.isFinite(ms)) return '';
+            const abs = Math.abs(ms);
+            if (abs >= 10000) {
+                const seconds = Math.round(ms / 1000 * 10) / 10;
+                return (Number.isInteger(seconds) ? seconds : seconds.toFixed(1)) + ' s';
+            }
+            return Math.round(ms) + ' ms';
+        }
+
+        // Axis ticks for memory bytes: B below 1 KiB, KB below 1 MiB, MiB above.
+        function formatAxisBytes(value) {
+            const bytes = Number(value);
+            if (!Number.isFinite(bytes)) return '';
+            const abs = Math.abs(bytes);
+            const round = function (n) { return Math.round(n * 10) / 10; };
+            if (abs >= 1024 * 1024) return round(bytes / (1024 * 1024)) + ' MiB';
+            if (abs >= 1024) return round(bytes / 1024) + ' KB';
+            return Math.round(bytes) + ' B';
+        }
+
+        // Exact values for tooltips: milliseconds below one second, formatted time otherwise.
+        function formatConsumedMillis(value) {
+            const ms = Number(value);
+            if (!Number.isFinite(ms)) return '';
+            if (Math.abs(ms) < 1000) return Math.round(ms) + ' ms';
+            const totalSeconds = Math.round(ms / 1000);
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = totalSeconds % 60;
+            const mm = (m < 10 ? '0' : '') + m;
+            const ss = (s < 10 ? '0' : '') + s;
+            if (h > 0) return h + ':' + mm + ':' + ss;
+            if (m > 0) return m + ':' + ss;
+            return totalSeconds >= 60 ? totalSeconds + ' s' : (ms / 1000).toFixed(1) + ' s';
+        }
+
         function validRelativeSeconds(problem) {
             const rel = Number(problem && problem.relativeTimeSeconds);
             return Number.isFinite(rel) && rel >= 0 && rel < 2147483647 ? rel : null;
@@ -99,6 +138,9 @@
         return {
             formatDate: formatDate,
             formatClock: formatClock,
+            formatAxisMillis: formatAxisMillis,
+            formatAxisBytes: formatAxisBytes,
+            formatConsumedMillis: formatConsumedMillis,
             validRelativeSeconds: validRelativeSeconds,
             problemUrl: problemUrl,
             contestUrl: contestUrl,
