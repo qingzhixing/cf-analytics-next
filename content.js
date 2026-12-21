@@ -2470,28 +2470,47 @@
         });
     }
 
-    function buildScatterTicks(dataArr, unit) {
+    // Pixel width a widget card gives its chart canvas; widths 1/3, 1/2, 2/3 and
+    // full map to different card sizes, so tick density has to follow it.
+    function getChartInnerWidth(width) {
+        const panel = getDashboardEl();
+        const panelWidth = panel && panel.clientWidth ? panel.clientWidth : 1100;
+        const text = String(width || '100%');
+        const percent = text.indexOf('%') >= 0 ? parseFloat(text) : 100;
+        const ratio = Number.isFinite(percent) ? Math.min(1, Math.max(0.2, percent / 100)) : 1;
+        const card = panelWidth > 800 ? panelWidth * ratio : panelWidth;
+        return Math.max(160, Math.round(card) - 56);
+    }
+
+    // Evenly spaced axis ticks whose labels never overlap: the step is raised until
+    // every label fits in its share of a chart this wide, and the whole axis keeps
+    // one unit (seconds, or KB/MiB) so labels read consistently.
+    function buildScatterTicks(dataArr, unit, chartWidth) {
         const values = dataArr.map(function (point) { return Number(point && point[0]); }).filter(function (value) { return Number.isFinite(value); });
         const upper = values.length ? Math.max.apply(null, values) : 0;
-        const steps = [1, 2, 5];
+        const niceSteps = [1, 2, 5];
         const pickStep = function (raw, fallback) {
             if (!Number.isFinite(raw) || raw <= 0) return fallback;
             const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
-            for (let index = 0; index < steps.length; index++) {
-                const candidate = steps[index] * magnitude;
+            for (let index = 0; index < niceSteps.length; index++) {
+                const candidate = niceSteps[index] * magnitude;
                 if (candidate >= raw) return candidate;
             }
             return 10 * magnitude;
         };
         const scale = unit === 'bytes' ? 1024 * 1024 : 1000;
-        const targetTicks = 8;
         const atomic = unit === 'bytes' ? 1024 : 1000;
-        let step = unit === 'bytes' ? Math.max(Math.round(pickStep(upper / targetTicks, atomic) / atomic) * atomic, atomic) : pickStep(upper / targetTicks, 1);
+        const plot = Math.max(100, (Number(chartWidth) || 320) - 70);
+        const minSlot = 64;
+        const maxTicks = Math.max(2, Math.min(7, Math.floor(plot / minSlot)));
+        let step = unit === 'bytes' ? Math.max(Math.round(pickStep(upper / maxTicks, atomic) / atomic) * atomic, atomic) : pickStep(upper / maxTicks, 1);
         let max = Math.ceil(upper / step) * step;
         if (max <= 0) max = step;
-        while (max / step > targetTicks + 2) { step = pickStep(step * 1.5, step * 2); max = Math.ceil(upper / step) * step; }
+        const steps = function () { return Math.round(max / step); };
+        while (steps() + 1 > maxTicks) { step *= 2; max = Math.ceil(upper / step) * step; }
+        while (steps() + 1 < 2) { step = step / 2; max = Math.ceil(upper / step) * step; }
         const tickUnit = unit === 'bytes' ? (max >= scale ? 'mib' : 'kib') : (max >= 1000 ? 'seconds' : 'millis');
-        return { min: 0, max: max, interval: step, unit: tickUnit };
+        return { min: 0, max: max, interval: step, unit: tickUnit, count: steps() + 1, width: Math.max(40, Math.min(96, Math.floor(plot / Math.max(1, steps() + 1)) - 6)) };
     }
 
     function xTicksAxisFormatter(unit) {
@@ -2510,11 +2529,12 @@
         const axisName = isMemory ? t('memory') : t('time');
         const color = isMemory ? '#64d8cb' : '#8e99f3';
         const formatTip = isMemory ? formatAxisBytes : formatConsumedMillis;
-        const xTicks = buildScatterTicks(data, isMemory ? 'bytes' : 'millis');
-        const formatX = xTicksAxisFormatter(xTicks.unit);
         const chartDom = createChartContainer(id, width, '400px');
         const myChart = initChartOn(chartDom);
         if (!myChart) return;
+        const chartPixelWidth = chartDom && chartDom.clientWidth ? chartDom.clientWidth : getChartInnerWidth(width);
+        const xTicks = buildScatterTicks(data, isMemory ? 'bytes' : 'millis', chartPixelWidth);
+        const formatX = xTicksAxisFormatter(xTicks.unit);
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens),
@@ -2534,7 +2554,7 @@
                 min: xTicks.min,
                 max: xTicks.max,
                 interval: xTicks.interval,
-                axisLabel: { color: tokens.axis, formatter: formatX, interval: 0, hideOverlap: false, width: 76 },
+                axisLabel: { color: tokens.axis, formatter: formatX, interval: 0, hideOverlap: false, width: xTicks.width },
                 splitLine: { show: true, lineStyle: { color: tokens.split, type: 'dashed' } }
             }),
             yAxis: Object.assign({}, valueAxis(tokens), { name: t('rating'), nameTextStyle: { color: tokens.muted } }),

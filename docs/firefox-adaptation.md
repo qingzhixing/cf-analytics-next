@@ -564,9 +564,10 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 ### 11.36 散点图横轴等距刻度与每刻度竖线（2026-12-21，main 未发布）
 
 - 问题：`v1.3.1` 的散点图横轴由 ECharts 自动等分，刻度无规律（`0 ms / 200 ms / 400 ms / 600 ms / 800 ms / 1200 ms`），标签拥挤重叠，且 `splitLine` 关闭、没有可参照的竖直网格线。
-- 实现：`content.js` 新增 `buildScatterTicks(dataArr, unit)`（按 1/2/5 友好步长取约 8 个等距刻度，字节轴按 1024 对齐，返回 `{ min, max, interval, unit }`）与 `xTicksAxisFormatter(unit)`；`drawScatterChart` 的 `xAxis` 固定 `min/max/interval`，`axisLabel` 设 `interval: 0`、`hideOverlap: false`、`width: 76`，`splitLine` 打开并使用 `tokens.split` 颜色的虚线；整条轴锁定单一单位。
+- 实现：`content.js` 新增 `buildScatterTicks(dataArr, unit, chartWidth)`（按 1/2/5 友好步长取等距刻度，字节轴按 1024 对齐，返回 `{ min, max, interval, unit, count, width }`）与 `xTicksAxisFormatter(unit)`；`drawScatterChart` 的 `xAxis` 固定 `min/max/interval`，`axisLabel` 设 `interval: 0`、`hideOverlap: false`、`width: xTicks.width`，`splitLine` 打开并使用 `tokens.split` 颜色的虚线；整条轴锁定单一单位。
+- 窄卡片适配：刻度密度按卡片真实像素宽度计算（`getChartInnerWidth(width)` 先按面板宽度与控件宽度比例估算，容器创建后用 `chartDom.clientWidth` 精确取值），每格至少约 64px、最多 7 格，所以 1/3 宽卡片下会自动减少刻度（`0 s / 2000 s / 4000 s / 6000 s`），标签不再重叠也不再被 `hideOverlap` 丢弃。
 - 格式化：`src/format.js` 新增 `formatAxisSeconds`、`formatAxisKibibytes`、`formatAxisMebibytes`，并把 `formatAxisBytes` 的 MiB 阈值降到 512 KiB；`content.js` 顶部补上三个 `textHelpers` 包装（缺包装会导致 `ReferenceError` 与“Failed to load Codeforces data”）。
-- 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；Chrome 158 headless 离线 gallery 实测用时轴 `0 s / 1000 s / 2000 s / 3000 s / 4000 s / 5000 s / 6000 s`、内存轴 `0 KB / 98 KB / 196 KB / … / 784 KB`，每个刻度一条虚线。
+- 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；Chrome 158 headless 离线 gallery 实测：1400px 视口（卡片 602px）用时轴 `0 s / 1000 s / … / 6000 s`、内存轴 `0 KB / 98 KB / … / 784 KB`；980px 视口用时轴 `0 s / 2000 s / 4000 s / 6000 s`；把两张卡片强制为 32% 宽度（242px）后用时轴 `0 s / 2000 s / 4000 s / 6000 s`、内存轴 `0 KB / 195 KB / 390 KB / 585 KB / 780 KB`，标签均不重叠。每个刻度一条虚线。
 - 未做：真实扩展页面与 Firefox/Edge 实机回归。
 
 ## 12. 后续手动验收步骤（建议）
