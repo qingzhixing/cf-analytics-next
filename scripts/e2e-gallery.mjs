@@ -450,6 +450,10 @@ async function run() {
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-networking',
+    // GitHub Actions 容器（以及多数 CI 容器）缺少 /dev/shm 与共享内存，Chrome 会卡在
+    // 启动阶段而不写 DevToolsActivePort；下列参数是该环境的标准组合。
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
     '--window-size=' + VIEWPORT_WIDTH + ',' + VIEWPORT_HEIGHT,
     'about:blank',
   ], { stdio: 'ignore' });
