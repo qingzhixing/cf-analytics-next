@@ -5,13 +5,13 @@
 
 ## 1. 版本管理
 
-- 唯一版本源是 `manifest.json` 的 `version`（SemVer：MAJOR.MINOR.PATCH）；扩展代码和文档里不再维护第二份版本号。当前版本是 `1.3.1`。
-- 稳定 tag 为 `vX.Y.Z`，必须与 `manifest.json` 完全一致（如 `v1.2.0`）；发布候选 tag 为 `vX.Y.Z-rc.N`（N 为正整数，如 `v1.3.0-rc.4`），基准版本必须与 `manifest.json` 一致（`v1.3.0-rc.N` 时期 manifest 为 `1.3.0`，当前为 `1.3.1`），manifest 本身不写 `-rc` 后缀。资产文件名使用去掉前缀 v 的 tag 版本，例如 `cf-analytics-next-1.3.0-rc.4.zip`；稳定版则为 `cf-analytics-next-1.3.0.zip`。
+- 唯一版本源是 `manifest.json` 的 `version`（SemVer：MAJOR.MINOR.PATCH）；扩展代码和文档里不再维护第二份版本号。当前版本是 `1.3.2`。
+- 稳定 tag 为 `vX.Y.Z`，必须与 `manifest.json` 完全一致（如 `v1.2.0`）；发布候选 tag 为 `vX.Y.Z-rc.N`（N 为正整数，如 `v1.3.0-rc.4`），基准版本必须与 `manifest.json` 一致（`v1.3.0-rc.N` 时期 manifest 为 `1.3.0`，当前为 `1.3.2`），manifest 本身不写 `-rc` 后缀。资产文件名使用去掉前缀 v 的 tag 版本，例如 `cf-analytics-next-1.3.0-rc.4.zip`；稳定版则为 `cf-analytics-next-1.3.0.zip`。
 - 发布说明放在 `docs/releases/<tag>.md`（稳定版 `vX.Y.Z.md`，RC `vX.Y.Z-rc.N.md`）；工作流在文件存在时用它作为 GitHub Release 正文，否则使用 GitHub 自动生成说明。RC 建议写预发布说明，稳定版必须提供 `docs/releases/vX.Y.Z.md`（测试会检查）。
 - **RC 不触发任何商店上传**：`vX.Y.Z-rc.N` tag 只运行测试、语法检查、`web-ext lint`、构建 zip 并创建 GitHub prerelease；`submit-amo` job 与 AMO 隐私政策同步均被条件跳过，也不需要 AMO Secrets。Chrome/Edge 本就不在当前工作流中，RC 资产不得上传到商店。
 - 已发布到 GitHub 且被工作流使用过的 RC 或稳定 tag 都不要移动/复用（稳定版一旦提交到 AMO 更不可覆盖）；RC 验证发现问题时优先递增候选号（如 `v1.3.0-rc.4`），需要修代码时提交新提交后打新 RC；正式提交 AMO 后需要修改则递增版本号（如 `1.3.1` / `1.4.0`）。
 - 工作流文件必须已在远端 `main` 上才能由 tag 触发：先推送代码提交，再推送 tag。
-- 本 fork 使用独立发布线，从 `1.0.0` 开始；当前首次 Chrome/Edge 上架使用最新稳定版 `1.3.1`（此前为 `1.2.0`，AMO 仍待审核）（`v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3` 与 `v1.3.0-rc.4` 为候选；rc.3 包含 popup 设置中心与离屏导出，rc.4 将 popup 收敛为仅语言/主题、修复中文同步，并新增页头设置与扁平化 UI、KPI 分色与 2×4 放大、难度趋势系列开关；RC 资产不可用于上架，待 `1.3.0` 稳定后再按届时稳定版上架）。上游原作者的 Chrome Web Store listing（曾为 `2.4.1`）不属于本 fork，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 首次上架需新建自己的 listing（步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)）。同一 fork 的 AMO 稳定 tag 发布线与商店上架版本保持同一个稳定 `manifest.json` 版本；不要为了旧上游 listing 改低版本号，也不要让稳定 tag 与 manifest 不一致。
+- 本 fork 使用独立发布线，从 `1.0.0` 开始；当前首次 Chrome/Edge 上架使用最新稳定版 `1.3.2`（此前为 `1.3.1`、`1.2.0`，AMO 仍待审核）（`v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3` 与 `v1.3.0-rc.4` 为候选；rc.3 包含 popup 设置中心与离屏导出，rc.4 将 popup 收敛为仅语言/主题、修复中文同步，并新增页头设置与扁平化 UI、KPI 分色与 2×4 放大、难度趋势系列开关；RC 资产不可用于上架，待 `1.3.0` 稳定后再按届时稳定版上架）。上游原作者的 Chrome Web Store listing（曾为 `2.4.1`）不属于本 fork，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 首次上架需新建自己的 listing（步骤见 [Chrome/Edge 发布指南](chrome-edge-release.md)）。同一 fork 的 AMO 稳定 tag 发布线与商店上架版本保持同一个稳定 `manifest.json` 版本；不要为了旧上游 listing 改低版本号，也不要让稳定 tag 与 manifest 不一致。
 
 ## 2. 一次性准备
 
@@ -154,7 +154,15 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
 - `web-ext lint`：0 errors / 0 notices / 19 warnings（与 `v1.3.0` 相同）；
 - 说明：`v1.3.1` 的散点图横轴由 ECharts 自动等分，刻度间隔不均且标签拥挤（`0 ms / 200 ms / 400 ms / 600 ms / 800 ms / 1200 ms`），`splitLine` 关闭也没有竖直参照线。现改为按 1/2/5 友好步长取等距刻度（`content.js` 的 `buildScatterTicks`、`xTicksAxisFormatter`），刻度密度按卡片真实像素宽度自适应（每格约 64px、最多 7 格，窄卡片自动减刻度），`xAxis` 固定 `min/max/interval`，`axisLabel` 设 `interval: 0`、`hideOverlap: false`、`width: xTicks.width`，并在每个刻度画一条 `tokens.split` 颜色的虚线竖线；整条轴锁定单一单位（用时统一 `s`，内存统一 `KB`，跨 512 KiB 才整轴用 `MiB`），新增 `formatAxisSeconds`/`formatAxisKibibytes`/`formatAxisMebibytes`。Chrome 158 离线 gallery 验证：1400px 卡片（602px）用时轴 `0 s / 1000 s / … / 6000 s`、内存轴 `0 KB / 98 KB / … / 784 KB`；980px 视口用时轴 `0 s / 2000 s / 4000 s / 6000 s`；32% 窄卡片（242px）标签不重叠；每个刻度均有竖线；未跑真实扩展页面与 Firefox/Edge 实机。
-- 结果：待发布（当前 `main` 未打 tag，`SKIP_AMO_SUBMIT=true` 仍保留）。
+- 结果：已随稳定 `v1.3.2` 发布（2026-12-21，正式 GitHub Release，`SKIP_AMO_SUBMIT=true` 仍保留，未提交 AMO）。
+
+2026-12-21（稳定 `v1.3.2`，散点图横轴等距刻度与每刻度竖线；继续启用 `SKIP_AMO_SUBMIT=true`）：
+
+- `node --test tests/*.test.mjs`：156/156 通过；
+- `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
+- `web-ext lint`：0 errors / 0 notices / 19 warnings；
+- 说明：`v1.3.2` 只在上一个稳定版之上调整散点图横轴 —— 等距刻度、每个刻度一条虚线竖线、刻度密度按卡片真实宽度自适应、整轴单一单位；manifest 由 `1.3.1` 升至 `1.3.2`，其余界面与行为沿用 `v1.3.1`/`v1.3.0`；`SKIP_AMO_SUBMIT=true` 使 `submit-amo` 与 AMO 隐私政策同步跳过，只创建正式 GitHub Release；
+- 结果：待补充。
 
 测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20、11.21、11.22）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 

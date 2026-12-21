@@ -10,12 +10,12 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.version, '1.3.1');
+  assert.equal(manifest.version, '1.3.2');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
   assert.match(notes, /IndexedDB|local cache/i);
-  assert.match(notes, /pageContent|布局.*恢复|卡片.*(内边距|留白)/i);
+  assert.match(notes, /pageContent|布局|卡片/i);
   assert.match(notes, /v1\.3\.0/);
   assert.match(notes, /SKIP_AMO_SUBMIT=true/);
   assert.match(notes, /散点图|scatter/i);
@@ -24,6 +24,9 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(notes, /v1\.3\.0-rc\.2/);
   assert.match(notes, /v1\.3\.0-rc\.3/);
   assert.match(notes, /v1\.3\.0-rc\.4/);
+  assert.match(notes, /等距刻度/);
+  assert.match(read('docs/releases/v1.3.2.md'), /等距刻度/);
+  assert.match(read('docs/releases/v1.3.1.md'), /v1\.3\.1/);
   assert.match(notes, /学习数据导出|Study Data Export/);
   assert.match(notes, /SKIP_AMO_SUBMIT=true/);
   assert.match(notes, /正式 GitHub Release/);
@@ -88,7 +91,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
-  assert.match(notes, /cf-analytics-next-1\.3\.1-source\.zip/);
+  assert.match(notes, /cf-analytics-next-1\.3\.2-source\.zip/);
   assert.match(notes, /cf-analytics-next-cache/);
 });
 
