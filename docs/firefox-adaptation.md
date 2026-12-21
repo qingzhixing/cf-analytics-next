@@ -1,6 +1,6 @@
 # Firefox 适配知识库
 
-> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29）；随后恢复页头设置按钮（仅语言/主题，popup 保留），并把界面改为零圆角、无模糊阴影的扁平风格、8 项 KPI 分色（见 11.30）；随后把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行），并在题目难度趋势提供可记忆的平均/最高难度系列开关（见 11.31）；上述改动纳入 v1.3.0-rc.4 候选（见 11.32），并随 2026-12-20 的稳定 `v1.3.0` 发布为正式 GitHub Release（启用 `SKIP_AMO_SUBMIT=true`，跳过 AMO 提交与隐私政策同步，见 11.33）。2026-12-21 发布稳定 `v1.3.1`（散点图横轴自适应单位与轴标题居中，见 11.34、11.35），同样启用 `SKIP_AMO_SUBMIT=true`。Firefox 对 1.3.x 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
+> 状态：已实施并通过自动化测试与双浏览器 smoke 验证（Firefox 162.0.1 / Chrome 158.0.8127.108，2026-12-17）。2026-12-18 的三 Tab 新界面已提升 manifest 至 `1.2.0` 并作为 `v1.2.0-rc.1` 预发布，通过双浏览器 smoke（见 11.11）；随后主分支按反馈整合为周期数据/全局画像两 Tab（两 Tab 记录见 11.12），并继续调整选择记忆、单卡重绘与标签/弱点滚动饼图（两 Tab 交互的 Chrome smoke 见 11.13；单页控件仪表盘与编辑布局的 Chrome strict smoke 见 11.14；周成长拆分见 11.15；同行等高与控件库预览见 11.16；每题尝试次数/参赛类型分布拆分见 11.17；离线控件测试页与饼图尾部合并见 11.18；Rating 与表现时间轴悬浮与饼图 Other 图例明细见 11.19）。2026-12-19 当前单页控件仪表盘与最新交互已作为 `v1.2.0-rc.2` 预发布（仅 GitHub prerelease，不提交任何商店；验证与发布记录见 11.20）；随后 `v1.2.0-rc.3` 打包 content.js 四模块拆分与离线控件测试页状态修复，并已作为 GitHub prerelease 发布（见 11.21、11.22）；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（见 11.23），并纳入 v1.2.0-rc.4 候选；2026-12-19 已发布 v1.2.0-rc.4 与稳定 v1.2.0（AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，见 11.24）；2026-12-20 发布 v1.3.0-rc.1（学习数据导出）与 v1.3.0-rc.2（9 控件默认布局与默认英文，见 11.25–11.26），并将设置中心迁入工具栏 popup、把高清 PNG 导出改为离屏舞台（见 11.27），随后作为 v1.3.0-rc.3 候选（见 11.28）；rc.3 之后 `main` 上进一步将 popup 精简为仅语言与主题、把修改改为单次立即写入并补齐标题/链接文案，修复切换中文后页面栏目未同步的问题（见 11.29）；随后恢复页头设置按钮（仅语言/主题，popup 保留），并把界面改为零圆角、无模糊阴影的扁平风格、8 项 KPI 分色（见 11.30）；随后把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行），并在题目难度趋势提供可记忆的平均/最高难度系列开关（见 11.31）；上述改动纳入 v1.3.0-rc.4 候选（见 11.32），并随 2026-12-20 的稳定 `v1.3.0` 发布为正式 GitHub Release（启用 `SKIP_AMO_SUBMIT=true`，跳过 AMO 提交与隐私政策同步，见 11.33）。2026-12-21 发布稳定 `v1.3.1`（散点图横轴自适应单位与轴标题居中，见 11.34、11.35），同样启用 `SKIP_AMO_SUBMIT=true`；`v1.3.1` 之后 `main` 上把散点图横轴改为等距刻度、锁定单一单位并为每个刻度画出虚线竖线（见 11.36，尚未发布）。Firefox 对 1.3.x 界面的实机回归与 about:addons/AMO 后台最终确认仍待补（见第 11、12 节）。
 > 相关设计：`docs/superpowers/specs/2026-12-17-firefox-adaptation-design.md`
 > 实施计划：`docs/superpowers/plans/2026-12-17-firefox-adaptation.md`
 > AMO 发布指南：`docs/amo-release.md`
@@ -552,7 +552,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 实现：`src/format.js` 新增 `formatAxisMillis`（超过 10 秒改用整秒 `1000 s`，否则 `0 ms`）、`formatAxisBytes`（`B`/`KB`/`MiB`，一位小数）与 `formatConsumedMillis`（`<1s` 整数毫秒、`1–59.9s` 一位小数秒、更长 `m:ss`/`h:mm:ss`）；`content.js` 的 `drawScatterChart` 用 `formatX` 格式化刻度（加 `hideOverlap`）、`formatTip` 格式化 tooltip，并把横轴标题改为 `nameLocation: 'middle'`、`nameGap: 28` 居中放在轴下方，`grid` 底部内边距固定 28px 以保证轴名完整；`src/i18n.js` 轴名改为 `Solve Time`/`用时`、`Memory`/`内存`；`src/analytics.js` 的内存点改为保存原始字节，`src/widget-previews.js` 与 `dev/gallery-data.js` 同步改为字节/毫秒。
 - 校验：`node --test tests/*.test.mjs` 155/155；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 截图与 CDP 检查确认用时轴 `0 ms`/`1000 s`…`6000 s`、内存轴 `0 B`/`195.3 KB`/`390.6 KB`/`585.9 KB`/`781.3 KB`，`Solve Time` 与 `Memory` 轴名居中完整显示，tooltip 为 `Solve Time: 14:28`/`Memory: 592 KB`，切换中文后轴名变“用时”“内存”、tooltip 为“用时: 14:28 / 难度: 900”。
 - 未做：真实扩展页面（Codeforces 个人页）与 Firefox/Edge 实机回归。
-- 结果：该调整已纳入 2026-12-21 的稳定 `v1.3.1`（见 11.35）。
+- 结果：该调整已纳入 2026-12-21 的稳定 `v1.3.1`（见 11.35）；随后的等距刻度与每刻度竖线见 11.36。
 
 ### 11.35 v1.3.1 稳定版发布（2026-12-21，继续跳过 AMO）
 
@@ -560,6 +560,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 校验：`node --test tests/*.test.mjs` 155/155；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 验证两张散点图刻度、轴名与中英文 tooltip。
 - 未做：真实扩展页面与 Firefox/Edge 实机回归。
 - 发布结果：2026-12-21T02:16:05Z 发布成功，run [50712990101](https://github.com/qingzhixing/cf-analytics-next/actions/runs/50712990101) 的 `build`/`publish` 均 success、`submit-amo` skipped，正式 GitHub Release <https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.3.1>；tag 对象 `28cde9f0` → `76f5ee0`；`cf-analytics-next-1.3.1.zip` 490,604 B（SHA-256 `543b4219…9abb520`）、source zip 1,032,137 B（`bd1b721e…454a50a`）；首次 tag 因 `manifest.json` 未入提交而失败（run `50712787243`），补交后重打 tag 成功。
+
+### 11.36 散点图横轴等距刻度与每刻度竖线（2026-12-21，main 未发布）
+
+- 问题：`v1.3.1` 的散点图横轴由 ECharts 自动等分，刻度无规律（`0 ms / 200 ms / 400 ms / 600 ms / 800 ms / 1200 ms`），标签拥挤重叠，且 `splitLine` 关闭、没有可参照的竖直网格线。
+- 实现：`content.js` 新增 `buildScatterTicks(dataArr, unit)`（按 1/2/5 友好步长取约 8 个等距刻度，字节轴按 1024 对齐，返回 `{ min, max, interval, unit }`）与 `xTicksAxisFormatter(unit)`；`drawScatterChart` 的 `xAxis` 固定 `min/max/interval`，`axisLabel` 设 `interval: 0`、`hideOverlap: false`、`width: 76`，`splitLine` 打开并使用 `tokens.split` 颜色的虚线；整条轴锁定单一单位。
+- 格式化：`src/format.js` 新增 `formatAxisSeconds`、`formatAxisKibibytes`、`formatAxisMebibytes`，并把 `formatAxisBytes` 的 MiB 阈值降到 512 KiB；`content.js` 顶部补上三个 `textHelpers` 包装（缺包装会导致 `ReferenceError` 与“Failed to load Codeforces data”）。
+- 校验：`node --test tests/*.test.mjs` 156/156；`node --check` 通过；Chrome 158 headless 离线 gallery 实测用时轴 `0 s / 1000 s / 2000 s / 3000 s / 4000 s / 5000 s / 6000 s`、内存轴 `0 KB / 98 KB / 196 KB / … / 784 KB`，每个刻度一条虚线。
+- 未做：真实扩展页面与 Firefox/Edge 实机回归。
 
 ## 12. 后续手动验收步骤（建议）
 

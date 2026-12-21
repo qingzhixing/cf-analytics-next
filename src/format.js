@@ -55,13 +55,35 @@
             return Math.round(ms) + ' ms';
         }
 
-        // Axis ticks for memory bytes: B below 1 KiB, KB below 1 MiB, MiB above.
+        // Axis ticks locked to one unit so a single axis never mixes ms with s or KB with MiB.
+        function formatAxisSeconds(value) {
+            const seconds = Number(value) / 1000;
+            if (!Number.isFinite(seconds)) return '';
+            const rounded = Math.round(seconds * 10) / 10;
+            return (Number.isInteger(rounded) ? rounded : rounded.toFixed(1)) + ' s';
+        }
+
+        function formatAxisKibibytes(value) {
+            const kibibytes = Number(value) / 1024;
+            if (!Number.isFinite(kibibytes)) return '';
+            const rounded = Math.round(kibibytes * 10) / 10;
+            return (Number.isInteger(rounded) ? rounded : rounded.toFixed(1)) + ' KB';
+        }
+
+        function formatAxisMebibytes(value) {
+            const mebibytes = Number(value) / (1024 * 1024);
+            if (!Number.isFinite(mebibytes)) return '';
+            const rounded = Math.round(mebibytes * 10) / 10;
+            return (Number.isInteger(rounded) ? rounded : rounded.toFixed(1)) + ' MiB';
+        }
+
+        // Axis ticks for memory bytes: B below 1 KiB, KB below 512 KiB, MiB above.
         function formatAxisBytes(value) {
             const bytes = Number(value);
             if (!Number.isFinite(bytes)) return '';
             const abs = Math.abs(bytes);
             const round = function (n) { return Math.round(n * 10) / 10; };
-            if (abs >= 1024 * 1024) return round(bytes / (1024 * 1024)) + ' MiB';
+            if (abs >= 512 * 1024) return round(bytes / (1024 * 1024)) + ' MiB';
             if (abs >= 1024) return round(bytes / 1024) + ' KB';
             return Math.round(bytes) + ' B';
         }
@@ -139,7 +161,10 @@
             formatDate: formatDate,
             formatClock: formatClock,
             formatAxisMillis: formatAxisMillis,
+            formatAxisSeconds: formatAxisSeconds,
             formatAxisBytes: formatAxisBytes,
+            formatAxisKibibytes: formatAxisKibibytes,
+            formatAxisMebibytes: formatAxisMebibytes,
             formatConsumedMillis: formatConsumedMillis,
             validRelativeSeconds: validRelativeSeconds,
             problemUrl: problemUrl,

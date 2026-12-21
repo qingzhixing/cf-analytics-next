@@ -20,7 +20,7 @@ test('format module builds a text helper set from injected translator and escape
     escapeHtml: value => String(value === null || value === undefined ? '' : value),
     translate: key => key,
   });
-  for (const name of ['formatDate', 'formatClock', 'formatAxisMillis', 'formatAxisBytes', 'formatConsumedMillis', 'validRelativeSeconds', 'problemUrl', 'contestUrl', 'getRatingColor', 'ratingBadgeHtml', 'problemRowHtml', 'deltaHtml']) {
+  for (const name of ['formatDate', 'formatClock', 'formatAxisMillis', 'formatAxisSeconds', 'formatAxisBytes', 'formatAxisKibibytes', 'formatAxisMebibytes', 'formatConsumedMillis', 'validRelativeSeconds', 'problemUrl', 'contestUrl', 'getRatingColor', 'ratingBadgeHtml', 'problemRowHtml', 'deltaHtml']) {
     assert.equal(typeof text[name], 'function', name);
   }
 });
@@ -60,10 +60,24 @@ test('axis formatters switch units so long tick labels stay short', () => {
   assert.equal(formatAxisMillis(-300), '-300 ms');
   assert.equal(formatAxisMillis('bad'), '');
   assert.equal(formatAxisBytes(0), '0 B');
-  assert.equal(formatAxisBytes(512 * 1024), '512 KB');
+  assert.equal(formatAxisBytes(400 * 1024), '400 KB');
+  assert.equal(formatAxisBytes(512 * 1024), '0.5 MiB');
   assert.equal(formatAxisBytes(1536 * 1024), '1.5 MiB');
   assert.equal(formatAxisBytes(256 * 1024 * 1024), '256 MiB');
   assert.equal(formatAxisBytes('bad'), '');
+});
+
+test('axis unit helpers keep one unit per axis', () => {
+  const { formatAxisSeconds, formatAxisKibibytes, formatAxisMebibytes } = makeText();
+  assert.equal(formatAxisSeconds(0), '0 s');
+  assert.equal(formatAxisSeconds(6000000), '6000 s');
+  assert.equal(formatAxisSeconds(1500), '1.5 s');
+  assert.equal(formatAxisKibibytes(0), '0 KB');
+  assert.equal(formatAxisKibibytes(100352), '98 KB');
+  assert.equal(formatAxisKibibytes(1024), '1 KB');
+  assert.equal(formatAxisMebibytes(1024 * 1024), '1 MiB');
+  assert.equal(formatAxisMebibytes(1536 * 1024), '1.5 MiB');
+  assert.equal(formatAxisKibibytes('bad'), '');
 });
 
 test('tooltip time values use the most readable unit', () => {

@@ -82,7 +82,10 @@
     function formatDate(seconds) { return textHelpers.formatDate(seconds); }
     function formatClock(seconds) { return textHelpers.formatClock(seconds); }
     function formatAxisMillis(value) { return textHelpers.formatAxisMillis(value); }
+    function formatAxisSeconds(value) { return textHelpers.formatAxisSeconds(value); }
     function formatAxisBytes(value) { return textHelpers.formatAxisBytes(value); }
+    function formatAxisMebibytes(value) { return textHelpers.formatAxisMebibytes(value); }
+    function formatAxisKibibytes(value) { return textHelpers.formatAxisKibibytes(value); }
     function formatConsumedMillis(value) { return textHelpers.formatConsumedMillis(value); }
     function validRelativeSeconds(problem) { return textHelpers.validRelativeSeconds(problem); }
     function problemUrl(contestId, index) { return textHelpers.problemUrl(contestId, index); }
@@ -2467,6 +2470,38 @@
         });
     }
 
+    function buildScatterTicks(dataArr, unit) {
+        const values = dataArr.map(function (point) { return Number(point && point[0]); }).filter(function (value) { return Number.isFinite(value); });
+        const upper = values.length ? Math.max.apply(null, values) : 0;
+        const steps = [1, 2, 5];
+        const pickStep = function (raw, fallback) {
+            if (!Number.isFinite(raw) || raw <= 0) return fallback;
+            const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+            for (let index = 0; index < steps.length; index++) {
+                const candidate = steps[index] * magnitude;
+                if (candidate >= raw) return candidate;
+            }
+            return 10 * magnitude;
+        };
+        const scale = unit === 'bytes' ? 1024 * 1024 : 1000;
+        const targetTicks = 8;
+        const atomic = unit === 'bytes' ? 1024 : 1000;
+        let step = unit === 'bytes' ? Math.max(Math.round(pickStep(upper / targetTicks, atomic) / atomic) * atomic, atomic) : pickStep(upper / targetTicks, 1);
+        let max = Math.ceil(upper / step) * step;
+        if (max <= 0) max = step;
+        while (max / step > targetTicks + 2) { step = pickStep(step * 1.5, step * 2); max = Math.ceil(upper / step) * step; }
+        const tickUnit = unit === 'bytes' ? (max >= scale ? 'mib' : 'kib') : (max >= 1000 ? 'seconds' : 'millis');
+        return { min: 0, max: max, interval: step, unit: tickUnit };
+    }
+
+    function xTicksAxisFormatter(unit) {
+        if (unit === 'seconds') return formatAxisSeconds;
+        if (unit === 'mib') return formatAxisMebibytes;
+        if (unit === 'kib') return formatAxisKibibytes;
+        if (unit === 'bytes') return formatAxisBytes;
+        return formatAxisMillis;
+    }
+
     function drawScatterChart(id, titleText, dataArr, metric, width) {
         const tokens = getTheme();
         const data = Array.isArray(dataArr) ? dataArr : [];
@@ -2474,8 +2509,9 @@
         const isMemory = metric === 'memory';
         const axisName = isMemory ? t('memory') : t('time');
         const color = isMemory ? '#64d8cb' : '#8e99f3';
-        const formatX = isMemory ? formatAxisBytes : formatAxisMillis;
         const formatTip = isMemory ? formatAxisBytes : formatConsumedMillis;
+        const xTicks = buildScatterTicks(data, isMemory ? 'bytes' : 'millis');
+        const formatX = xTicksAxisFormatter(xTicks.unit);
         const chartDom = createChartContainer(id, width, '400px');
         const myChart = initChartOn(chartDom);
         if (!myChart) return;
@@ -2495,8 +2531,11 @@
                 nameLocation: 'middle',
                 nameGap: 28,
                 nameTextStyle: { color: tokens.muted },
-                axisLabel: { color: tokens.axis, formatter: formatX, hideOverlap: true },
-                splitLine: { show: false }
+                min: xTicks.min,
+                max: xTicks.max,
+                interval: xTicks.interval,
+                axisLabel: { color: tokens.axis, formatter: formatX, interval: 0, hideOverlap: false, width: 76 },
+                splitLine: { show: true, lineStyle: { color: tokens.split, type: 'dashed' } }
             }),
             yAxis: Object.assign({}, valueAxis(tokens), { name: t('rating'), nameTextStyle: { color: tokens.muted } }),
             series: [{

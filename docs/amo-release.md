@@ -148,6 +148,14 @@ node -e "const fs=require('fs'),c=require('crypto');console.log(c.createHash('sh
 - 说明：运行时/内存散点图的横坐标原先直接显示毫秒与 KB 原值（如 `0 / 1000 / 2000 …`、`0 / 100,000 … 600,000`），右端刻度与轴名被裁切。现改为自适应单位：用时按 `ms`/`s`（`0 ms`、`1000 s`、`6000 s`），内存按 `B`/`KB`/`MiB`（`0 B`、`195.3 KB`、`1.5 MiB`），刻度加 `hideOverlap`；横轴标题改为居中置于轴下方（`nameLocation: 'middle'`、`nameGap: 28`），容器底部内边距固定 28px，轴名不再被裁；tooltip 复用同一套格式化（用时 `<1s` 毫秒、`1–59.9s` 一位小数秒、更长 `m:ss`/`h:mm:ss`；内存 B/KB/MiB）；`src/analytics.js` 内存点改为保存原始字节，`src/widget-previews.js` 与 `dev/gallery-data.js` 同步；中英文轴名为 `Solve Time`/`用时`、`Memory`/`内存`。Chrome 158 离线 gallery 验证两张散点图的刻度、轴名与 tooltip（含切换中文）；未跑真实扩展页面与 Firefox/Edge 实机。
 - 结果：tag 对象 `eabccb409f1b90ec20b2374516699abadee6fe8f` 指向提交 `56c43c95d3e074099db69c69957d3fcb833c682c`；Release run `50627004464` 成功（`build` 22s 与 `publish` 7s 通过，`submit-amo` 与 AMO 隐私政策步骤 skipped，无商店上传）；正式 GitHub Release 于 2026-12-20 12:47:05 UTC 发布；资产为 `cf-analytics-next-1.3.0.zip`（490,072 字节，SHA-256 `83227cf9c5ab6d6ba683c767918a6d638090bafe8a85f3d6ce44820eb6bb236f`）、`cf-analytics-next-1.3.0-source.zip`（1,024,657 字节，SHA-256 `44fc6a328a8b7e070b84d1d639d4815838719d2d5f969cd4d2ec7148f4bb52ea`）、`SHA256SUMS.txt`（195 字节，SHA-256 `5b3f734071be9dd6dcc8314c81b313a09e10b78bdbfba12f1d30886580afa657`）；AMO 仍为 1.2.0（版本 `6888169`，待审核）。
 
+2026-12-21（`main` 未发布：散点图横轴等距刻度与每刻度竖线）：
+
+- `node --test tests/*.test.mjs`：156/156 通过；
+- `node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js`：通过；
+- `web-ext lint`：0 errors / 0 notices / 19 warnings（与 `v1.3.0` 相同）；
+- 说明：`v1.3.1` 的散点图横轴由 ECharts 自动等分，刻度间隔不均且标签拥挤（`0 ms / 200 ms / 400 ms / 600 ms / 800 ms / 1200 ms`），`splitLine` 关闭也没有竖直参照线。现改为按 1/2/5 友好步长取约 8 个等距刻度（`content.js` 的 `buildScatterTicks`、`xTicksAxisFormatter`），`xAxis` 固定 `min/max/interval`，`axisLabel` 设 `interval: 0`、`hideOverlap: false`、`width: 76`，并在每个刻度画一条 `tokens.split` 颜色的虚线竖线；整条轴锁定单一单位（用时统一 `s`，内存统一 `KB`，跨 512 KiB 才整轴用 `MiB`），新增 `formatAxisSeconds`/`formatAxisKibibytes`/`formatAxisMebibytes`。Chrome 158 离线 gallery 验证用时轴 `0 s / 1000 s / … / 6000 s`、内存轴 `0 KB / 98 KB / … / 784 KB`，每个刻度均有竖线；未跑真实扩展页面与 Firefox/Edge 实机。
+- 结果：待发布（当前 `main` 未打 tag，`SKIP_AMO_SUBMIT=true` 仍保留）。
+
 测试数量或 lint 基线变化时，同步更新 `docs/releases/vX.Y.Z.md` 与 `docs/firefox-adaptation.md` 11.1 及当前候选记录（如 11.20、11.21、11.22）。lint 出现任何 error 必须先修复；warning 需逐条确认。lint 输出和构建产物不要提交到仓库（`dist/` 与 `web-ext-artifacts/` 已忽略）。
 
 ## 4. 自动发布流程（推送 tag）
