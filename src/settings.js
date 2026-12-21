@@ -132,7 +132,17 @@
         return next;
     }
 
-    async function update(patch) {
+    // Serialize read-merge-write so rapid concurrent updates cannot interleave
+    // and lose patches. The queue swallows rejections for chaining only; the
+    // promise returned to each caller still rejects on its own failure.
+    let updateQueue = Promise.resolve();
+    function update(patch) {
+        const run = updateQueue.then(function () { return applyUpdate(patch); });
+        updateQueue = run.then(function () {}, function () {});
+        return run;
+    }
+
+    async function applyUpdate(patch) {
         if (!patch || typeof patch !== 'object') return load();
         if (!getStorageArea()) {
             const current = readLegacyLocal() || {};

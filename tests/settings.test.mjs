@@ -149,3 +149,32 @@ test('falls back to localStorage without extension storage and uses storage even
   unsubscribe();
   assert.equal((listeners.storage || []).length, 0);
 });
+
+function createDelayedExt(store, delayMs) {
+  const wait = (fn) => new Promise((resolve) => setTimeout(() => resolve(fn()), delayMs));
+  const local = {
+    get(key) {
+      return wait(() => {
+        const out = {};
+        if (Object.prototype.hasOwnProperty.call(store, key)) out[key] = store[key];
+        return out;
+      });
+    },
+    set(value) {
+      return wait(() => { Object.assign(store, value); });
+    },
+  };
+  return { storage: { local, onChanged: { addListener() {}, removeListener() {} } } };
+}
+
+test('serializes concurrent updates so rapid patches are not lost', async () => {
+  const store = { [STORAGE_KEY]: { base: 1 } };
+  const settings = loadSettings({ browser: createDelayedExt(store, 5) });
+  const results = await Promise.all([
+    settings.update({ a: 1 }),
+    settings.update({ b: 2 }),
+    settings.update({ c: 3 }),
+  ]);
+  assert.deepEqual(plain(store[STORAGE_KEY]), { base: 1, a: 1, b: 2, c: 3 });
+  assert.deepEqual(plain(results[2]), { base: 1, a: 1, b: 2, c: 3 });
+});
