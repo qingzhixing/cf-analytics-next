@@ -601,6 +601,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 验证：`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 冒烟 16/16（设置弹窗打开/保存/主题与语言写入本地存储/`widgetLayout` 保留、导出弹窗 role+aria、Escape 关闭、无 console error）。
 - 未跑真实扩展页面与 Firefox/Edge 实机回归。
 
+### 11.41 content.js 渐进拆分 Phase 4：难度趋势系列开关与控件库弹窗（2026-12-21，main 未发布）
+
+- 抽取：新建 `src/growth-rating-series.js`（纯逻辑：图例与 chip 状态推导）与 `src/library-modal.js`（控件库弹窗与预览图），manifest.json 与 dev/widget-gallery.html 均在 content.js 之前加载；content.js 由约 3883 行降到约 3781 行。
+- 契约：控件库模块持有自己的预览 ECharts 实例数组，`close()` 先 dispose 再移除遮罩；仪表盘布局状态仍只在 content.js，模块通过 `isOnDashboard`/`addWidget` 间接读写。
+- 测试：新增 `tests/growth-rating-series.test.mjs` 与 `tests/modals.test.mjs` 三个控件库测试；`tests/theme.test.mjs`、`tests/data-export.test.mjs`、`tests/chart-catalog.test.mjs`、`tests/gallery.test.mjs`、`tests/release.test.mjs` 的脚本顺序与源码断言同步；全量 178/178。
+- 验证：`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 控件库冒烟 14/14、系列开关冒烟 9/9。
+- 未跑真实扩展页面与 Firefox/Edge 实机回归。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。

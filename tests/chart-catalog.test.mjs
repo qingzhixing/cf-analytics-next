@@ -175,11 +175,13 @@ test('manifest loads helper modules before content.js', () => {
         'src/i18n.js',
         'src/format.js',
         'src/chart-axis.js',
+        'src/growth-rating-series.js',
         'src/chart-entries.js',
         'src/widget-previews.js',
         'src/data-export.js',
         'src/settings-modal.js',
         'src/data-export-modal.js',
+  'src/library-modal.js',
         'content.js',
     ]);
 });

@@ -41,10 +41,18 @@
 - 新测试 `tests/chart-axis.test.mjs` 以行为断言覆盖样式、轴合并、刻度数学（等距、单位锁定、宽度自适应、空数据）与格式化器映射；`tests/theme.test.mjs` 的散点断言改为验证 content.js 委托与包装存在。
 - 全量测试 164/164；Chrome 158 headless 离线 gallery 冒烟：33 控件渲染、两张散点图刻度/竖线/tooltip 与抽取前一致、无 console error。
 
-## Phase 3：设置弹窗与数据导出弹窗
 
 - 新增 `src/settings-modal.js`（UMD `globalThis.CFSettingsModal`，`createSettingsModal(ctx)` → `{ open, close }`）与 `src/data-export-modal.js`（UMD `globalThis.CFDataExportModal`，`createDataExportModal(ctx)` → `{ open, close }`），在 manifest.json 与 dev/widget-gallery.html 中排在 content.js 之前。
 - 状态仍由 content.js 单一持有：模块只拿到读取器（`getTheme`、`getCurrentLang`、`getCurrentSubmissions` 等）与写入钩子（`setCurrentLang`、`saveUserSettings`、`applySettings`、`downloadBlob`、`dataExport.*`）；content.js 保留 `openSettingsModal`/`closeSettingsModal`/`openDataExportModal`/`closeDataExportModal` 四个薄委托。
 - 抽取缺陷教训：DOM 构建代码迁移后仍有三处引用 content.js 作用域名字（`cancelBtn` 的 `closeSettingsModal`、`closeBtn` 的 `closeDataExportModal`、订阅回调里的 `settingsModalCleanup` 判断），以及一处把 ctx 读取器当变量赋值（`currentLang = nextLanguage` → `Assignment to constant variable`）。因此约定：**模块内事件处理必须绑定模块自己的 `open`/`close`；对共享状态的写入一律走 ctx 写入钩子，模块内不得给 ctx 读取器赋值。**
 - 测试：新增 `tests/modals.test.mjs`（工厂导出、DOM id 保留、不提前触达 DOM、ctx 读取状态、manifest/gallery 顺序）；`tests/data-export.test.mjs`、`tests/theme.test.mjs`、`tests/gallery.test.mjs`、`tests/release.test.mjs` 的源码断言改读新模块。
 - 验证：`node --test` 169/169；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 冒烟 16/16（设置弹窗打开/保存/主题与语言写入本地存储/`widgetLayout` 保留、导出弹窗 role+aria、Escape 关闭、无 console error）。
+
+## Phase 4：难度趋势系列开关与控件库弹窗
+
+- 新增纯逻辑模块 `src/growth-rating-series.js`（UMD `globalThis.CFGrowthRatingSeries`）：`normalize`、`isChart`、`isVisible`、`legendSelected`、`withKey`、`fromLegend`、`chipActive`、`chipKeyForDataKey`，不访问 DOM、存储或 echarts；content.js 的 `normalizeGrowthRatingSeries`、`growthRatingMetricVisible`、`growthLegendSelected`、`toggleGrowthRatingSeries` 等改为薄委托，图例标签仍由 content.js 注入。
+- 新增 DOM 模块 `src/library-modal.js`（UMD `globalThis.CFLibraryModal`，`createLibraryModal(ctx)` → `{ open, close }`）：控件库弹窗的 DOM 构建、每个控件的预览图与 ECharts 实例都留在模块内，`close()` 先 dispose 预览再移除遮罩。ctx 只暴露 `translate`、`getTheme`、`getChartCatalog`、`isOnDashboard`、`getSpecTitle`、`addWidget`、`createPreviewOptions`。
+- content.js 保留 `openLibraryModal`/`closeLibraryModal` 薄委托与 `previewOptions` 构建（沿用 `CFWidgetPreviews.createPreviewOptions` 的注入依赖），并删除已迁走的 `libraryPreviewCharts` 闭包变量。
+- 新增测试 `tests/growth-rating-series.test.mjs`（纯逻辑 6 项）与 `tests/modals.test.mjs` 中三个控件库测试（工厂导出与 `ctx.*` 访问、模块自有 `open`/`close` 处理、无 DOM 环境下不崩）；`tests/theme.test.mjs` 的控件库断言改读新模块。
+- 验证：`node --test` 178/178；`node --check` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；Chrome 158 headless 离线 gallery 控件库冒烟 14/14（33 张控件卡、32 个预览画布、隐藏控件后出现“添加”、添加后仪表盘 32→33、重建后该控件显示“已在仪表盘”、关闭按钮与遮罩关闭、无 console error）与系列开关冒烟 9/9。
+- 教训：`const xxxApi = globalThis.CFXxx` 之类的模块引用必须写在文件顶部、首次使用之前，否则会触发 TDZ `Cannot access 'xxxApi' before initialization`，而且整页脚本静默失效（gallery 不加载、无界面报错）。

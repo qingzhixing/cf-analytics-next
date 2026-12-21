@@ -54,6 +54,8 @@
 
     // --- 国际化 (i18n) 配置 ---
     const i18n = globalThis.CFI18n;
+    const growthRatingSeriesApi = globalThis.CFGrowthRatingSeries;
+
     let currentLang = 'en';
 
     function t(key, params) {
@@ -141,7 +143,6 @@
     let widgetLayout = [];
     let layoutEditing = false;
     let dragWidgetId = null;
-    let libraryPreviewCharts = [];
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
@@ -530,20 +531,7 @@
         toolbar.appendChild(resetBtn);
     }
 
-    function closeLibraryModal() {
-        disposeLibraryPreviews();
-        const existing = document.getElementById('cf-library-modal');
-        if (existing) existing.remove();
-    }
-
-    function disposeLibraryPreviews() {
-        libraryPreviewCharts.forEach(function (chart) {
-            try { chart.dispose(); } catch (err) { /* ignore */ }
-        });
-        libraryPreviewCharts = [];
-    }
-
-    // --- 控件预览（CFWidgetPreviews） ---
+    // --- 控件库弹窗（CFLibraryModal） ---
     const previewOptions = globalThis.CFWidgetPreviews.createPreviewOptions({
         translate: t,
         pieColors: pieColors,
@@ -551,106 +539,17 @@
         getRatingColor: getRatingColor,
     });
     function buildWidgetPreviewOption(spec, tokens) { return previewOptions.buildWidgetPreviewOption(spec, tokens); }
-
-    function createLibraryPreview(spec, host, tokens) {
-        if (spec.kind === 'unsolved') {
-            host.style.display = 'flex';
-            host.style.flexWrap = 'wrap';
-            host.style.alignContent = 'center';
-            host.style.justifyContent = 'center';
-            host.style.gap = '6px';
-            host.style.padding = '10px';
-            ['1873D', '1920E', '2004C', '2105F', '1975C', '2048E'].forEach(function (code) {
-                const chip = document.createElement('span');
-                chip.textContent = code;
-                chip.style.cssText = 'padding: 2px 7px; font-size: 0.78em; border: 1px solid ' + tokens.unsolvedBorder + '; background: ' + tokens.unsolvedBg + '; color: ' + tokens.unsolvedLink + ';';
-                host.appendChild(chip);
-            });
-            return;
-        }
-        const chart = echarts.init(host);
-        chart.setOption(buildWidgetPreviewOption(spec, tokens));
-        libraryPreviewCharts.push(chart);
-    }
-
-    function openLibraryModal() {
-        const existing = document.getElementById('cf-library-modal');
-        if (existing) {
-            disposeLibraryPreviews();
-            existing.remove();
-        }
-        const tokens = getTheme();
-        const overlay = document.createElement('div');
-        overlay.id = 'cf-library-modal';
-        overlay.style.cssText = 'position: fixed; inset: 0; background: ' + tokens.modalOverlay + '; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 20px;';
-        const modal = document.createElement('div');
-        modal.style.cssText = 'background: ' + tokens.modalBg + '; border: 1px solid ' + tokens.modalBorder + '; color: ' + tokens.modalText + '; border-radius: 0; padding: 20px; width: min(1120px, 100%); height: min(840px, calc(100vh - 40px)); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;';
-        const heading = document.createElement('h3');
-        heading.textContent = t('layoutLibrary');
-        heading.style.cssText = 'margin: 0 0 6px; font-size: 1.15em; flex: 0 0 auto;';
-        modal.appendChild(heading);
-        const hint = document.createElement('div');
-        hint.className = 'cf-muted';
-        hint.style.cssText = 'font-size: 0.85em; margin-bottom: 10px; flex: 0 0 auto;';
-        hint.textContent = t('libraryHint');
-        modal.appendChild(hint);
-        const list = document.createElement('div');
-        list.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; flex: 1 1 auto; padding: 2px;';
-        const previewQueue = [];
-        chartCatalog.forEach(function (spec) {
-            const onDashboard = layoutEntryIndex(spec.id) !== -1;
-            const row = document.createElement('div');
-            row.setAttribute('data-cf-library-card', spec.id);
-            row.style.cssText = 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.background + '; min-width: 0; box-sizing: border-box;';
-            const preview = document.createElement('div');
-            preview.setAttribute('data-cf-library-preview', spec.id);
-            preview.setAttribute('data-cf-preview-kind', spec.kind);
-            preview.style.cssText = 'height: 140px; width: 100%; min-width: 0; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; overflow: hidden; box-sizing: border-box;';
-            row.appendChild(preview);
-            const label = document.createElement('div');
-            label.textContent = getSpecTitle(spec);
-            label.style.cssText = 'font-size: 0.9em; font-weight: bold; line-height: 1.35; flex: 1 1 auto;';
-            row.appendChild(label);
-            if (layoutEntryIndex(spec.id) === -1) {
-                const addBtn = document.createElement('button');
-                addBtn.type = 'button';
-                addBtn.className = 'cf-chip-btn';
-                addBtn.textContent = t('widgetAdd');
-                addBtn.setAttribute('data-cf-library-add', spec.id);
-                addBtn.style.cssText = 'align-self: flex-start; padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.card + '; color: ' + tokens.modalText + '; cursor: pointer; border-radius: 0; font-size: 0.85em;';
-                addBtn.addEventListener('click', function () { addWidgetToLayout(spec.id); });
-                row.appendChild(addBtn);
-            } else {
-                const active = document.createElement('span');
-                active.className = 'cf-chip-btn';
-                active.setAttribute('data-cf-library-active', spec.id);
-                active.textContent = t('widgetOnDashboard');
-                active.style.cssText = 'align-self: flex-start; padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.background + '; color: ' + tokens.muted + '; border-radius: 0; font-size: 0.85em;';
-                row.appendChild(active);
-            }
-            list.appendChild(row);
-            previewQueue.push({ spec: spec, host: preview });
-        });
-        modal.appendChild(list);
-        const footer = document.createElement('div');
-        footer.style.cssText = 'display: flex; justify-content: flex-end; margin-top: 12px; flex: 0 0 auto;';
-        const closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.className = 'cf-chip-btn';
-        closeBtn.textContent = t('close');
-        closeBtn.style.cssText = 'padding: 5px 10px; border: 1px solid ' + tokens.border + '; background: ' + tokens.modalCancelBg + '; color: ' + tokens.modalCancelText + '; cursor: pointer; border-radius: 0; font-size: 0.85em;';
-        closeBtn.addEventListener('click', closeLibraryModal);
-        footer.appendChild(closeBtn);
-        modal.appendChild(footer);
-        overlay.appendChild(modal);
-        overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) closeLibraryModal();
-        });
-        document.body.appendChild(overlay);
-        previewQueue.forEach(function (entry) {
-            createLibraryPreview(entry.spec, entry.host, tokens);
-        });
-    }
+    const libraryModal = globalThis.CFLibraryModal.createLibraryModal({
+        translate: t,
+        getTheme: getTheme,
+        getChartCatalog: function () { return chartCatalog; },
+        isOnDashboard: function (id) { return layoutEntryIndex(id) !== -1; },
+        getSpecTitle: getSpecTitle,
+        addWidget: addWidgetToLayout,
+        createPreviewOptions: function () { return previewOptions; },
+    });
+    function closeLibraryModal() { libraryModal.close(); }
+    function openLibraryModal() { libraryModal.open(); }
 
     function addWidgetToLayout(id) {
         const spec = chartCatalog.byId[id];
@@ -1387,26 +1286,25 @@
     }
 
     function normalizeGrowthRatingSeries(raw) {
-        const source = raw && typeof raw === 'object' ? raw : {};
-        return { avg: source.avg !== false, max: source.max !== false };
+        return growthRatingSeriesApi.normalize(raw);
     }
 
     function growthRatingMetricVisible(spec, key) {
-        if (!spec || spec.id !== 'growthRatingChart') return true;
-        return growthRatingSeries[key] !== false;
+        return growthRatingSeriesApi.isVisible(growthRatingSeries, spec, key);
+    }
+
+    function metricLabels() {
+        return { avg: t('metricAvg'), max: t('metricMax') };
     }
 
     function growthLegendSelected(spec) {
-        if (!spec || spec.id !== 'growthRatingChart') return {};
-        const selected = {};
-        selected[t('metricAvg')] = growthRatingMetricVisible(spec, 'avg');
-        selected[t('metricMax')] = growthRatingMetricVisible(spec, 'max');
-        return selected;
+        return growthRatingSeriesApi.legendSelected(growthRatingSeries, spec, metricLabels());
     }
 
     function setGrowthRatingSeries(next) {
         const normalized = normalizeGrowthRatingSeries(next);
-        if (normalized.avg === (growthRatingSeries.avg !== false) && normalized.max === (growthRatingSeries.max !== false)) return false;
+        const current = normalizeGrowthRatingSeries(growthRatingSeries);
+        if (normalized.avg === current.avg && normalized.max === current.max) return false;
         growthRatingSeries = normalized;
         userSettings.growthRatingSeries = normalized;
         saveUserSettings();
@@ -1417,19 +1315,17 @@
         const card = document.getElementById('growthRatingChart');
         if (!card) return;
         card.querySelectorAll('[data-cf-chip-key]').forEach(function (btn) {
-            const dataKey = btn.getAttribute('data-cf-chip-key');
-            const key = dataKey === 'ratingSeriesAvg' ? 'avg' : (dataKey === 'ratingSeriesMax' ? 'max' : '');
+            const key = growthRatingSeriesApi.chipKeyForDataKey(btn.getAttribute('data-cf-chip-key'));
             if (!key) return;
-            const active = growthRatingSeries[key] !== false;
+            const active = growthRatingSeriesApi.chipActive(growthRatingSeries, key);
             btn.classList.toggle('cf-chip-active', active);
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
     }
 
     function toggleGrowthRatingSeries(key) {
-        if (key !== 'avg' && key !== 'max') return;
-        const next = { avg: growthRatingSeries.avg !== false, max: growthRatingSeries.max !== false };
-        next[key] = !next[key];
+        if (key !== growthRatingSeriesApi.AVG_KEY && key !== growthRatingSeriesApi.MAX_KEY) return;
+        const next = growthRatingSeriesApi.withKey(growthRatingSeries, key);
         if (!setGrowthRatingSeries(next)) return;
         redrawChartCard('growthRatingChart');
     }
@@ -1461,7 +1357,7 @@
             };
         }));
         appendControlHint(row, t('clickHint'));
-        if (!spec || spec.id !== 'growthRatingChart') return row;
+        if (!spec || spec.id !== growthRatingSeriesApi.CHART_ID) return row;
         const seriesRow = buildControlsRow();
         appendChipGroup(seriesRow, t('seriesLabel'), [
             ['avg', 'metricAvg'],
@@ -2478,11 +2374,8 @@
         });
         myChart.on('legendselectchanged', function (params) {
             if (spec.id !== 'growthRatingChart' || !params || !params.selected) return;
-            const next = {
-                avg: params.selected[t('metricAvg')] !== false,
-                max: params.selected[t('metricMax')] !== false
-            };
-            if (next.avg === growthRatingMetricVisible(spec, 'avg') && next.max === growthRatingMetricVisible(spec, 'max')) return;
+            const next = growthRatingSeriesApi.fromLegend(growthRatingSeries, spec, params, metricLabels());
+            if (!next) return;
             growthRatingSeries = next;
             userSettings.growthRatingSeries = next;
             saveUserSettings();

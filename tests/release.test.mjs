@@ -235,7 +235,7 @@ test('branding is renamed across runtime files and export filenames', () => {
   const currentFiles = [
     'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
     'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/settings.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
-    'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js',
+    'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js',
     'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {
