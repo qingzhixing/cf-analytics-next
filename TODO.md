@@ -5,7 +5,7 @@
 
 当前没有暂缓或待确认事项。
 
-## 待办（商店上架，随 v1.3.3）
+## 待办（商店上架）
 
 - Chrome Web Store 与 Microsoft Edge Add-ons 的首次提交：文本、素材、权限说明、隐私披露与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，操作步骤与验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。两项都必须在各自后台手工创建 listing（两家 API 只能更新已存在的 listing），优先 Edge。
 - `assets/screenshot.png` 仍是 2026-12-17 的旧界面（无 KPI 顶栏、无 Edit layout/Export data），重拍 1280×800 的浅色与深色截图后再提交商店，构图清单见 `EDGE-STORE.md` 第 2.1 节。
@@ -33,4 +33,5 @@
 - 浏览器回归 e2e 与导出弹窗 i18n 修复（2026-12-21，`v1.3.2` 之后 main 未发布）：新增 `scripts/e2e-gallery.mjs`（零 npm 依赖，直连 Chrome/Edge headless 的 CDP），打开 `dev/widget-gallery.html` 后真实驱动 DOM 跑 9 项检查——33 个控件与 canvas、设置弹窗外观与保存（主题/语言落盘 + 面板背景重绘）、控件库、难度趋势系列 chips、数据导出预览与真实 `.md` 下载、全程无 console/运行时错误；找不到浏览器时退出码 2 便于跳过，支持 `CHROME_PATH` 与 `E2E_CHROME_ARGS`（CI 容器传 `--no-sandbox`）。新增 `.github/workflows/tests.yml`（push main / PR 跑单元测试 + 语法检查 + 浏览器 e2e 两个 job），`release.yml` 的 build 在打包前也跑 e2e。e2e 立刻抓到真实缺陷：`src/data-export-modal.js` 抽离时漏接 `i18n`，导出预览恒显示“生成报告失败/Unable to generate the report.”且下载按钮变灰；改为从 `ctx.i18n` 取翻译（content.js 注入 `i18n: { translate: ... }`），并加 `tests/modals.test.mjs` 回归断言。另修正 e2e 的环境假设：主题只能按面板背景色比对（`applyWrapperTheme` 不写 data-*），下载事件必须用 `Browser.setDownloadBehavior` 并开 `eventsEnabled`。全量测试 180/180，e2e 9/9。
 - Codeforces API 限流退避与缓存 TTL（2026-12-21，`v1.3.2` 之后 main 未发布）：四个 API 调用（`problemset.problems`、`contest.list`、`user.status`（全量/分页）、`user.rating`）统一走 `fetchApiJson`，遇到 429/502/503/504、短窗口 “Call limit exceeded…Try again in N minutes”、网络错误时按 1.2s、3s 退避重试两次，`per hour`/`per day` 的长窗口配额不重试而是直接回退缓存；退避期间用 `flashStatus` 提示具体原因（新增中英文 `apiBusy`/`apiRateLimited`），最终失败时错误卡片与 toast 带 HTTP 状态（403/429 单独提示限流）；本地档案新增 2 分钟 TTL（`PROFILE_TTL_MS`），重复打开刚加载过的个人页不再多打一次 `user.status` + `user.rating`，目录缓存仍为 7 天。新增 `tests/api-retry.test.mjs`（7 项，vm 载入 content.js 后经只读探针 `globalThis.__CF_INTERNALS__` 验证重试/放弃/TTL/文案），全量 187/187，e2e 9/9。
 - 控件库弹窗无障碍（2026-12-21，`v1.3.2` 之后 main 未发布）：`src/library-modal.js` 的弹窗容器改为 `role="dialog"` + `aria-modal="true"` + `aria-labelledby="cf-library-title"` + `tabindex="-1"`，控件列表 `role="list"`、每张卡 `role="listitem"`；新增 Escape 关闭、Tab/Shift+Tab 焦点循环（`focusables()` 只计可见且未被禁用的控件）、关闭后焦点还原到打开前的元素，打开时把焦点放进第一个“添加”按钮（没有则关闭按钮）。新增 `tests/library-modal-a11y.test.mjs`（4 项）与 e2e 中的 dialog 语义/焦点准入/Tab 环绕/Escape 关闭/焦点还原断言，全量 191/191，e2e 9/9。
+- v1.3.3 发布（2026-12-21）：`main` 上的 Phase 2–5 模块拆分、API 限流退避与 2 分钟档案 TTL、控件库无障碍、设置串行化、导出作用域清理修复一并作为维护版本发布；tag `v1.3.3`（提交 `18eb5a2`）、Release run `50796374562` 全绿，GitHub Release 三资产齐全（`cf-analytics-next-1.3.3.zip` SHA-256 `baf0eb99…`），`SKIP_AMO_SUBMIT=true` 跳过 AMO；全量测试 197/197，e2e 9/9。详见 [`docs/releases/v1.3.3.md`](docs/releases/v1.3.3.md)。
 - 详见 [`docs/releases/v1.3.0.md`](docs/releases/v1.3.0.md)、[`privacy-policy.md`](privacy-policy.md)、[`docs/firefox-adaptation.md`](docs/firefox-adaptation.md) 11.27、11.30、11.31、11.34、11.38、11.39 与后端测试（`tests/settings.test.mjs`、`tests/firefox-port.test.mjs`、`tests/theme.test.mjs`、`tests/release.test.mjs`）。
