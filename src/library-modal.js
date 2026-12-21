@@ -10,6 +10,8 @@
     function createLibraryModal(ctx) {
         let previewCharts = [];
         let previewOptions = null;
+        let cleanupRef = null;
+        let lastFocused = null;
 
         function translate(key) { return ctx.translate(key); }
         function tokens() { return ctx.getTheme(); }
@@ -33,8 +35,16 @@
         function close() {
             disposePreviews();
             if (typeof document === 'undefined') return;
+            if (cleanupRef) { cleanupRef(); return; }
             const existing = document.getElementById(MODAL_ID);
             if (existing) existing.remove();
+        }
+
+        function focusables(container) {
+            const nodes = container.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+            return Array.prototype.filter.call(nodes, function (node) {
+                return node.getClientRects().length > 0;
+            });
         }
 
         function createPreview(spec, host, themeTokens) {
@@ -71,6 +81,7 @@
             const modal = document.createElement('div');
             modal.style.cssText = 'background: ' + themeTokens.modalBg + '; border: 1px solid ' + themeTokens.modalBorder + '; color: ' + themeTokens.modalText + '; border-radius: 0; padding: 20px; width: min(1120px, 100%); height: min(840px, calc(100vh - 40px)); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;';
             const heading = document.createElement('h3');
+            heading.id = 'cf-library-title';
             heading.textContent = translate('layoutLibrary');
             heading.style.cssText = 'margin: 0 0 6px; font-size: 1.15em; flex: 0 0 auto;';
             modal.appendChild(heading);
@@ -80,12 +91,15 @@
             hint.textContent = translate('libraryHint');
             modal.appendChild(hint);
             const list = document.createElement('div');
+            list.setAttribute('role', 'list');
+            list.setAttribute('aria-label', translate('layoutLibrary'));
             list.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; flex: 1 1 auto; padding: 2px;';
             const previewQueue = [];
             ctx.getChartCatalog().forEach(function (spec) {
                 const onDashboard = ctx.isOnDashboard(spec.id);
                 const row = document.createElement('div');
                 row.setAttribute('data-cf-library-card', spec.id);
+                row.setAttribute('role', 'listitem');
                 row.style.cssText = 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid ' + themeTokens.border + '; background: ' + themeTokens.background + '; min-width: 0; box-sizing: border-box;';
                 const preview = document.createElement('div');
                 preview.setAttribute('data-cf-library-preview', spec.id);
@@ -123,18 +137,65 @@
             closeBtn.type = 'button';
             closeBtn.className = 'cf-chip-btn';
             closeBtn.textContent = translate('close');
+            closeBtn.setAttribute('data-cf-library-close', '');
             closeBtn.style.cssText = 'padding: 5px 10px; border: 1px solid ' + themeTokens.border + '; background: ' + themeTokens.modalCancelBg + '; color: ' + themeTokens.modalCancelText + '; cursor: pointer; border-radius: 0; font-size: 0.85em;';
             closeBtn.addEventListener('click', close);
             footer.appendChild(closeBtn);
             modal.appendChild(footer);
             overlay.appendChild(modal);
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'cf-library-title');
+            modal.setAttribute('tabindex', '-1');
             overlay.addEventListener('click', function (event) {
                 if (event.target === overlay) close();
             });
+            lastFocused = document.activeElement;
             document.body.appendChild(overlay);
             previewQueue.forEach(function (entry) {
                 createPreview(entry.spec, entry.host, themeTokens);
             });
+
+            let closed = false;
+            function cleanup() {
+                if (closed) return;
+                closed = true;
+                document.removeEventListener('keydown', onKeyDown);
+                disposePreviews();
+                overlay.remove();
+                if (cleanupRef === cleanup) cleanupRef = null;
+                if (lastFocused && typeof lastFocused.focus === 'function' && document.contains(lastFocused)) {
+                    try { lastFocused.focus(); } catch (err) { /* ignore */ }
+                }
+            }
+            function onKeyDown(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    close();
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+                const stops = focusables(modal);
+                if (!stops.length) {
+                    event.preventDefault();
+                    modal.focus();
+                    return;
+                }
+                const first = stops[0];
+                const last = stops[stops.length - 1];
+                const active = document.activeElement;
+                if (event.shiftKey && (active === first || !modal.contains(active))) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && (active === last || !modal.contains(active))) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+            cleanupRef = cleanup;
+            document.addEventListener('keydown', onKeyDown);
+            const initialFocus = modal.querySelector('[data-cf-library-add]') || closeBtn || modal;
+            try { initialFocus.focus(); } catch (err) { /* ignore */ }
         }
 
         return { open: open, close: close };

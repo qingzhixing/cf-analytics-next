@@ -333,7 +333,7 @@ checks.push({ name: 'settings modal saves theme and language through the setting
   await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after reset');
 }});
 
-checks.push({ name: 'library modal lists every widget and closes from its close button', fn: async (session) => {
+checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
   await session.evaluate(sel('#cf-edit-btn') + '.click()');
   await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');
   await session.evaluate(sel('#cf-library-btn') + '.click()');
@@ -344,6 +344,28 @@ checks.push({ name: 'library modal lists every widget and closes from its close 
   assert(previews === WIDGET_COUNT, 'library shows ' + previews + ' previews');
   const canvases = await session.evaluate('document.querySelectorAll("[data-cf-library-preview] canvas").length');
   assert(canvases > 0, 'library previews rendered no canvases');
+  const libraryDialog = await session.evaluate("(() => {\n  const node = document.querySelector(\"#cf-library-modal [role=\\\"dialog\\\"]\");\n  if (!node) return null;\n  const label = document.getElementById(node.getAttribute('aria-labelledby'));\n  return { modal: node.getAttribute('aria-modal'), label: label ? label.textContent.trim() : '' };\n})()");
+  assert(libraryDialog, 'library modal has no role=dialog node');
+  assert(libraryDialog.modal === 'true', 'library dialog is not aria-modal');
+  assert(libraryDialog.label.length > 0, 'library dialog has no accessible name');
+  const LIBRARY_FOCUS_INSIDE = "(() => { var node = document.querySelector(\"#cf-library-modal [role=\\\"dialog\\\"]\"); return !!(document.activeElement && node && node.contains(document.activeElement)); })()";
+  const LIBRARY_FOCUS_STOPS = "(() => { var node = document.querySelector(\"#cf-library-modal [role=\\\"dialog\\\"]\"); return node ? Array.prototype.slice.call(node.querySelectorAll('button, [tabindex]:not([tabindex=\\\"-1\\\"])')) : []; })()";
+  const libraryStops = await session.evaluate(LIBRARY_FOCUS_STOPS + '.length');
+  // 全部控件都在仪表盘时，库里只剩关闭按钮一个可聚焦元素；至少要有它，界面上才没有焦点跑出弹窗。
+  assert(libraryStops > 0, 'library dialog exposes ' + libraryStops + ' focus stops');
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'focus did not move into the library dialog');
+  await session.evaluate(LIBRARY_FOCUS_STOPS + '[0].focus()');
+  await session.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))");
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'Shift+Tab escaped the library dialog');
+  await session.evaluate(LIBRARY_FOCUS_STOPS + '.slice(-1)[0].focus()');
+  await session.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))");
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'Tab escaped the library dialog');
+  await session.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await waitForExpression(session, '!' + sel('#cf-library-modal'), 'library modal closed on Escape');
+  const focusInfo = await session.evaluate('JSON.stringify({ id: document.activeElement && document.activeElement.id, tag: document.activeElement && document.activeElement.tagName, text: document.activeElement && (document.activeElement.textContent || "").trim().slice(0, 20) })');
+  assert(focusInfo && focusInfo !== 'null', 'focus was not restored after closing: ' + focusInfo);
+  await session.evaluate(sel('#cf-library-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-modal'), 'library modal reopened');
   await session.evaluate(sel('#cf-library-modal button') + '.click()');
   await waitForExpression(session, '!' + sel('#cf-library-modal'), 'library modal closed by close button');
   await session.evaluate(sel('#cf-edit-btn') + '.click()');

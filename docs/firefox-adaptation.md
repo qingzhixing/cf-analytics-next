@@ -626,6 +626,13 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - 测试：新增 `tests/api-retry.test.mjs`（7 项），用 vm 载入全部依赖与 content.js，通过只读探针 `globalThis.__CF_INTERNALS__` 验证重试次数、放弃条件、TTL 与失败文案；全量 187/187，e2e 9/9。
 - 未在真实 Codeforces 上触发过限流（需要人为超配额），只验证了本地的重试逻辑与 UI 文案。
 
+### 11.44 控件库弹窗无障碍（2026-12-21，main 未发布）
+
+- `src/library-modal.js`：弹窗容器 `role="dialog"` + `aria-modal="true"` + `aria-labelledby="cf-library-title"` + `tabindex="-1"`；控件网格 `role="list"`、每张卡 `role="listitem"`；关闭按钮带 `data-cf-library-close`。
+- 键盘行为：打开时焦点落到第一个“添加”按钮（全部已在仪表盘时落到关闭按钮），Tab/Shift+Tab 在弹窗内循环，Escape 关闭，关闭后焦点还原到打开前的元素。
+- 测试：`tests/library-modal-a11y.test.mjs`（4 项源码契约）与 e2e 的 dialog 语义、焦点准入、Tab 环绕、Escape 关闭、焦点还原断言；全量 191/191，e2e 9/9。
+- 未做屏幕阅读器实机朗读验证。
+
 ## 12. 后续手动验收步骤（建议）
 
 1. Firefox 打开 `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → 选择仓库根目录 `manifest.json`。
