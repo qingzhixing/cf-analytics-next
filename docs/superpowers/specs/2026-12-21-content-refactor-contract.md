@@ -1,6 +1,6 @@
 # content.js 渐进拆分：ctx 契约（Phase 1）
 
-> 日期：2026-12-21。状态：Phase 1 基础设施完成；Phase 2 已将坐标轴/提示框/散点刻度助手抽入 `src/chart-axis.js`（纯助手模块试点），content.js 仅保留薄包装。
+> 日期：2026-12-21。状态：Phase 1–5 已落地（1 基础设施、2 坐标轴助手、3 设置/导出弹窗、4 难度系列开关与控件库、5 图表生命周期），Phase 6 为现状盘点与后续边界，尚未开始。content.js 3845 行（重构前 4506 行）。
 
 ## 目标与边界
 
@@ -64,3 +64,20 @@
 - 该脚本抓到了 Phase 3 遗留缺陷：`src/data-export-modal.js` 的 `reportTranslate` 用了未定义的 `i18n`，导出预览恒显示失败文案且下载/复制按钮被禁用。修法是遵守契约「模块不碰全局」——从 `ctx.i18n` 取翻译，content.js 注入 `i18n: { translate: (lang, key, params) => globalThis.CFI18n.translate(lang, key, params) }`，并在 `tests/modals.test.mjs` 加回归断言。
 - 环境事实（写死在脚本里，改动时注意）：`applyWrapperTheme` 只写内联样式与 CSS 变量、不写 `data-*` 属性，主题只能比对面板 computed 背景色；离线 gallery 没有 `chrome.storage`，设置落在 `localStorage` 的 `cf_analytics_settings`；`Page.setDownloadBehavior` 在无头模式不派发下载事件，必须用 `Browser.setDownloadBehavior` 且 `eventsEnabled: true`。
 - CI：`.github/workflows/tests.yml` 在 push main / PR 上跑单元测试与浏览器 e2e 两个 job；`release.yml` 的 build 在打包前也跑一遍 e2e。无浏览器时脚本以退出码 2 结束并打印 skip。
+
+## Phase 5：图表生命周期（src/chart-lifecycle.js）
+
+- 新增 UMD 模块 `src/chart-lifecycle.js`（`globalThis.CFChartLifecycle`），导出 `createChartRegistry(options)` 与 `createChartHost(card, className)`。它只是 content.js 内同一份 ECharts 实例登记表的**操作外壳**，不持有第二份状态：实例数组仍由 content.js 创建的那一个 registry 独占。
+- registry API：`add`、`count`、`all`、`disposeOne`、`initChart(echarts, dom, createHost)`、`resizeAll()`、`dispose(scope)`、`disposeChartsInScope(scope)`、`waitForAnimations(scope, timeoutMs)`、`currentScope()`。`scopeOf` 由 content.js 注入为「当前 renderStage」，为后续离屏导出阶段的迁出预留接口，Phase 5 未使用。
+- content.js 保留的薄面：`disposeCharts(scope)`、`waitForChartAnimations(scope)`、`initChartOn(dom)`、`createCardChartHost(card)`，全部一行委托；`chartRegistry.resizeAll()` 替换了等高布局与 `resize` 事件里的两处 `chartInstances.forEach(function (chart) { chart.resize(); })`。
+- 一处**行为修正**：离屏导出 `finally` 里原本按 `stage.stage` 作用域调 `disposeCharts(stage.stage)`，但 `getDashboardEl()` 在 `renderStage` 生效时优先返回导出仪表盘，而导出仪表盘是 `stage.stage` 的子节点，于是该次清理实际被跳过，导出舞台的图表实例会滞留到下一次离开导出时才收。现在改为在清空 `renderStage` 之前显式调用 `chartRegistry.disposeChartsInScope(stage.stage)`。
+- 生命周期顺序保持：`dispose(scope)` 用 `scope.contains(dom)` 判断所有权；`initChart` 先清同名 dom 上的旧实例、再 `echarts.init`、再入册；任何单个实例抛错都不打断循环（与迁移前一致，纯防御）。
+- 测试：新增 `tests/chart-lifecycle.test.mjs`（6 项——作用域内清理、单实例 resize 抛错不中断、卡片宿主复用与旧实例替换、无动画/空作用域/超时三条等待路径、宿主节点创建、content.js 委托与 manifest 顺序）；`tests/theme.test.mjs`、`tests/gallery.test.mjs`、`tests/data-export.test.mjs`、`tests/api-retry.test.mjs`、`tests/chart-catalog.test.mjs` 的顺序断言与源码断言改读新模块/list 项。
+- 验证：`node --test` 197/197；`node scripts/e2e-gallery.mjs` 9/9；`web-ext lint` 0 errors / 0 notices / 19 warnings。
+
+## Phase 6：现状盘点与后续边界（未开始）
+
+- 截至 Phase 5，`src/` 共 21 个脚本模块（不含 `lib/` 的两个第三方库），content.js 3845 行（重构前 4506 行，Phase 4 结束时 3884 行）；manifest.json 与 dev/widget-gallery.html 顺序一致：analytics → chart-catalog → theme → download → cache → settings → periods → mle → contest → pie-merge → i18n → format → chart-axis → growth-rating-series → chart-entries → widget-previews → data-export → settings-modal → data-export-modal → library-modal → chart-lifecycle → content.js。
+- 仍留在 content.js、按契约「最敏感、需另行评估」的簇：离屏 PNG 导出编排（`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量）、同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）、布局编辑控件与停靠点（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）。这三簇共享同一批 DOM 所有权，建议一次只迁一簇，各自配 e2e 断言。
+- 迁出前置条件已就位：registry 的 `scopeOf` 已能返回当前 renderStage，导出簇可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
+- 不做的事：不引入构建工具、不迁移到 ES module、不改变存储键与 `CFWidgetGallery` 钩子位置。

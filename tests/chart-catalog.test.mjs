@@ -181,7 +181,8 @@ test('manifest loads helper modules before content.js', () => {
         'src/data-export.js',
         'src/settings-modal.js',
         'src/data-export-modal.js',
-  'src/library-modal.js',
+        'src/library-modal.js',
+        'src/chart-lifecycle.js',
         'content.js',
     ]);
 });

@@ -5,6 +5,12 @@
 
 当前没有暂缓或待确认事项。
 
+## 待办（Phase 6 边界，见契约文档）
+
+- 离屏 PNG 导出编排的模块化：`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量仍是 content.js 内最高耦合的一簇；`chartRegistry` 的 `scopeOf` 已就位，可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
+- 同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）与布局编辑控件（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）共享同一批 DOM 所有权，需逐簇迁移、各自配 e2e 断言。
+- Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
+
 ## 已完成（2026-12-20，随 v1.3.0 交付）
 
 - 截图 / 导出逻辑改善：高清 PNG 导出改为在离屏 1200px 舞台渲染，不再重建或闪动可见仪表盘；等待 ECharts 动画完成后调用 html2canvas，导出期间禁用页头按钮并设置 `aria-busy`，成功或失败都清理舞台、恢复按钮状态与视口。

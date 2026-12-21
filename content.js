@@ -139,6 +139,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     const chartInstances = [];
+    // --- 图表生命周期 (CFChartLifecycle) ---
+    const chartLifecycle = globalThis.CFChartLifecycle;
+    const chartRegistry = chartLifecycle.createChartRegistry({ scopeOf: function () { return renderStage; } });
     let settingsSnapshot = '{}';
     let settingsSubscribed = false;
     let userSettings = {};
@@ -348,9 +351,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');
             if (Number.isFinite(baseHeight)) card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';
         });
-        chartInstances.forEach(function (chart) {
-            try { chart.resize(); } catch (err) { /* ignore */ }
-        });
+        chartRegistry.resizeAll();
     }
 
     function yieldToUI() {
@@ -367,9 +368,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     let resizeBreakpointTimer = null;
 
     window.addEventListener('resize', function () {
-        chartInstances.forEach(function (chart) {
-            try { chart.resize(); } catch (err) { /* ignore */ }
-        });
+        chartRegistry.resizeAll();
         if (resizeBreakpointTimer) clearTimeout(resizeBreakpointTimer);
         resizeBreakpointTimer = setTimeout(function () {
             resizeBreakpointTimer = null;
@@ -931,14 +930,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function disposeCharts(scope) {
-        for (let i = chartInstances.length - 1; i >= 0; i -= 1) {
-            const chart = chartInstances[i];
-            let dom = null;
-            try { dom = chart.getDom(); } catch (err) { dom = null; }
-            if (scope && dom && !scope.contains(dom)) continue;
-            try { chart.dispose(); } catch (err) { /* ignore */ }
-            chartInstances.splice(i, 1);
-        }
+        chartRegistry.dispose(scope);
     }
 
     function cleanupPlaceholders(scope) {
@@ -1088,25 +1080,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function waitForChartAnimations(scope) {
-        return new Promise(function (resolve) {
-            const startedAt = Date.now();
-            const check = function () {
-                let pending = false;
-                chartInstances.forEach(function (chart) {
-                    let dom = null;
-                    try { dom = chart.getDom(); } catch (err) { dom = null; }
-                    if (!scope || !dom || !scope.contains(dom)) return;
-                    try {
-                        const zr = chart.getZr && chart.getZr();
-                        const animation = zr && zr.animation;
-                        if (animation && typeof animation.isFinished === 'function' && !animation.isFinished()) pending = true;
-                    } catch (err) { /* ignore */ }
-                });
-                if (!pending || Date.now() - startedAt >= 4000) { resolve(); return; }
-                setTimeout(check, 50);
-            };
-            check();
-        });
+        return chartRegistry.waitForAnimations(scope, 4000);
     }
 
     async function exportDashboardImage() {
@@ -1157,7 +1131,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             alert(t('genErrorAlert'));
         } finally {
             if (stage && stage.stage) {
-                disposeCharts(stage.stage);
+                chartRegistry.disposeChartsInScope(stage.stage);
                 stage.stage.remove();
             }
             renderStage = previousStage;
@@ -1182,17 +1156,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     function valueAxis(tokens, extra) { return chartAxis.valueAxis(tokens, extra); }
 
     function initChartOn(dom) {
-        if (!dom) return null;
-        if (dom.hasAttribute('data-cf-widget-id')) {
-            dom = createCardChartHost(dom);
-        }
-        const existing = echarts.getInstanceByDom(dom);
-        if (existing) {
-            try { existing.dispose(); } catch (err) { /* ignore */ }
-        }
-        const chart = echarts.init(dom);
-        chartInstances.push(chart);
-        return chart;
+        return chartRegistry.initChart(echarts, dom, createCardChartHost);
     }
 
     function localizeData(data) {
@@ -1278,10 +1242,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function createCardChartHost(card) {
-        const host = document.createElement('div');
-        host.className = 'cf-card-chart';
-        card.appendChild(host);
-        return host;
+        return chartLifecycle.createChartHost(card);
     }
 
     function growthSpecHasMetric(spec, key) {

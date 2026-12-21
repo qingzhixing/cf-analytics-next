@@ -373,7 +373,9 @@ test('split view widgets render independent modes and old in-card view controls 
   assert.ok(i18nSource.includes("participant: 'Participant Type',"));
   assert.ok(i18nSource.includes("attempts: '每题尝试次数',"));
   assert.ok(i18nSource.includes("participant: '参赛类型分布',"));
-  assert.match(content, /chartInstances\.push\(chart\);/);
+  const lifecycleSource = readFileSync(new URL('../src/chart-lifecycle.js', import.meta.url), 'utf8');
+  assert.match(lifecycleSource, /instances\.push\(chart\);/);
+  assert.match(content, /chartRegistry\.initChart\(echarts, dom, createCardChartHost\);/);
   assert.match(entriesSource, /return \(b\.value - a\.value\) \|\| \(a\.key < b\.key \? -1 : a\.key > b\.key \? 1 : 0\);/);
   assert.match(content, /case 'categorical':/);
   assert.doesNotMatch(content, /case 'categoricalPair':/);
@@ -476,6 +478,7 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok(content.includes('let lastCompactViewport = getEffectiveViewportWidth() < 800;'));
   assert.ok(content.includes('if (compactNow === compactBefore) return;'));
   assert.ok(content.includes('if (!currentAnalytics || !currentSubmissions || progressActive) return;'));
+  assert.ok(content.includes('chartRegistry.resizeAll();'));
   assert.ok(content.includes('}, 150);'));
   assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
   assert.ok(content.includes('let exportInProgress = false;'));
@@ -496,7 +499,7 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok(content.includes('function waitForChartAnimations(scope) {'));
   assert.ok(content.includes('await waitForChartAnimations(stage.stage);'));
   assert.ok(content.includes('await html2canvas(stage.stage, {'));
-  assert.ok(content.includes('disposeCharts(stage.stage);'));
+  assert.ok(content.includes('chartRegistry.disposeChartsInScope(stage.stage);'));
   assert.ok(content.includes('stage.stage.remove();'));
   assert.ok(content.includes('downloadBlob(blob, '));
   assert.ok(content.includes('renderStage = { dashboard: stage.dashboard, elements: stage.elements };'));
@@ -612,7 +615,11 @@ test('rating widgets render the analytics rating distribution', () => {
 
 test('charts initialized directly on cards use a dedicated flex host', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.match(content, /function initChartOn\(dom\) \{[\s\S]*?if \(dom\.hasAttribute\('data-cf-widget-id'\)\) \{[\s\S]*?dom = createCardChartHost\(dom\);/);
+  const lifecycle = readFileSync(new URL('../src/chart-lifecycle.js', import.meta.url), 'utf8');
+  assert.match(lifecycle, /function \(echarts, dom, createHost\) \{[\s\S]*?dom\.hasAttribute\('data-cf-widget-id'\)[\s\S]*?dom = createHost\(dom\);/);
+  assert.match(lifecycle, /function createChartHost\(card, className\) \{[\s\S]*?host\.className = className \|\| 'cf-card-chart';/);
+  assert.match(content, /function initChartOn\(dom\) \{\s*return chartRegistry\.initChart\(echarts, dom, createCardChartHost\);\s*\}/);
+  assert.match(content, /function createCardChartHost\(card\) \{\s*return chartLifecycle\.createChartHost\(card\);\s*\}/);
 });
 
 test('widgets in the same row share the tallest intrinsic height', () => {
