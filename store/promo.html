@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CF Analytics Next · store promo tiles</title>
+  <link rel="stylesheet" href="promo.css">
+</head>
+<body>
+  <!-- 商店宣传图模板：直接用真实 UI 截图 + 实时图表拼版，由 scripts/store-shots/promo.mjs 截出
+       1400×560（大宣传图）、440×280（小宣传图）、300×300（Edge 方形 logo）。 -->
+  <div class="tile tile-large" id="tile-large">
+    <div class="large-copy">
+      <div class="eyebrow">PROFILE ANALYTICS · CHROME / FIREFOX</div>
+      <h1>Codeforces<br><span>Analytics Next</span></h1>
+      <p class="lede">33 live widgets, dark mode and one-click PNG export — all on your own Codeforces profile page.</p>
+      <div class="badges">
+        <span>33 widgets</span><span>Dark mode</span><span>Zero network calls</span>
+      </div>
+    </div>
+    <div class="large-shot"><img id="shot-dashboard" alt=""></div>
+  </div>
+
+  <div class="tile tile-small" id="tile-small">
+    <div class="small-copy">
+      <div class="eyebrow">PROFILE ANALYTICS</div>
+      <div class="small-title">Codeforces<strong>Analytics Next</strong></div>
+      <p class="small-lede">33 widgets, dark mode, one-click PNG.</p>
+      <div class="small-badges"><span id="small-version">v1.3.3</span><span>Chrome · Firefox</span></div>
+    </div>
+    <div class="small-chart" id="small-chart"></div>
+  </div>
+
+  <div class="tile tile-edge" id="tile-edge">
+    <div class="edge-mark">CF</div>
+    <div class="edge-name">Analytics<br>Next</div>
+    <div class="edge-bars"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <script src="../lib/echarts.min.js"></script>
+  <script src="promo.js"></script>
+</body>
+</html>

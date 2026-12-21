@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CF Analytics Next · store screenshot stage</title>
+  <style>
+    :root { --cf-blue: #3b5998; --line: #d9d9d9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f0f0f0; color: #1f1f1f; font-family: "Segoe UI", "Noto Sans SC", sans-serif; }
+    #cf-fake-header { background: var(--cf-blue); color: #fff; font-size: 13px; }
+    #cf-fake-header .row { max-width: 1430px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 18px; height: 34px; }
+    #cf-fake-header .brand { font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+    #cf-fake-header .row span { opacity: 0.92; }
+    #cf-fake-profile { max-width: 1430px; margin: 0 auto; padding: 8px 24px 0; }
+    #cf-fake-profile .name { font-size: 18px; font-weight: 700; }
+    #cf-fake-profile .meta { font-size: 12px; color: #666; margin-top: 4px; }
+    #pageContent { max-width: 1430px; margin: 0 auto; padding: 0 24px 32px; }
+  </style>
+</head>
+<body>
+  <!-- 商店截图舞台：伪造 CF 页头与个人页信息，主体交给 content.js 渲染真实仪表盘。
+       脚本顺序必须与 manifest.json 的 content_scripts 一致（tests/manifest-scripts.test.mjs 会校验）。 -->
+  <div id="cf-fake-header">
+    <div class="row">
+      <span class="brand">Codeforces</span>
+      <span>HOME</span><span>CONTESTS</span><span>PROBLEMSET</span><span>CONTESTS</span><span>RATING</span><span>EDU</span><span>API</span><span>CALENDAR</span>
+    </div>
+  </div>
+  <div id="cf-fake-profile">
+    <div class="name">tourist</div>
+    <div class="meta">Legendary grandmaster · ITMO University · Russia</div>
+  </div>
+  <main id="pageContent"></main>
+  <script src="../lib/echarts.min.js"></script>
+  <script src="../lib/html2canvas.min.js"></script>
+  <script src="../src/analytics.js"></script>
+  <script src="../src/chart-catalog.js"></script>
+  <script src="../src/theme.js"></script>
+  <script src="../src/download.js"></script>
+  <script src="../src/cache.js"></script>
+  <script src="../src/settings.js"></script>
+  <script src="../src/periods.js"></script>
+  <script src="../src/mle.js"></script>
+  <script src="../src/contest.js"></script>
+  <script src="../src/pie-merge.js"></script>
+  <script src="../src/i18n.js"></script>
+  <script src="../src/format.js"></script>
+  <script src="../src/chart-axis.js"></script>
+  <script src="../src/growth-rating-series.js"></script>
+  <script src="../src/chart-entries.js"></script>
+  <script src="../src/widget-previews.js"></script>
+  <script src="../src/data-export.js"></script>
+  <script src="../src/settings-modal.js"></script>
+  <script src="../src/data-export-modal.js"></script>
+  <script src="../src/library-modal.js"></script>
+  <script src="../src/chart-lifecycle.js"></script>
+  <script src="gallery-data.js"></script>
+  <script src="store-demo.js"></script>
+  <script src="../content.js"></script>
+</body>
+</html>

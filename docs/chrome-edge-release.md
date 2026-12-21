@@ -2,7 +2,7 @@
 
 > 状态：截至 2026-12-20，本 fork 尚未在 Chrome Web Store 或 Microsoft Edge Add-ons 上架。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)），但可通过仓库变量 `SKIP_AMO_SUBMIT=true` 跳过 AMO 提交与隐私政策同步（`v1.3.0` 已按此方式发布为正式 GitHub Release，AMO 暂未收到 1.3.0）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
-> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`assets/`、`assets/store/`、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.3.0.md`、`docs/releases/v1.3.0-rc.1.md`、`docs/releases/v1.3.0-rc.2.md`、`docs/releases/v1.3.0-rc.3.md`、`docs/releases/v1.3.0-rc.4.md`、`docs/releases/v1.3.1.md`、`docs/releases/v1.3.2.md`、`docs/releases/v1.3.3.md`、`EDGE-STORE.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
+> 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`store/`（`listing-en.md`、`listing-zh.md`、`assets/`）、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.3.0.md`、`docs/releases/v1.3.0-rc.1.md`、`docs/releases/v1.3.0-rc.2.md`、`docs/releases/v1.3.0-rc.3.md`、`docs/releases/v1.3.0-rc.4.md`、`docs/releases/v1.3.1.md`、`docs/releases/v1.3.2.md`、`docs/releases/v1.3.3.md`、`EDGE-STORE.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
 
 ## 0. 发布线与版本注意
 
@@ -17,15 +17,15 @@
 
 | 素材 | 路径 | 规格 | Chrome Web Store | Microsoft Edge Add-ons |
 | --- | --- | --- | --- | --- |
-| 扩展截图 | `assets/screenshot.png` | 1280×800 PNG | 至少 1 张（1280×800 或 640×400） | 最多 6 张，尺寸必须为 640×480 或 1280×800 |
-| 小宣传图 | `assets/store/promo-small-440x280.png` | 440×280 PNG | 商店列表使用的小宣传图 | Small promotional tile，尺寸必须 440×280（每语言） |
-| 大宣传图 / 横幅 | `assets/banner.png` | 1400×560 PNG | 可选 Large promo tile | 可选 Large promotional tile；若提交必须为 1400×560 |
-| 商店徽标 | `assets/store/logo-300x300.png` | 300×300 PNG（1:1） | 一般使用 manifest 中的 icons | Extension logo，推荐 300×300，最小 128×128（每语言） |
+| 扩展截图 | `store/assets/screenshot-1-dashboard-1280x800.png` … `screenshot-4-dark-1280x800.png` | 1280×800 PNG | 至少 1 张（1280×800 或 640×400） | 最多 6 张，尺寸必须为 640×480 或 1280×800 |
+| 小宣传图 | `store/assets/promo-small-440x280.png` | 440×280 PNG | 商店列表使用的小宣传图 | Small promotional tile，尺寸必须 440×280（每语言） |
+| 大宣传图 / 横幅 | `store/assets/promo-large-1400x560.png` | 1400×560 PNG | 可选 Large promo tile | 可选 Large promotional tile；若提交必须为 1400×560 |
+| 商店徽标 | `store/assets/logo-edge-300x300.png` | 300×300 PNG（1:1） | 一般使用 manifest 中的 icons | Extension logo，推荐 300×300，最小 128×128（每语言） |
 | 扩展图标 | `icons/` | 16/48/128 PNG | manifest 中已有的 icons | manifest 中已有的 icons |
 
 素材说明：
 
-- `assets/screenshot.png` 与 `assets/banner.png` 是 2026-12-17 按新品牌重新生成的版本，旧版上游品牌图已替换。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前 1.2.0 主分支为单页控件仪表盘：默认 8 个/共 33 个控件、带实时例图的控件库、布局编辑、同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮，并保留选择与布局持久化、单卡重绘和页面内容列布局；`v1.2.0-rc.1` 是初始三 Tab 构建，`v1.2.0-rc.2` 是单页控件界面候选，`v1.2.0-rc.3` 是模块拆分与测试页状态修复候选，`v1.2.0-rc.4` 是第四次候选（维护者 Firefox 默认 8 控件布局）；稳定 `v1.2.0` 已发布并沿用该 8 控件默认布局、提交 AMO 版本 6888169（待审核）。`v1.3.0` 候选（`v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3` 与 `v1.3.0-rc.4`）在稳定 `v1.2.0` 基础上更新默认布局为 9 个控件，并新增工具栏 popup 与页头设置弹窗（语言、主题；控件布局在页头编辑布局；扩展 `storage.local` 与旧设置迁移）、扁平零圆角与 KPI 分色 UI、KPI 2×4 放大网格、题目难度趋势系列开关、学习数据导出和离屏高清导出；rc.1–rc.3 为早期候选，`v1.3.0-rc.4` 包含上述全部当前界面改动（只用于 GitHub prerelease）；稳定 `v1.3.0` 已于 2026-12-20 发布为正式 GitHub Release（AMO 提交与隐私政策同步跳过），包含上述全部界面改动。首次上架前必须按最新单页控件界面重新截取 1280×800 截图并检查宣传素材。`v1.3.0` 之后 `main` 上的运行时/内存散点图把横坐标改为自适应单位（用时 ms/s、内存 B/KB/MiB），轴标题居中且不再被裁切，tooltip 使用同一套单位；该调整已随 `v1.3.1` 稳定版发布。
+- 商店素材集中在 `store/assets/`（中文界面）与 `store/en/`（英文界面），由 `scripts/store-shots/` 在当前版本界面上重新截取：4 张 1280×800 截图（仪表盘 / 控件库 / 学习数据导出 / 深色主题）与 3 张宣传图，取代 2026-12-17 的旧素材。1.1.0 的界面加入了栏目占位/顶部进度条、语言图并排与摘要圆角等变化；当前 1.2.0 主分支为单页控件仪表盘：默认 8 个/共 33 个控件、带实时例图的控件库、布局编辑、同行等高、四个周期成长控件、拆分的尝试次数/参赛类型控件、离线测试页、饼图 Other 尾部合并与图例明细、Rating 与表现时间轴悬浮，并保留选择与布局持久化、单卡重绘和页面内容列布局；`v1.2.0-rc.1` 是初始三 Tab 构建，`v1.2.0-rc.2` 是单页控件界面候选，`v1.2.0-rc.3` 是模块拆分与测试页状态修复候选，`v1.2.0-rc.4` 是第四次候选（维护者 Firefox 默认 8 控件布局）；稳定 `v1.2.0` 已发布并沿用该 8 控件默认布局、提交 AMO 版本 6888169（待审核）。`v1.3.0` 候选（`v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3` 与 `v1.3.0-rc.4`）在稳定 `v1.2.0` 基础上更新默认布局为 9 个控件，并新增工具栏 popup 与页头设置弹窗（语言、主题；控件布局在页头编辑布局；扩展 `storage.local` 与旧设置迁移）、扁平零圆角与 KPI 分色 UI、KPI 2×4 放大网格、题目难度趋势系列开关、学习数据导出和离屏高清导出；rc.1–rc.3 为早期候选，`v1.3.0-rc.4` 包含上述全部当前界面改动（只用于 GitHub prerelease）；稳定 `v1.3.0` 已于 2026-12-20 发布为正式 GitHub Release（AMO 提交与隐私政策同步跳过），包含上述全部界面改动。首次上架前必须按最新单页控件界面重新截取 1280×800 截图并检查宣传素材。`v1.3.0` 之后 `main` 上的运行时/内存散点图把横坐标改为自适应单位（用时 ms/s、内存 B/KB/MiB），轴标题居中且不再被裁切，tooltip 使用同一套单位；该调整已随 `v1.3.1` 稳定版发布。
 - Chrome/Edge 使用同一份扩展 zip，不需要分别打包；不要上传源码 zip、`SHA256SUMS.txt` 或 AMO 返回的 XPI。
 - 在替代素材前，先在各自开发者后台核对最新尺寸/格式要求；商店页面可能调整规格。
 
@@ -70,7 +70,7 @@
    - Description：`amo/metadata.json` 的 `description.en-US` / `description.zh-CN`。
    - Category：Developer Tools（或 Productivity）。
    - Language：English；如需中文 store listing，再添加 zh-CN。
-   - 截图上传 `assets/screenshot.png`（1280×800）；小宣传图上传 `assets/store/promo-small-440x280.png`；可选大宣传图上传 `assets/banner.png`（1400×560）。
+   - 截图按 `store/assets/screenshot-1-dashboard-1280x800.png` 到 `screenshot-4-dark-1280x800.png` 的顺序上传；小宣传图上传 `store/assets/promo-small-440x280.png`；可选大宣传图上传 `store/assets/promo-large-1400x560.png`。
    - 填写支持邮箱/支持 URL/主页（GitHub 仓库地址）等可选字段。
 3. 填写 **Privacy practices**（隐私与权限）：
    - **Single purpose**：在 Codeforces 个人主页展示该用户公开提交数据的分析仪表盘。
@@ -95,10 +95,10 @@
 5. 进入 **Store listings**，为 English 与简体中文分别填写：
    - 名称：Codeforces Analytics Next。
    - 简短/详细描述：使用 `amo/metadata.json` 的对应文案。
-   - Extension logo：`assets/store/logo-300x300.png`（300×300，1:1）。
-   - Small promotional tile：`assets/store/promo-small-440x280.png`（必须 440×280）。
-   - Large promotional tile：`assets/banner.png`（可选，1400×560）。
-   - 截图：`assets/screenshot.png`（1280×800，最多 6 张）。
+   - Extension logo：`store/assets/logo-edge-300x300.png`（300×300，1:1）。
+   - Small promotional tile：`store/assets/promo-small-440x280.png`（必须 440×280）。
+   - Large promotional tile：`store/assets/promo-large-1400x560.png`（可选，1400×560）。
+   - 截图：`store/assets/screenshot-1-…` 到 `screenshot-4-dark-…`（1280×800，最多 6 张）。
    - 可使用 Partner Center 的 Duplicate 功能将素材复制到其他语言。
 6. **Certification notes / Notes for certification**（如页面提供）：说明如何验收，例如打开公开主页 `https://codeforces.com/profile/tourist`，无需登录；扩展应自动显示单页控件仪表盘（所上架稳定版的默认布局：1.2.0 为 8 个、1.3.0 为 9 个，共 33 个控件）、顶部 8 项 KPI（桌面 2×4 放大网格），并可打开带实时例图的控件库、在编辑模式中拖拽/调整宽度/隐藏/重置，同行卡片保持等高；在题目难度趋势中通过 Series 按钮或图例隐藏/恢复平均/最高难度并确认刷新后保持；演示 Rating 与表现时间轴悬浮、标签与弱点全量滚动/Show all、饼图 Other 图例明细；在工具栏 popup 或页头设置弹窗切换语言/主题并验证已打开页面即时重绘（含中文栏目），确认零圆角与 KPI 分色；在页头编辑布局中调整控件布局；如自动化访问遇到 Cloudflare，请用正常桌面浏览器打开页面。说明无远程代码、无数据收集、隐私政策与支持邮箱。
 7. 提交并等待认证。认证状态与反馈在 Partner Center 查看；通过后复制 Edge 商店 listing URL，并补充到 `README.md` 与 GitHub 仓库主页/描述。Edge 与 Chrome 共用同一份 zip，因此 Edge 的版本必须与 Chrome listing 的当前版本保持同一发布线。

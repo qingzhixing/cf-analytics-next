@@ -1,20 +1,29 @@
 # 待做事项
 
-> 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，并从本文件移入版本说明或删除。
-> 最近更新：2026-12-20（基线 v1.1.0；m04739 三 Tab/KPI/周期成长/赛时竞技/MLE 升级已提升 manifest 至 1.2.0 并作为 v1.2.0-rc.1 预发布；随后按反馈整合为周期数据/全局画像两 Tab、16 张可配置图表，并调整标签/弱点全量滚动与饼图切换、累计解题图移入全局画像、选择记忆与单卡重绘保持滚动位置；本轮进一步加入 Top8+其他饼图、固定标签列与全部展开、分类图三模式、周期提交数与全部指标变化、弱点排除首次通过、语言/设置持久化、有效视口断点重绘与窄窗口导出桌面布局；本轮 2026-12-18 进一步改为单页控件仪表盘：默认仅显示 7 个常用控件，其余进入控件库；支持编辑布局（拖拽排序、1/3、1/2、2/3、整宽、隐藏、重置）、视图拆分（如难度条形/饼图独立、标签条形/饼图独立）、周提交数折线、横向柱状图固定 36px 底部边距；稳定版与商店提交待后续候选验证；2026-12-18 将周成长拆分为解题与提交、难度、AC 率、参赛 4 个独立控件，默认仅显示解题与提交趋势，旧 growthChart 布局迁移为 growthVolumeChart；2026-12-18 同行控件按本行最高固有高度等高对齐（编辑栏高度另加、不压缩图表），控件库扩大为 1120×840 多列网格并预览全部 33 个控件的实时例图；2026-12-18 将每题尝试次数与参赛类型分布拆开为 6 个独立控件（共 33 个），旧合并控件布局按相同视图迁移为两个控件；2026-12-18 新增离线控件测试页 dev/widget-gallery.html（真实 content.js + 合成数据，一次验收全部 33 个控件）并将饼图合并改为保留前 8 个切片后仅从最小尾部按 5% 上限合并 Other、不足两个尾部切片则不合并）；2026-12-18 `Rating 与单场表现` 时间轴改为轴触发悬浮并定位横轴最近场次（含仅模拟 VP 点），饼图 Other 图例行后缩进列出被合并切片（弱点沿用 tries/solved 加权格式）；2026-12-19 准备并发布 v1.2.0-rc.2 预发布候选（当前单页控件仪表盘、控件库预览、同行等高、尝试次数与参赛类型拆分、离线测试页、饼图 Other 尾部合并与明细、Rating 与表现时间轴悬浮；仅 GitHub prerelease，tag `v1.2.0-rc.2`、run `50348964386`，资产校验通过；稳定版与商店提交待后续验证；2026-12-19 准备并发布 v1.2.0-rc.3 预发布候选（content.js 拆分为 src/i18n.js、src/format.js、src/chart-entries.js、src/widget-previews.js 四个 UMD 模块，行为、文案与存储键不变；修复离线控件测试页恢复默认布局后的状态文案；测试 114/114；仅 GitHub prerelease，tag `v1.2.0-rc.3`、run `50475719304`，资产校验通过；2026-12-19 将 Firefox 个人默认布局固化为项目默认布局（8 个控件：ratingChartBar/full、tagsChartBar/full、growthVolumeChart/full、cumulativeChart/full、performanceChart/half、memoryChart/half、timeOfDayChart/full、unsolvedChart/full；测试 114/114，离线测试页 Chrome smoke 11/11）；2026-12-19 发布 v1.2.0-rc.4 预发布候选（tag v1.2.0-rc.4、run 50480464455，资产校验通过）并发布正式 v1.2.0（tag v1.2.0、run 50480745644，AMO 版本 6888169 已提交待审核，隐私政策同步 HTTP 200，GitHub Release 资产校验通过）；Chrome Web Store / Microsoft Edge 商店提交待后续处理；2026-12-20 发布 v1.3.0-rc.1 与 v1.3.0-rc.2（学习数据导出、9 控件默认布局与默认英文，均只发 GitHub prerelease）；同日完成下列 popup 设置中心与离屏导出待办）。
+> 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
+>
+> 最近更新：2026-12-21。当前 `manifest.json` 为 `1.3.3`（稳定 `v1.3.3`，2026-12-21 发布）；AMO 仍为待审的 `1.2.0`；Chrome Web Store 与 Microsoft Edge 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
 ## 待办（商店上架）
 
-- Chrome Web Store 与 Microsoft Edge Add-ons 的首次提交：文本、素材、权限说明、隐私披露与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，操作步骤与验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。两项都必须在各自后台手工创建 listing（两家 API 只能更新已存在的 listing），优先 Edge。
-- `assets/screenshot.png` 仍是 2026-12-17 的旧界面（无 KPI 顶栏、无 Edit layout/Export data），重拍 1280×800 的浅色与深色截图后再提交商店，构图清单见 `EDGE-STORE.md` 第 2.1 节。
+- Chrome Web Store 与 Microsoft Edge Add-ons 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。两家都必须在各自后台手工创建 listing（API 只能更新已存在的 listing），优先 Edge。
+- 上架通过后回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节的上架记录表，并在 README 的安装段落补商店链接。
+- AMO 上的 `1.2.0`（版本 `6888169`）仍在审核；通过后把仓库变量 `SKIP_AMO_SUBMIT` 设为 `false`，让后续稳定 tag 恢复自动 listed 提交。
 
 ## 待办（Phase 6 边界，见契约文档）
 
 - 离屏 PNG 导出编排的模块化：`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量仍是 content.js 内最高耦合的一簇；`chartRegistry` 的 `scopeOf` 已就位，可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
 - 同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）与布局编辑控件（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）共享同一批 DOM 所有权，需逐簇迁移、各自配 e2e 断言。
 - Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
+
+## 已完成（2026-12-21，商店与文档体系整理，尚未发版）
+
+- 商店素材重建：新增 `dev/store-demo.html` + `scripts/store-shots/`（零依赖 CDP 截图与宣传图裁剪），在 1.3.3 界面上重新生成中文（`store/assets/`）与英文（`store/en/`）各 4 张 1280×800 截图，以及 1400×560、440×280、300×300 三张宣传图；删除 `assets/screenshot.png`、`assets/banner.png`、`assets/store/*` 等 2026-12-17 的旧素材。
+- 商店文案收敛到 `store/listing-zh.md` 与 `store/listing-en.md`（字段表、简短描述、详细描述、权限与数据使用、截图顺序），`EDGE-STORE.md` 改写为单页提交手册（含审核备注整段与上架记录表），`docs/chrome-edge-release.md` 与 `docs/firefox-adaptation.md` 改为引用新路径。
+- README 按「居中图标 + 双语标题 + 徽章 + 商店截图 + 中英双语章节」重写，补 CI/Release 徽章与支持平台表，删去逐条历史堆叠。
+- 新增 [AGENTS.md](AGENTS.md) 入口、[docs/README.md](docs/README.md) 索引、[docs/versioning.md](docs/versioning.md) 版本规则，以及 `docs/attempts/` 的模板与 5 篇踩坑笔记（发布线 git 顺序、CI 无头浏览器、商店素材、content.js 拆分、AMO 提交）。
 
 ## 已完成（2026-12-20，随 v1.3.0 交付）
 

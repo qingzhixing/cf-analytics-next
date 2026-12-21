@@ -236,7 +236,7 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - Chrome 158.0.8127.108（headless，HTTPS mock 443 + 真实 `user.status` fixture，CDP 加载仓库目录）：页面标题 `Codeforces Analytics Next`、15 canvas、17 dashboard 节点；1440 视口 timeline/rating/tags 卡片宽 1158px、半宽图表 567px，900/420 视口无横向溢出；设置 16 个图表 checkbox + 主题选择（auto/light/dark）；亮/暗主题 wrapper/card 背景分别为 `rgb(255,255,255)`/`rgb(255,255,255)` 与 `rgb(30,30,30)`/`rgb(37,37,37)`；亮/暗导出文件均为 `Codeforces_Analytics_Next_tourist.png`，尺寸 2400×10736，字节 2,515,402 / 2,662,588，导出后状态恢复。
 - Chrome popup（headless，直接打开 `chrome-extension://<id>/popup.html`）：en-US 与 zh-CN 两种 UI locale 下标题与 heading 均为 `Codeforces Analytics Next`，说明文案分别本地化，唯一链接为 `Go to Codeforces` / `前往 Codeforces`，`btnViewDemo` 无文案。Firefox popup 未在改名后重跑，使用同一 `popup.html`/`popup.js`，品牌与 locale 由 31 项测试覆盖；历史记录见 11.2。
 - Firefox 162.0.1（headless，proxy 8888 + Marionette 2828，真实 Codeforces API）：`Addon:Install` 临时安装仓库，扩展 ID `cf-analytics-next@qingzhixing.dev`；标题、15 canvas / 17 节点、设置 16 项与 1440 视口布局一致；亮/暗主题 wrapper/card 为 `rgb(255,255,255)` 与 `rgb(30,30,30)`/`rgb(37,37,37)`；导出文件 `Codeforces_Analytics_Next_tourist.png`，尺寸 2400×10754，亮/暗字节 2,049,125 / 2,189,059，导出后状态恢复。
-- 图片素材：`assets/screenshot.png` 1280×800（实际 Chrome 亮色仪表盘截图，避开 mock 页面标题）、`assets/banner.png` 1400×560、`assets/store/promo-small-440x280.png` 440×280、`assets/store/logo-300x300.png` 300×300；旧品牌素材已替换。
+- 图片素材：`store/assets/screenshot-1-dashboard-1280x800.png` 等 4 张 1280×800 截图、`store/assets/promo-large-1400x560.png`、`store/assets/promo-small-440x280.png` 440×280、`store/assets/logo-edge-300x300.png` 300×300；均由 `scripts/store-shots/` 在当前版本界面上截取，旧品牌素材已替换。
 
 ### 11.6 本地缓存、增量更新与界面调整回归（2026-12-17）
 
