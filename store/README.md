@@ -8,7 +8,7 @@
 store/
 ├── listing-en.md                 # 英文商店文案（名称、简短描述、详细描述、权限、审核备注）
 ├── listing-zh.md                 # 简体中文商店文案
-├── assets/                       # 主语言（英文 listing）素材
+├── assets/                       # 中文界面截图（中文 listing）与共用品牌/宣传图
 │   ├── screenshot-1-dashboard-1280x800.png   # 仪表盘全景：页头按钮 + 8 张 KPI + 默认布局
 │   ├── screenshot-2-library-1280x800.png     # 控件库：33 个控件的实时例图网格
 │   ├── screenshot-3-data-export-1280x800.png # 学习数据导出：Markdown 报告弹窗
@@ -16,7 +16,7 @@ store/
 │   ├── promo-large-1400x560.png              # 大宣传图（可选）
 │   ├── promo-small-440x280.png               # 小宣传图（Edge Small promotional tile）
 │   └── logo-edge-300x300.png                 # Edge 方形 logo
-├── en/                           # 同一套截图，写入上方 assets/（英文界面版本见下）
+├── en/                           # 英文界面截图（英文 listing 用）
 └── promo.html / promo.css / promo.js         # 宣传图版式（1400×560 / 440×280 / 300×300）
 ```
 
@@ -31,7 +31,7 @@ node scripts/store-shots/chrome-store.mjs --keep
 # 终端 2：用上面打印的 port 截图
 PORT=1234 node scripts/store-shots/capture.mjs              # 写 store/assets（中文界面）
 PORT=1234 SHOT_LANG=en node scripts/store-shots/capture.mjs  # 写 store/en（英文界面）
-PORT=1234 node scripts/store-shots/promo.mjs                # 写三张宣传图（默认 v1.3.3 徽章）
+PORT=1234 node scripts/store-shots/promo.mjs                # 写三张宣传图（默认 v1.3.4 徽章）
 PORT=1234 PROMO_VERSION=v1.4.0 node scripts/store-shots/promo.mjs
 ```
 
@@ -42,6 +42,7 @@ PORT=1234 PROMO_VERSION=v1.4.0 node scripts/store-shots/promo.mjs
 ## 规则
 
 - 截图必须是当前版本的真实界面：改了页头、KPI 或默认布局后，发布前要重跑一遍 `capture.mjs`，否则商店里展示的就是旧界面。
+- 语言对应：英文 listing 上传 `store/en/screenshot-*.png`，中文 listing 上传 `store/assets/screenshot-*.png`；`logo-edge-300x300.png` 与 `promo-*.png` 两语言共用（在 `store/assets/`）。
 - 尺寸固定不可改：截图 1280×800（Chrome/Edge 只接受 1280×800 或 640×480）、大宣传图 1400×560、小宣传图 440×280、Edge logo 300×300。脚本会校验裁剪尺寸，不符直接报错退出。
 - 文案改动必须同时更新 `listing-en.md`、`listing-zh.md`、[../amo/metadata.json](../amo/metadata.json)（AMO 用）与 [../README.md](../README.md) 的对应段落；`tests/` 里的发布材料测试会校验名称、简短描述长度与素材文件名。
 - 图标与截图里不出现 Codeforces 官方徽标或品牌配色。

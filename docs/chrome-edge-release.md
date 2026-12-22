@@ -18,7 +18,7 @@
 
 | 素材 | 路径 | 规格 | Chrome Web Store | Microsoft Edge Add-ons |
 | --- | --- | --- | --- | --- |
-| 扩展截图 | `store/assets/screenshot-1-dashboard-1280x800.png` … `screenshot-4-dark-1280x800.png` | 1280×800 PNG | 至少 1 张（1280×800 或 640×400） | 最多 6 张，尺寸必须为 640×480 或 1280×800 |
+| 扩展截图 | `store/en/screenshot-1-dashboard-1280x800.png` … `screenshot-4-dark-1280x800.png`（英文 listing；中文用 `store/assets/` 同名文件） | 1280×800 PNG | 至少 1 张（1280×800 或 640×400） | 最多 6 张，尺寸必须为 640×480 或 1280×800 |
 | 小宣传图 | `store/assets/promo-small-440x280.png` | 440×280 PNG | 商店列表使用的小宣传图 | Small promotional tile，尺寸必须 440×280（每语言） |
 | 大宣传图 / 横幅 | `store/assets/promo-large-1400x560.png` | 1400×560 PNG | 可选 Large promo tile | 可选 Large promotional tile；若提交必须为 1400×560 |
 | 商店徽标 | `store/assets/logo-edge-300x300.png` | 300×300 PNG（1:1） | 一般使用 manifest 中的 icons | Extension logo，推荐 300×300，最小 128×128（每语言） |
@@ -71,7 +71,7 @@
    - Description：`amo/metadata.json` 的 `description.en-US` / `description.zh-CN`。
    - Category：Developer Tools（或 Productivity）。
    - Language：English；如需中文 store listing，再添加 zh-CN。
-   - 截图按 `store/assets/screenshot-1-dashboard-1280x800.png` 到 `screenshot-4-dark-1280x800.png` 的顺序上传；小宣传图上传 `store/assets/promo-small-440x280.png`；可选大宣传图上传 `store/assets/promo-large-1400x560.png`。
+   - 截图按 `store/en/screenshot-1-dashboard-1280x800.png` 到 `screenshot-4-dark-1280x800.png`（英文 listing）或 `store/assets/` 同名文件（中文 listing）的顺序上传；小宣传图上传 `store/assets/promo-small-440x280.png`；可选大宣传图上传 `store/assets/promo-large-1400x560.png`。
    - 填写支持邮箱/支持 URL/主页（GitHub 仓库地址）等可选字段。
 3. 填写 **Privacy practices**（隐私与权限）：
    - **Single purpose**：在 Codeforces 个人主页展示该用户公开提交数据的分析仪表盘。

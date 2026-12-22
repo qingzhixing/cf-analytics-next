@@ -140,9 +140,8 @@ cf-analytics-next/
 ├── dev/                   # 离线控件测试页 widget-gallery.html 与商店截图舞台页 store-demo.html
 ├── tests/                 # node --test 单元测试
 ├── scripts/               # 发布助手、e2e、商店素材截图（scripts/store-shots/）
-├── store/                 # 商店文案（listing-en.md / listing-zh.md）与素材（assets/、en/）
+├── store/                 # 商店文案（listing-en.md / listing-zh.md）与素材（assets/ 中文界面、en/ 英文界面）
 ├── docs/                  # 发布指南、设计与计划、踩坑笔记、各版本发布说明
-├── assets/                # 品牌图标等零散素材
 ├── EDGE-STORE.md          # Chrome / Edge 提交操作手册
 └── privacy-policy.md      # 隐私政策（三个商店共用）
 ```

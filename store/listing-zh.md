@@ -79,7 +79,7 @@ Codeforces Analytics Next 是 Wentao Tong 的开源项目 Codeforces Analytics (
 
 ## 截图
 
-与英文 listing 共用同一批文件（页面语言跟随提交时选择的界面语言）：
+中文 listing 使用 `store/assets/` 的中文界面截图（英文 listing 用 `store/en/` 的英文界面截图）：
 
 | 文件 | 内容 |
 |---|---|
@@ -88,4 +88,4 @@ Codeforces Analytics Next 是 Wentao Tong 的开源项目 Codeforces Analytics (
 | `assets/screenshot-3-data-export-1280x800.png` | 学习数据导出弹窗 |
 | `assets/screenshot-4-dark-1280x800.png` | 深色主题 |
 
-需要中文界面版本的截图时，用 `node scripts/store-shots/capture.mjs`（默认写 `store/assets`）重新生成；本仓库现有的 `store/assets` 就是中文界面，`store/en/` 是英文界面版本。
+重拍：`PORT=<port> node scripts/store-shots/capture.mjs` 写 `store/assets`（中文界面），加 `SHOT_LANG=en` 写 `store/en`（英文界面）。logo 与宣传图两语言共用 `store/assets/`。

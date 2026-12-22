@@ -81,9 +81,9 @@ Privacy policy: https://github.com/qingzhixing/cf-analytics-next/blob/main/priva
 
 | 文件 | 内容 |
 |---|---|
-| `assets/screenshot-1-dashboard-1280x800.png` | 仪表盘全景：页头按钮、8 张 KPI、默认布局前两张控件 |
-| `assets/screenshot-2-library-1280x800.png` | 控件库：33 个控件的实时例图 |
-| `assets/screenshot-3-data-export-1280x800.png` | 学习数据导出：Markdown 报告弹窗 |
-| `assets/screenshot-4-dark-1280x800.png` | 深色主题 |
+| `en/screenshot-1-dashboard-1280x800.png` | 仪表盘全景：页头按钮、8 张 KPI、默认布局前两张控件 |
+| `en/screenshot-2-library-1280x800.png` | 控件库：33 个控件的实时例图 |
+| `en/screenshot-3-data-export-1280x800.png` | 学习数据导出：Markdown 报告弹窗 |
+| `en/screenshot-4-dark-1280x800.png` | 深色主题 |
 
-上传顺序按上表：第一张是 Chrome 与 Edge 列表页的主图。宣传图 `assets/promo-large-1400x560.png`（大）、`assets/promo-small-440x280.png`（小）、`assets/logo-edge-300x300.png`（Edge 方形 logo）。
+上传顺序按上表：第一张是 Chrome 与 Edge 列表页的主图。英文 listing 的截图在 `store/en/`（上表路径相对 `store/`）；中文 listing 用 `store/assets/` 的中文界面截图。宣传图 `assets/promo-large-1400x560.png`（大）、`assets/promo-small-440x280.png`（小）、`assets/logo-edge-300x300.png`（Edge 方形 logo），两语言共用。

@@ -3,7 +3,7 @@
 > Last Updated: 2026-12-22（目标版本 v1.3.4；优先 Microsoft Edge Add-ons，其后 Chrome Web Store）
 
 本文件是 Chrome Web Store 与 Microsoft Edge Add-ons 的**提交操作手册**：步骤、验收清单、审核备注与历史记录。
-**可以直接复制的商店文案与素材**在 [`store/`](store/README.md)：英文 [`store/listing-en.md`](store/listing-en.md)、中文 [`store/listing-zh.md`](store/listing-zh.md)、图片 [`store/assets/`](store/assets)。分步操作与后续自动更新 API 见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md)；Firefox AMO 见 [docs/amo-release.md](docs/amo-release.md)。
+**可以直接复制的商店文案与素材**在 [`store/`](store/README.md)：英文 [`store/listing-en.md`](store/listing-en.md)、中文 [`store/listing-zh.md`](store/listing-zh.md)、图片：英文 listing 用 [`store/en/`](store/en) 的截图，中文 listing 用 [`store/assets/`](store/assets) 的截图（logo 与宣传图两语言共用）。分步操作与后续自动更新 API 见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md)；Firefox AMO 见 [docs/amo-release.md](docs/amo-release.md)。
 
 ## 0. 提交包与版本
 
@@ -32,14 +32,15 @@ unzip -l "dist/cf-analytics-next-$VERSION.zip"
 |---|---|---|---|---|
 | 商店图标 | 128×128 PNG | 必填 | 必填 | `icons/icon128.png` |
 | Edge 方形 logo | 300×300 PNG | — | 推荐 | `store/assets/logo-edge-300x300.png` |
-| 截图 1 仪表盘 | 1280×800 PNG | 必填（≥1 张） | 必填（≤6 张） | `store/assets/screenshot-1-dashboard-1280x800.png` |
-| 截图 2 控件库 | 1280×800 PNG | 推荐 | 推荐 | `store/assets/screenshot-2-library-1280x800.png` |
-| 截图 3 学习数据导出 | 1280×800 PNG | 推荐 | 推荐 | `store/assets/screenshot-3-data-export-1280x800.png` |
-| 截图 4 深色主题 | 1280×800 PNG | 推荐 | 推荐 | `store/assets/screenshot-4-dark-1280x800.png` |
+| 截图 1 仪表盘 | 1280×800 PNG | 必填（≥1 张） | 必填（≤6 张） | `store/en/screenshot-1-dashboard-1280x800.png`（英文）/ `store/assets/screenshot-1-dashboard-1280x800.png`（中文） |
+| 截图 2 控件库 | 1280×800 PNG | 推荐 | 推荐 | `store/en/screenshot-2-library-1280x800.png`（英文）/ `store/assets/screenshot-2-library-1280x800.png`（中文） |
+| 截图 3 学习数据导出 | 1280×800 PNG | 推荐 | 推荐 | `store/en/screenshot-3-data-export-1280x800.png`（英文）/ `store/assets/screenshot-3-data-export-1280x800.png`（中文） |
+| 截图 4 深色主题 | 1280×800 PNG | 推荐 | 推荐 | `store/en/screenshot-4-dark-1280x800.png`（英文）/ `store/assets/screenshot-4-dark-1280x800.png`（中文） |
 | 小宣传图 | 440×280 PNG | 推荐 | Small promotional tile | `store/assets/promo-small-440x280.png` |
 | 大宣传图 | 1400×560 PNG | 可选 | Large promotional tile（可选） | `store/assets/promo-large-1400x560.png` |
 
 - 全部素材由 `scripts/store-shots/` 生成（零依赖，Chrome + CDP），中文界面写 `store/assets`、英文界面写 `store/en`；重拍步骤见 [store/README.md](store/README.md)。
+- 英文 listing 的 4 张截图用 `store/en/`，中文 listing 用 `store/assets/`；`logo-edge-300x300.png`、`promo-small-440x280.png`、`promo-large-1400x560.png` 两语言共用（在 `store/assets/`）。
 - 截图是当前 1.3.4 的真实界面：页头四按钮（编辑布局 / 设置 / 分享 / 导出数据）、8 张分色 KPI、默认 9 控件布局、控件库 33 个实时例图、Markdown 报告弹窗、深色主题。**改动页头、KPI 或默认布局后必须重拍再提交。**
 - 上传顺序按上表：第一张是商店列表主图。
 - 图标与截图不得出现 Codeforces 官方徽标或品牌配色。
@@ -58,7 +59,7 @@ unzip -l "dist/cf-analytics-next-$VERSION.zip"
 2. **Availability**：Public / Free / 所有市场。
 3. **Properties**：分类 Developer tools（备选 Productivity）、支持邮箱 `qzsqqmail@qq.com`、支持 URL、主页、隐私政策 URL。
 4. **Privacy**：单一用途、权限说明、远程代码与数据使用按 [store/listing-en.md](store/listing-en.md) 的 "Permissions" / "Data usage" 填写。
-5. **Store listings**：English 与简体中文各建一份，文案按 [store/listing-en.md](store/listing-en.md) / [store/listing-zh.md](store/listing-zh.md)，图标、tile 与截图按第 1 节；可用 Duplicate 把素材复制到另一语言。
+5. **Store listings**：English 与简体中文各建一份，文案按 [store/listing-en.md](store/listing-en.md) / [store/listing-zh.md](store/listing-zh.md)，图标、tile 与截图按第 1 节；英文 listing 的截图用 `store/en/`，中文用 `store/assets/`；logo 与宣传图可用 Duplicate，截图不要复制到另一语言。
 6. **Notes for certification**：整段粘贴下面这段，并附上 `qzsqqmail@qq.com`。
 7. 提交认证；通过后复制 Edge listing URL，回填 [README.md](README.md) 与 GitHub 仓库主页。
 
