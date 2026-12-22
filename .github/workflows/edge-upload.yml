@@ -122,6 +122,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ inputs.publish_only }}" = "true" ]; then
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              echo "::error::publish_only 需要取消 dry_run（dry_run 默认开启），本次未做任何改动"
+              exit 1
+            fi
             node .github/scripts/edge-upload.mjs --publish-only
             exit 0
           fi

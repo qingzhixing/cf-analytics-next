@@ -19,7 +19,7 @@
 
 ## 已完成（2026-12-22，随 v1.3.4 交付）
 
-- 接入 Edge Publish API 手动更新流程：新增 `.github/scripts/edge-upload.mjs`（上传草稿 / 查询操作 / 发布 / 只读 `--check` / `--dry-run`，由 `EDGE_UPLOAD=on` 保护）与 `.github/workflows/edge-upload.yml`（workflow_dispatch，只允许稳定 tag 且校验包内版本，默认 dry-run），已配置 Secrets `EDGE_API_KEY` / `EDGE_CLIENT_ID` / `EDGE_PRODUCT_ID` 与变量 `EDGE_UPLOAD=on`；操作说明见 `docs/chrome-edge-release.md` 第 6 节。
+- 接入 Edge Publish API 手动更新流程：新增 `.github/scripts/edge-upload.mjs`（上传草稿 / 查询操作 / 发布 / 只读 `--check` / `--dry-run`，由 `EDGE_UPLOAD=on` 保护）与 `.github/workflows/edge-upload.yml`（workflow_dispatch，只允许稳定 tag 且校验包内版本，默认 dry-run），已配置 Secrets `EDGE_API_KEY` / `EDGE_CLIENT_ID` / `EDGE_PRODUCT_ID` 与变量 `EDGE_UPLOAD=on`；操作说明见 `docs/chrome-edge-release.md` 第 6 节；`check=true` 与 `dry_run=true` 两次手动运行均通过（run `51027186992`、`51027992207`），尚未对正式版本执行上传/发布。
 
 - Microsoft Edge Add-ons 首次上架审核通过（2026-12-22，v1.3.4）：商店页 https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj ，Product ID `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`，Store ID `0RDCKF7GG18R`，CRX ID `kblliidhgjobfhaaojhkbfhmdinllcnj`；上架记录已回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节，README 补安装链接与 Edge 徽章。
 

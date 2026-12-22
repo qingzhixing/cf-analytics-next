@@ -132,7 +132,7 @@
 当前仓库已配置好手动触发的 `edge-upload.yml`，推荐直接用它更新 Edge；只在明确要发新版本、且该稳定 tag 的 Release 资产已就绪时操作：
 
 - 仓库 Secrets：`EDGE_API_KEY`、`EDGE_CLIENT_ID`、`EDGE_PRODUCT_ID`；仓库变量 `EDGE_UPLOAD` 必须为 `on`，否则脚本直接跳过（退出码 0）。`check` 输入是只读凭据探测，不受该开关限制。
-- 在 Actions →「Edge 提交」→ Run workflow 填参数：留空 `tag` 取最新 Release 的 `cf-analytics-next-<version>.zip`（只接受稳定 `vX.Y.Z`，并校验包内 `manifest.json` 版本与 tag 一致）；或填 `zip_url` 指定安装包。`dry_run` 默认勾选，只校验包与凭据、不发请求；确认无误后取消 `dry_run` 再跑，默认只上传为草稿；勾选 `publish` 才会提交发布。已有草稿要在不上传的情况下重新发布，勾选 `publish_only`（脚本会提醒草稿版本需与目标一致）。
+- 在 Actions →「Edge 提交」→ Run workflow 填参数：留空 `tag` 取最新 Release 的 `cf-analytics-next-<version>.zip`（只接受稳定 `vX.Y.Z`，并校验包内 `manifest.json` 版本与 tag 一致）；或填 `zip_url` 指定安装包。`dry_run` 默认勾选，只校验包与凭据、不发请求；确认无误后取消 `dry_run` 再跑，默认只上传为草稿；勾选 `publish` 才会提交发布。已有草稿要在不上传的情况下重新发布，勾选 `publish_only` 并取消 `dry_run`（脚本会提醒草稿版本需与目标一致）。2026-12-22 实测：`check=true` 只读探测返回 HTTP 404（凭据有效，run `51027186992`）；`dry_run=true` 对最新 Release `v1.3.4` 下载安装包、校验 `manifest.version=1.3.4` 并停在 dry-run（run `51027992207`）。
 - 本地等价命令：`EDGE_API_KEY=... EDGE_CLIENT_ID=... EDGE_PRODUCT_ID=... node .github/scripts/edge-upload.mjs --check`；提供 `EDGE_UPLOAD=on` 后可用 `<zip> --dry-run` 或 `<zip> --publish`。
 - 注意：上传新包会把在审提交撤下且同版本号不能重传；Edge 后台的草稿状态与提交记录仍以 Partner Center 为准。
 - 若要了解接口本身：在 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview) 中启用 **Update REST API**（按页面提示启用 API key 体验），记录 **Client ID** 与 **API key**；在扩展的 **Extension overview** 页记录 **product ID**（GUID；本项目为 `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`）。
