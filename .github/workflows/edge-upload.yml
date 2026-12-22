@@ -82,14 +82,13 @@ jobs:
             exit 1
           fi
           version="${tag#v}"
-          url=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
-            --jq --arg name "cf-analytics-next-$version.zip" '.assets[] | select(.name == $name) | .url' | head -n 1)
-          if [ -z "$url" ]; then
-            echo "::error::发布 $tag 里没有 cf-analytics-next-$version.zip"
+          asset="cf-analytics-next-$version.zip"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$asset" > /dev/null; then
+            echo "::error::发布 $tag 里没有 $asset"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
 
       - name: 下载安装包并校验版本
         if: ${{ !inputs.check && !inputs.publish_only }}
@@ -97,10 +96,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ZIP_URL: ${{ steps.package.outputs.url }}
           TAG: ${{ steps.package.outputs.tag }}
+          ASSET: ${{ steps.package.outputs.asset }}
         run: |
           set -euo pipefail
           mkdir -p build/edge
-          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o build/edge/edge-package.zip
+          if [ -n "$ZIP_URL" ]; then
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o build/edge/edge-package.zip
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir build/edge --clobber
+            mv "build/edge/$ASSET" build/edge/edge-package.zip
+          fi
           unzip -l build/edge/edge-package.zip | head -n 8
           if [ -n "$TAG" ]; then
             pkg_version=$(unzip -p build/edge/edge-package.zip manifest.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")
