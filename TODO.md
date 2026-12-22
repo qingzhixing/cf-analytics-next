@@ -2,14 +2,14 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.2.0`（2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)，尚未更新到 `1.3.4`）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.2.0`（2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)），`1.3.4` 已提交待审核（AMO 版本 `6906227`）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
 ## 待办（商店上架）
 
 - Chrome Web Store 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。必须在后台手工创建 listing（API 只能更新已存在的 listing）。
-- AMO 补交 `1.3.4`：`1.2.0` 已于 2026-12-22 审核通过并公开，仓库变量 `SKIP_AMO_SUBMIT` 已改回 `false`，但 `v1.3.0`–`v1.3.4` 发布时都跳过了 AMO，当前 AMO 仍停在 `1.2.0`。按 [`docs/amo-release.md`](docs/amo-release.md) 第 5 节手工补交 `1.3.4`（不要重打 tag）：先按 `docs/releases/v1.3.4.md` 更新 `amo/metadata.json` 的 `release_notes` / `approval_notes`，再用 AMO Developer Hub 的 New version 上传 Release 资产 `cf-analytics-next-1.3.4.zip` 与 `-source.zip`，或本地跑 `web-ext sign` 后执行 `node scripts/amo-sync-policy.mjs`。
+- AMO `1.3.4` 审核跟进：已于 2026-12-22 通过 `.github/workflows/amo-submit.yml`（run `51073130194`）提交 listed 版本 `6906227` 并同步隐私政策（HTTP 200），当前待审核。通过后把 README、TODO 与各状态行中的 AMO 版本从 `1.2.0` 更新为 `1.3.4`，并核对商店页可下载；不要重打 tag。
 
 ## 待办（Phase 6 边界，见契约文档）
 
@@ -20,6 +20,7 @@
 ## 已完成（2026-12-22，随 v1.3.4 交付）
 
 - Firefox AMO 首次 listed 上架：`1.2.0`（AMO 版本 `6888169`）于 2026-12-22T11:19:23Z 审核通过并公开，公开页 https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/ （slug `codeforces-analytics-next`，GUID `cf-analytics-next@qingzhixing.dev`）；`SKIP_AMO_SUBMIT` 已从 `true` 改回 `false`（2026-12-22），后续稳定 tag 恢复自动提交。
+- AMO 手动补交流程与 `1.3.4` 提交：新增 `.github/workflows/amo-submit.yml`（`workflow_dispatch`，只接受稳定 tag；使用 `main` 的 `amo/metadata.json`，从目标 tag 的 GitHub Release 下载运行包与源码包，校验包内 `manifest.version` 后执行 `web-ext sign --channel listed`，并按 `sync_policy` 同步隐私政策）；提交 `883fc91`。手动触发 run `51073130194` 成功：AMO 版本 `6906227` 已提交待审核（<https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6906227>），`AMO_API_KEY` / `AMO_API_SECRET` Secrets 已由维护者更新（2026-12-22T13:37Z），隐私政策同步 HTTP 200。
 
 - 接入 Edge Publish API 手动更新流程：新增 `.github/scripts/edge-upload.mjs`（上传草稿 / 查询操作 / 发布 / 只读 `--check` / `--dry-run`，由 `EDGE_UPLOAD=on` 保护）与 `.github/workflows/edge-upload.yml`（workflow_dispatch，只允许稳定 tag 且校验包内版本，默认 dry-run），已配置 Secrets `EDGE_API_KEY` / `EDGE_CLIENT_ID` / `EDGE_PRODUCT_ID` 与变量 `EDGE_UPLOAD=on`；操作说明见 `docs/chrome-edge-release.md` 第 6 节；`check=true` 与 `dry_run=true` 两次手动运行均通过（run `51027186992`、`51027992207`），尚未对正式版本执行上传/发布。
 
