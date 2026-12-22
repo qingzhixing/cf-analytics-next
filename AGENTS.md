@@ -48,6 +48,7 @@ git diff --check
 | 改版本号、发 RC / 正式版、打 tag | [docs/versioning.md](docs/versioning.md) |
 | 提交 Firefox AMO、改签名或隐私政策同步 | [docs/amo-release.md](docs/amo-release.md) |
 | 首次上架 Chrome Web Store / Microsoft Edge | [EDGE-STORE.md](EDGE-STORE.md)、[docs/chrome-edge-release.md](docs/chrome-edge-release.md) |
+| 更新已上架的 Edge 版本 | Actions 手动触发 `.github/workflows/edge-upload.yml`；说明见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md) 第 6 节 |
 | 改商店文案或重拍素材 | [store/README.md](store/README.md)、`store/listing-*.md` |
 | 继续 `content.js` 拆分 | [docs/superpowers/specs/2026-12-21-content-refactor-contract.md](docs/superpowers/specs/2026-12-21-content-refactor-contract.md) |
 | Firefox 兼容性细节 | [docs/firefox-adaptation.md](docs/firefox-adaptation.md) |

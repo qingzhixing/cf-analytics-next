@@ -168,6 +168,26 @@ test('release candidates publish a GitHub prerelease without store uploads', () 
   assert.match(workflow, /AMO submission and privacy policy sync were skipped/);
 });
 
+test('Edge upload workflow is manual-only, stable-tag guarded, and switch-protected', () => {
+  const workflow = read('.github/workflows/edge-upload.yml');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /on:\s*\n\s+push:/);
+  assert.match(workflow, /default: true/);
+  assert.ok(workflow.includes("^v[0-9]+\\.[0-9]+\\.[0-9]+$"), "workflow must reject non-stable tags");
+  assert.match(workflow, /secrets\.EDGE_API_KEY/);
+  assert.match(workflow, /secrets\.EDGE_CLIENT_ID/);
+  assert.match(workflow, /secrets\.EDGE_PRODUCT_ID/);
+  assert.match(workflow, /vars\.EDGE_UPLOAD/);
+  assert.match(workflow, /cf-analytics-next-\$version\.zip/);
+  assert.match(workflow, /manifest\.json/);
+  const script = read('.github/scripts/edge-upload.mjs');
+  assert.match(script, /trim\(\) === "on"/);
+  assert.match(script, /--publish-only/);
+  assert.match(script, /--dry-run/);
+  assert.match(script, /probeCredentials/);
+  assert.match(script, /api\.addons\.microsoftedge\.microsoft\.com/);
+});
+
 test('AMO policy sync creates a signed HS256 JWT and locale payload', () => {
   const jwt = createJwt('api-key-id', 'api-secret', 1700000000);
   const parts = jwt.split('.');

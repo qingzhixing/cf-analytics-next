@@ -107,7 +107,7 @@
 ## 5. 提交前检查清单
 
 - [ ] `manifest.json` 版本与上架目标稳定版一致（当前商店目标 `1.3.4`；候选 `v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3`、`v1.3.0-rc.4` 不上架；`v1.3.0-rc.4` 包含的 popup 精简/中文同步修复/页头设置与扁平化 UI/KPI 2×4 与难度趋势系列开关随 `v1.3.0` 稳定版交付；`v1.3.1` 与 `v1.3.2` 稳定版均为正式 GitHub Release，AMO 提交与隐私政策同步已跳过），并与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
-- [ ] `node --test tests/*.test.mjs` 全部通过（当前 197/197，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过。
+- [ ] `node --test tests/*.test.mjs` 全部通过（当前 198/198，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 19 warnings：1 条 Android 提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。
 - [ ] `privacy-policy.md` 已公开可访问，描述与实际权限、网络请求、存储一致。
@@ -116,9 +116,9 @@
 - [ ] Chrome 与 Edge 实机加载通过：页面内容列布局（与 `#pageContent` 等宽，卡片上下留白一致）、单页控件仪表盘（1.2.0 默认 8 个、1.3.0 默认 9 个，共 33 个控件）、8 项 KPI（逐项分色、桌面 2×4 放大网格）、控件库全部 33 个实时例图、编辑布局（拖拽/宽度/隐藏/重置）与同行等高、四个周期成长控件（难度趋势可独立关闭平均/最高难度并记忆）、赛时能力与累计解题/轨迹、Rating 与表现时间轴悬浮、拆分的判定/速度/尝试次数/参赛类型/错误诊断控件、标签与弱点全量滚动/固定刻度/柱饼切换与 Other 图例明细、popup 与页头设置弹窗（语言/主题、自动保存与已打开页面即时重绘）、页头编辑布局（拖拽/宽度/隐藏/重置）、旧设置迁移、单卡重绘保持滚动位置、本地缓存与增量刷新、占位/进度条、主题、中英文、扁平零圆角、离屏导出文件名 `Codeforces_Analytics_Next_<handle>.png`、popup 正常，无控制台错误。
 - [ ] 首次上架后：记录 Chrome item ID、Edge product ID、商店 URL、审核日期与版本；更新 README 与 GitHub 仓库主页，并在后续发布时同步三个商店。
 
-## 6. 上架后的自动更新（可选）
+## 6. 上架后的更新
 
-首次上架完成后，如果希望自动更新 Chrome/Edge，可以参考以下接口另加 CI job。**当前 `.github/workflows/release.yml` 不提交到 Chrome/Edge**；稳定 tag 只提交 AMO，RC tag 只创建 GitHub prerelease。在首次手动上架并确认 listing 稳定前，不要把商店凭据加入工作流，也不要把 RC tag 用于商店发布。
+**`.github/workflows/release.yml` 不提交到 Chrome/Edge**：稳定 tag 只提交 AMO，RC tag 只创建 GitHub prerelease。Edge 的更新走手动触发的 `.github/workflows/edge-upload.yml`（逻辑在 `.github/scripts/edge-upload.mjs`）；Chrome 仍完全手工，接口说明见下。无论哪家商店，RC / 预发布包都不得上传；上传前确认 listing 当前没有待审核的提交，以免新上传把在审提交撤下。
 
 ### Chrome Web Store
 
@@ -127,9 +127,15 @@
 - v2 的上传与发布接口为 [media.upload](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/media/upload) 与 [publishers.items.publish](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish)；典型流程是上传新的 zip，再调用 publish 提交审核。
 - 若接入 GitHub Actions，把服务账号凭据放入 Secrets，不要把 JSON 密钥提交到仓库；先在本地/手动流程验证，再加入 tag 发布。
 
-### Microsoft Edge Add-ons
+### Microsoft Edge Add-ons（已接入手动工作流）
 
-- 在 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview) 中启用 **Update REST API**（按页面提示启用 API key 体验），记录 **Client ID** 与 **API key**；在扩展的 **Extension overview** 页记录 **product ID**（GUID；本项目为 `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`）。
+当前仓库已配置好手动触发的 `edge-upload.yml`，推荐直接用它更新 Edge；只在明确要发新版本、且该稳定 tag 的 Release 资产已就绪时操作：
+
+- 仓库 Secrets：`EDGE_API_KEY`、`EDGE_CLIENT_ID`、`EDGE_PRODUCT_ID`；仓库变量 `EDGE_UPLOAD` 必须为 `on`，否则脚本直接跳过（退出码 0）。`check` 输入是只读凭据探测，不受该开关限制。
+- 在 Actions →「Edge 提交」→ Run workflow 填参数：留空 `tag` 取最新 Release 的 `cf-analytics-next-<version>.zip`（只接受稳定 `vX.Y.Z`，并校验包内 `manifest.json` 版本与 tag 一致）；或填 `zip_url` 指定安装包。`dry_run` 默认勾选，只校验包与凭据、不发请求；确认无误后取消 `dry_run` 再跑，默认只上传为草稿；勾选 `publish` 才会提交发布。已有草稿要在不上传的情况下重新发布，勾选 `publish_only`（脚本会提醒草稿版本需与目标一致）。
+- 本地等价命令：`EDGE_API_KEY=... EDGE_CLIENT_ID=... EDGE_PRODUCT_ID=... node .github/scripts/edge-upload.mjs --check`；提供 `EDGE_UPLOAD=on` 后可用 `<zip> --dry-run` 或 `<zip> --publish`。
+- 注意：上传新包会把在审提交撤下且同版本号不能重传；Edge 后台的草稿状态与提交记录仍以 Partner Center 为准。
+- 若要了解接口本身：在 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview) 中启用 **Update REST API**（按页面提示启用 API key 体验），记录 **Client ID** 与 **API key**；在扩展的 **Extension overview** 页记录 **product ID**（GUID；本项目为 `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`）。
 - 更新 API 推荐使用 **v1.1**：请求头为 `Authorization: ApiKey $ApiKey` 与 `X-ClientID: $ClientID`；旧 v1 使用 OAuth access token（token 端点与 scope 见[官方文档](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)）。
 - API 根地址为 `https://api.addons.microsoftedge.microsoft.com`。主要端点：
   - 上传草稿包：`POST /v1/products/$productID/submissions/draft/package`，`Content-Type: application/zip`；成功返回 `202 Accepted` 与 `Location` 中的 operationID。

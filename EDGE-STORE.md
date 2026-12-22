@@ -112,3 +112,4 @@ Notes: no remote code (all libraries are bundled), no data collection (public AP
 - 上游 **Codeforces Analytics (Pro Max)** 曾以相近名称在 Chrome Web Store 上架，本 fork 是独立条目：名称固定为 `Codeforces Analytics Next`，描述末尾已写明独立 fork、原作者、上游仓库与无隶属声明，审核若询问来源可直接引用该段。
 - 商店素材尺寸以提交当天后台显示为准，若后台规格变更，以页面要求为准。
 - 首次提交（两个商店）都必须手工创建，Chrome Web Store API v2 / Edge Update API 只能更新已存在的 listing。
+- Edge 后续版本可用 Actions 里的「Edge 提交」工作流（`.github/workflows/edge-upload.yml`）手动上传草稿并发布，见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md) 第 6 节；它不会自动随 tag 触发，仓库变量 `EDGE_UPLOAD` 必须为 `on`。

@@ -8,7 +8,7 @@
 | --- | --- |
 | [versioning.md](versioning.md) | 改版本号、开 RC、打稳定 tag、决定是否提交商店 |
 | [amo-release.md](amo-release.md) | Firefox AMO 签名、listed 提交、隐私政策同步、`SKIP_AMO_SUBMIT` |
-| [chrome-edge-release.md](chrome-edge-release.md) | Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架与后续更新 |
+| [chrome-edge-release.md](chrome-edge-release.md) | Chrome Web Store 与 Microsoft Edge Add-ons 的首次上架与后续更新（含 Edge 手动上传工作流） |
 | [firefox-adaptation.md](firefox-adaptation.md) | Firefox 140+ 兼容细节、html2canvas 补丁、独立扩展 ID |
 | [../store/README.md](../store/README.md) | 商店文案与素材：listing、截图与宣传图的生成方式 |
 | [../EDGE-STORE.md](../EDGE-STORE.md) | 提交当天照着做的操作手册（含审核备注整段） |
@@ -31,7 +31,7 @@
 
 ## 发布说明（`releases/`）
 
-`vX.Y.Z.md`（稳定版，发布工作流直接用作 Release 正文）与 `vX.Y.Z-rc.N.md`（预发布候选）。最新稳定版见 [releases/v1.3.3.md](releases/v1.3.3.md)。
+`vX.Y.Z.md`（稳定版，发布工作流直接用作 Release 正文）与 `vX.Y.Z-rc.N.md`（预发布候选）。最新稳定版见 [releases/v1.3.4.md](releases/v1.3.4.md)。
 
 ## 其余
 
