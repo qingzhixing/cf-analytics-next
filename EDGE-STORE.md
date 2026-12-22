@@ -1,6 +1,6 @@
 # Store Submission — Codeforces Analytics Next
 
-> Last Updated: 2026-12-22（目标版本 v1.3.4；优先 Microsoft Edge Add-ons，其后 Chrome Web Store）
+> Last Updated: 2026-12-22（v1.3.4 已在 Microsoft Edge Add-ons 上架；下一目标 Chrome Web Store）
 
 本文件是 Chrome Web Store 与 Microsoft Edge Add-ons 的**提交操作手册**：步骤、验收清单、审核备注与历史记录。
 **可以直接复制的商店文案与素材**在 [`store/`](store/README.md)：英文 [`store/listing-en.md`](store/listing-en.md)、中文 [`store/listing-zh.md`](store/listing-zh.md)、图片：英文 listing 用 [`store/en/`](store/en) 的截图，中文 listing 用 [`store/assets/`](store/assets) 的截图（logo 与宣传图两语言共用）。分步操作与后续自动更新 API 见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md)；Firefox AMO 见 [docs/amo-release.md](docs/amo-release.md)。
@@ -93,7 +93,7 @@ Notes: no remote code (all libraries are bundled), no data collection (public AP
 
 | 商店 | 状态 | Item / Product ID | Listing URL | 提交日期 | 通过日期 | 版本 |
 |---|---|---|---|---|---|---|
-| Microsoft Edge Add-ons | ✅ 已上架（2026-12-22 审核通过） | 待填 | 待填 | 2026-12-22 | 2026-12-22 | 1.3.4 |
+| Microsoft Edge Add-ons | ✅ 已上架（2026-12-22 审核通过） | Product ID `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`；Store ID `0RDCKF7GG18R`；CRX ID `kblliidhgjobfhaaojhkbfhmdinllcnj` | [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) | 2026-12-22 | 2026-12-22 | 1.3.4 |
 | Chrome Web Store | ⬜ 未提交 | | | | | 1.3.4 |
 
 ## 6. 版本历史

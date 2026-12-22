@@ -1,6 +1,6 @@
 # Chrome Web Store 与 Microsoft Edge Add-ons 发布指南（v1.1.0 起）
 
-> 状态：截至 2026-12-22，本 fork 已在 Microsoft Edge Add-ons 上架 `1.3.4`（2026-12-22 审核通过）；Chrome Web Store 尚未提交。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)），但可通过仓库变量 `SKIP_AMO_SUBMIT=true` 跳过 AMO 提交与隐私政策同步（`v1.3.0` 已按此方式发布为正式 GitHub Release，AMO 暂未收到 1.3.0）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
+> 状态：截至 2026-12-22，本 fork 已在 Microsoft Edge Add-ons 上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)，Product ID `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`）；Chrome Web Store 尚未提交。两个商店的首次 listing 都必须由维护者在各自开发者后台手动创建：Chrome Web Store API v2 与 Microsoft Edge Add-ons Update API 只能更新已存在的 listing，不能创建新的 product/listing。当前 `.github/workflows/release.yml` 仅对稳定 tag 自动提交 Firefox AMO（见 [AMO 发布指南](amo-release.md)），但可通过仓库变量 `SKIP_AMO_SUBMIT=true` 跳过 AMO 提交与隐私政策同步（`v1.3.0` 已按此方式发布为正式 GitHub Release，AMO 暂未收到 1.3.0）；RC tag（`vX.Y.Z-rc.N`）只创建 GitHub prerelease，不会提交任何商店，RC 资产不要上传到商店。首次上架完成、流程稳定后，再按第 6 节把商店更新接入 CI。
 >
 > 相关文件：`manifest.json`、`privacy-policy.md`、`amo/metadata.json`、`store/`（`listing-en.md`、`listing-zh.md`、`assets/`）、`README.md`、`LICENSE`、`docs/releases/v1.2.0.md`、`docs/releases/v1.2.0-rc.1.md`、`docs/releases/v1.2.0-rc.2.md`、`docs/releases/v1.2.0-rc.3.md`、`docs/releases/v1.2.0-rc.4.md`、`docs/releases/v1.3.0.md`、`docs/releases/v1.3.0-rc.1.md`、`docs/releases/v1.3.0-rc.2.md`、`docs/releases/v1.3.0-rc.3.md`、`docs/releases/v1.3.0-rc.4.md`、`docs/releases/v1.3.1.md`、`docs/releases/v1.3.2.md`、`docs/releases/v1.3.3.md`、`EDGE-STORE.md`、`docs/releases/v1.1.0.md`、`docs/releases/v1.1.0-rc.2.md`、`docs/releases/v1.1.0-rc.1.md`。
 
@@ -129,7 +129,7 @@
 
 ### Microsoft Edge Add-ons
 
-- 在 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview) 中启用 **Update REST API**（按页面提示启用 API key 体验），记录 **Client ID** 与 **API key**；在扩展的 **Extension overview** 页记录 **product ID**（GUID）。
+- 在 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview) 中启用 **Update REST API**（按页面提示启用 API key 体验），记录 **Client ID** 与 **API key**；在扩展的 **Extension overview** 页记录 **product ID**（GUID；本项目为 `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`）。
 - 更新 API 推荐使用 **v1.1**：请求头为 `Authorization: ApiKey $ApiKey` 与 `X-ClientID: $ClientID`；旧 v1 使用 OAuth access token（token 端点与 scope 见[官方文档](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)）。
 - API 根地址为 `https://api.addons.microsoftedge.microsoft.com`。主要端点：
   - 上传草稿包：`POST /v1/products/$productID/submissions/draft/package`，`Content-Type: application/zip`；成功返回 `202 Accepted` 与 `Location` 中的 operationID。

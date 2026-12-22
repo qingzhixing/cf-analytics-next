@@ -2,14 +2,13 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 仍为待审的 `1.2.0`；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过），Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 仍为待审的 `1.2.0`；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
 ## 待办（商店上架）
 
 - Chrome Web Store 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。必须在后台手工创建 listing（API 只能更新已存在的 listing）。
-- 回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节 Edge 行的 Product ID 与 Listing URL，并在 README 的安装段落补 Edge 商店链接（上架已通过，链接待补）。
 - AMO 上的 `1.2.0`（版本 `6888169`）仍在审核；通过后把仓库变量 `SKIP_AMO_SUBMIT` 设为 `false`，让后续稳定 tag 恢复自动 listed 提交。
 
 ## 待办（Phase 6 边界，见契约文档）
@@ -19,6 +18,8 @@
 - Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
 
 ## 已完成（2026-12-22，随 v1.3.4 交付）
+
+- Microsoft Edge Add-ons 首次上架审核通过（2026-12-22，v1.3.4）：商店页 https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj ，Product ID `0f44cef8-235b-4f1f-b8c7-04ad5a6da1e8`，Store ID `0RDCKF7GG18R`，CRX ID `kblliidhgjobfhaaojhkbfhmdinllcnj`；上架记录已回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节，README 补安装链接与 Edge 徽章。
 
 - 修复商店包校验阻塞：`manifest.json` 的 `short_name` 原为 `CF Analytics Next`（18 字符），超出 Chrome Web Store 与 Edge Add-ons 允许的 12 字符上限（Edge 报 `The string CF Analytics Next has exceeded the maximum length of 12. Code: short_name`），改为 `__MSG_shortName__` 并在 `_locales/{en,zh_CN}/messages.json` 补 `shortName: CF Analytics`；`tests/release.test.mjs` 增加解析后长度 ≤ 12 的断言（`web-ext lint` 与 AMO 都不检查该项，只能靠这条用例兜住）。
 - 版本升到 `1.3.4`（PATCH）：`v1.3.3` 的 tag 与资产不可移动，修复必须以新版本重新出包；界面、存储键、权限与缓存结构均无变化。

@@ -14,6 +14,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-success)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20%7C%20Firefox%20140%2B-informational)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-v1.3.4-success)](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)
 
 <a href="store/assets/screenshot-1-dashboard-1280x800.png"><img src="store/assets/screenshot-1-dashboard-1280x800.png" width="820" alt="Dashboard: KPI header and widget dashboard on a Codeforces profile"></a>
 <br>
@@ -42,7 +43,7 @@
 
 ### 安装
 
-Microsoft Edge Add-ons 已上架（v1.3.4，2026-12-22 审核通过）；Chrome Web Store 准备中。
+Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)（v1.3.4，2026-12-22 审核通过）；Chrome Web Store 准备中。
 
 **从源码临时加载**（不需要构建）：
 
@@ -93,7 +94,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 
 ### Installation
 
-Available on Microsoft Edge Add-ons (v1.3.4, approved 2026-12-22). The Chrome Web Store listing is in progress.
+Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) (v1.3.4, approved 2026-12-22). The Chrome Web Store listing is in progress.
 
 **Load from source** (no build step):
 
