@@ -188,6 +188,24 @@ test('Edge upload workflow is manual-only, stable-tag guarded, and switch-protec
   assert.match(script, /api\.addons\.microsoftedge\.microsoft\.com/);
 });
 
+test('AMO submit workflow is manual-only and submits published stable release assets', () => {
+  const workflow = read('.github/workflows/amo-submit.yml');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /on:\s*\n\s+push:/);
+  assert.ok(workflow.includes("^v[0-9]+\\.[0-9]+\\.[0-9]+$"), "workflow must reject non-stable tags");
+  assert.match(workflow, /secrets\.AMO_API_KEY/);
+  assert.match(workflow, /secrets\.AMO_API_SECRET/);
+  assert.match(workflow, /gh release download/);
+  assert.match(workflow, /cf-analytics-next-\$\{VERSION\}\.zip/);
+  assert.match(workflow, /cf-analytics-next-\$\{VERSION\}-source\.zip/);
+  assert.match(workflow, /web-ext@10\.10\.0 sign/);
+  assert.match(workflow, /--channel listed/);
+  assert.match(workflow, /--amo-metadata amo\/metadata\.json/);
+  assert.match(workflow, /--upload-source-code/);
+  assert.match(workflow, /--approval-timeout 0/);
+  assert.match(workflow, /node scripts\/amo-sync-policy\.mjs/);
+});
+
 test('AMO policy sync creates a signed HS256 JWT and locale payload', () => {
   const jwt = createJwt('api-key-id', 'api-secret', 1700000000);
   const parts = jwt.split('.');

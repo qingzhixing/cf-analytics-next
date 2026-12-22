@@ -1,0 +1,117 @@
+name: AMO Submit
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已发布的稳定标签，例如 v1.3.4（必须已有 GitHub Release 资产）'
+        required: true
+        type: string
+      sync_policy:
+        description: '提交后同步 privacy-policy.md 到 AMO'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amo-submit-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    env:
+      AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+      AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Validate stable tag and metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag }}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag $TAG must be a stable vMAJOR.MINOR.PATCH release." >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          if [ -z "$AMO_API_KEY" ] || [ -z "$AMO_API_SECRET" ]; then
+            echo "Missing repository secrets AMO_API_KEY and/or AMO_API_SECRET." >&2
+            exit 1
+          fi
+          VERSION="$VERSION" node -e "
+            const m = require('./amo/metadata.json');
+            const v = process.env.VERSION;
+            if (!m.version.release_notes['en-US'].includes(v) || !m.version.release_notes['zh-CN'].includes(v)) {
+              console.error('amo/metadata.json release_notes must mention ' + v);
+              process.exit(1);
+            }
+          "
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Download release assets and verify package version
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" -D dist \
+            -p "cf-analytics-next-${VERSION}.zip" \
+            -p "cf-analytics-next-${VERSION}-source.zip" --clobber
+          ls -l dist
+          unzip -p "dist/cf-analytics-next-${VERSION}.zip" manifest.json > dist/manifest.from-zip.json
+          node -e "
+            const fs = require('fs');
+            const m = JSON.parse(fs.readFileSync('dist/manifest.from-zip.json', 'utf8'));
+            if (m.version !== process.env.VERSION) {
+              console.error('zip manifest version ' + m.version + ' != ' + process.env.VERSION);
+              process.exit(1);
+            }
+          "
+          mkdir -p dist/extension
+          unzip -q "dist/cf-analytics-next-${VERSION}.zip" -d dist/extension
+
+      - name: Submit listed version to AMO
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes web-ext@10.10.0 sign \
+            --source-dir dist/extension \
+            --artifacts-dir dist/amo \
+            --channel listed \
+            --amo-metadata amo/metadata.json \
+            --upload-source-code "dist/cf-analytics-next-${VERSION}-source.zip" \
+            --approval-timeout 0 \
+            --api-key "$AMO_API_KEY" \
+            --api-secret "$AMO_API_SECRET" \
+            --no-input
+
+      - name: Sync privacy policy text on AMO
+        if: inputs.sync_policy
+        shell: bash
+        run: node scripts/amo-sync-policy.mjs
+
+      - name: Write submission summary
+        shell: bash
+        run: |
+          {
+            echo "## Submitted v${VERSION} to AMO"
+            echo
+            echo "- Listed version uploaded with source archive; approval timeout is 0 (the workflow does not wait for review)."
+            echo "- Check https://addons.mozilla.org/developers/addons/ for review status."
+            if [ "${{ inputs.sync_policy }}" = "true" ]; then
+              echo "- Privacy policy text synced from privacy-policy.md."
+            else
+              echo "- Privacy policy sync skipped by input sync_policy=false."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

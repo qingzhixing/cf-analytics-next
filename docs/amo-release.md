@@ -228,6 +228,8 @@ RC 说明：
 
 ## 5. 手工兜底（不使用 Actions 或仅补做后置步骤）
 
+**Actions 手动补交（推荐，用于稳定版发布时启用了 `SKIP_AMO_SUBMIT=true`）**：`.github/workflows/amo-submit.yml` 只能手动触发（`workflow_dispatch`），不会随 tag 自动运行。它使用 `main` 上的 `amo/metadata.json`，从目标 tag 的 GitHub Release 下载 `cf-analytics-next-<version>.zip` 与 `-source.zip`，校验包内 `manifest.version` 与 tag 一致后执行 `web-ext sign --channel listed`，并按 `sync_policy` 输入（默认 `true`）运行 `amo-sync-policy.mjs`；不会移动/重建 tag，也不会改 GitHub Release。触发方式：Actions → AMO Submit → Run workflow，`tag` 填 `v1.3.4`；或命令行 `gh workflow run amo-submit.yml -f tag=v1.3.4`。前提：Release 资产已存在，且 `main` 的 `amo/metadata.json` `release_notes` 已写明目标版本（当前 `1.3.4` 已就绪）。手动触发前确认 AMO 上没有待审核的其他版本，以免新提交撤下在审版本。
+
 先确保目标提交已推送，且目标 tag 已存在（`gh release create --verify-tag` 需要远端 tag；如果 Actions 可用，推送 tag 会触发自动流程，因此手工兜底主要用于 Actions 不可用、或已提交 AMO 后补做 `publish` 的步骤）。如果稳定版发布时启用了 `SKIP_AMO_SUBMIT=true`，补交时只执行构建资产、`web-ext sign` 与 `node scripts/amo-sync-policy.mjs`，跳过 `gh release create`（已有 Release）且不要重新打同版本 tag。当前待补交的是 `1.3.4`（AMO 已上架 `1.2.0`）；执行前先更新 `amo/metadata.json` 的 `version.release_notes` 与 `version.approval_notes` 到目标版本。在仓库根目录执行：
 
 ```bash
