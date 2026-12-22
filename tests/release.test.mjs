@@ -10,7 +10,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.version, '1.3.3');
+  assert.equal(manifest.version, '1.3.4');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
   const notes = read('docs/releases/v' + manifest.version + '.md');
   assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
@@ -210,7 +210,13 @@ test('html2canvas readable patch matches the verifier constants', () => {
 
 test('branding is renamed across runtime files and export filenames', () => {
   const manifest = JSON.parse(read('manifest.json'));
-  assert.equal(manifest.short_name, 'CF Analytics Next');
+  // Chrome Web Store and Edge Add-ons reject a package whose resolved short_name exceeds 12 characters.
+  assert.equal(manifest.short_name, '__MSG_shortName__');
+  for (const file of ['_locales/en/messages.json', '_locales/zh_CN/messages.json']) {
+    const shortName = JSON.parse(read(file)).shortName.message;
+    assert.ok(shortName.length <= 12, `${file} shortName exceeds the 12-character store limit`);
+    assert.equal(shortName, 'CF Analytics');
+  }
   const locales = ['_locales/en/messages.json', '_locales/zh_CN/messages.json'].map((file) => JSON.parse(read(file)));
   for (const locale of locales) {
     assert.equal(locale.appName.message, 'Codeforces Analytics Next');

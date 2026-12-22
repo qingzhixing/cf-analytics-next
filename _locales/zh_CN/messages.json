@@ -2,6 +2,9 @@
   "appName": {
     "message": "Codeforces Analytics Next"
   },
+  "shortName": {
+    "message": "CF Analytics"
+  },
   "appDesc": {
     "message": "平面彩色风格 Codeforces 个人主页数据分析，支持暗色模式、右侧可滚动图例与高清长图导出。"
   },

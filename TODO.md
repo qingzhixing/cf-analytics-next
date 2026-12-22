@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-21。当前 `manifest.json` 为 `1.3.3`（稳定 `v1.3.3`，2026-12-21 发布）；AMO 仍为待审的 `1.2.0`；Chrome Web Store 与 Microsoft Edge 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 仍为待审的 `1.2.0`；Chrome Web Store 与 Microsoft Edge 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -17,6 +17,12 @@
 - 离屏 PNG 导出编排的模块化：`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量仍是 content.js 内最高耦合的一簇；`chartRegistry` 的 `scopeOf` 已就位，可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
 - 同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）与布局编辑控件（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）共享同一批 DOM 所有权，需逐簇迁移、各自配 e2e 断言。
 - Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
+
+## 已完成（2026-12-22，随 v1.3.4 交付）
+
+- 修复商店包校验阻塞：`manifest.json` 的 `short_name` 原为 `CF Analytics Next`（18 字符），超出 Chrome Web Store 与 Edge Add-ons 允许的 12 字符上限（Edge 报 `The string CF Analytics Next has exceeded the maximum length of 12. Code: short_name`），改为 `__MSG_shortName__` 并在 `_locales/{en,zh_CN}/messages.json` 补 `shortName: CF Analytics`；`tests/release.test.mjs` 增加解析后长度 ≤ 12 的断言（`web-ext lint` 与 AMO 都不检查该项，只能靠这条用例兜住）。
+- 版本升到 `1.3.4`（PATCH）：`v1.3.3` 的 tag 与资产不可移动，修复必须以新版本重新出包；界面、存储键、权限与缓存结构均无变化。
+- `store/assets`、`store/en` 的 8 张截图与 3 张宣传图按 1.3.4 重新生成（`scripts/store-shots/promo.mjs` 的 `VERSION` 默认值同步为 `v1.3.4`）。
 
 ## 已完成（2026-12-21，商店与文档体系整理，尚未发版）
 

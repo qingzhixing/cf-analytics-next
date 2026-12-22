@@ -2,6 +2,9 @@
   "appName": {
     "message": "Codeforces Analytics Next"
   },
+  "shortName": {
+    "message": "CF Analytics"
+  },
   "appDesc": {
     "message": "Flat, colorful Codeforces profile analytics with dark mode, right-side legends, and high-resolution image export."
   },

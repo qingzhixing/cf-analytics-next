@@ -7,8 +7,9 @@
 ## 0. 发布线与版本注意
 
 - 本 fork 是 **Codeforces Analytics Next**，是 **Codeforces Analytics (Pro Max)** 的独立 fork；上游原作者为 Wentao Tong，当前维护者为 qingzhixing。
-- 所有商店统一使用最近一个稳定版的 `manifest.json` 版本号；当前商店上架目标为 **1.3.3**，稳定标签 `v1.3.2` 已于 2026-12-21 发布为正式 GitHub Release（在 `v1.3.1` 的自适应单位之上把散点图横轴改为等距刻度、按卡片宽度自适应刻度密度、整轴单一单位并为每个刻度画虚线竖线）；此前 `v1.3.1` 于 2026-12-21、`v1.3.0` 于 2026-12-20 发布）（通过 `SKIP_AMO_SUBMIT=true` 跳过 AMO 提交与隐私政策同步；AMO 上仍为 2026-12-19 的 `v1.2.0` listed 版本 6888169 待审核）；学习数据导出候选 `v1.3.0-rc.1`、默认布局候选 `v1.3.0-rc.2`、popup 设置中心/离屏导出候选 `v1.3.0-rc.3` 与页面设置/扁平化 UI/KPI 2×4/难度趋势系列开关候选 `v1.3.0-rc.4`（manifest 已为 `1.3.0`）只用于 GitHub prerelease，不得上传到商店；`v1.3.0-rc.4` 将 popup 精简为仅语言/主题（控件布局仍在页头编辑布局）、修复中文同步，并新增页头设置弹窗（仅语言/主题，popup 保留）与扁平零圆角/KPI 分色 UI，把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行）并在题目难度趋势提供可记忆的平均/最高难度系列开关，随 `v1.3.0` 稳定版交付（该稳定版为 GitHub Release，AMO 提交稍后按指南补交）。
-- `v1.3.3` 是 `v1.3.2` 之后的维护版本（内部重构与两处功能性修复：API 限流退避、控件库无障碍，用户可见行为不变），作为 Chrome Web Store 与 Microsoft Edge Add-ons 首次上架的目标版本；全部可粘贴的商店文本、素材清单、权限说明、隐私披露与审核备注集中在 [`EDGE-STORE.md`](../EDGE-STORE.md)，本文件只保留操作步骤与验收清单。
+- 所有商店统一使用最近一个稳定版的 `manifest.json` 版本号；当前商店上架目标为 **1.3.4**，稳定标签 `v1.3.2` 已于 2026-12-21 发布为正式 GitHub Release（在 `v1.3.1` 的自适应单位之上把散点图横轴改为等距刻度、按卡片宽度自适应刻度密度、整轴单一单位并为每个刻度画虚线竖线）；此前 `v1.3.1` 于 2026-12-21、`v1.3.0` 于 2026-12-20 发布）（通过 `SKIP_AMO_SUBMIT=true` 跳过 AMO 提交与隐私政策同步；AMO 上仍为 2026-12-19 的 `v1.2.0` listed 版本 6888169 待审核）；学习数据导出候选 `v1.3.0-rc.1`、默认布局候选 `v1.3.0-rc.2`、popup 设置中心/离屏导出候选 `v1.3.0-rc.3` 与页面设置/扁平化 UI/KPI 2×4/难度趋势系列开关候选 `v1.3.0-rc.4`（manifest 已为 `1.3.0`）只用于 GitHub prerelease，不得上传到商店；`v1.3.0-rc.4` 将 popup 精简为仅语言/主题（控件布局仍在页头编辑布局）、修复中文同步，并新增页头设置弹窗（仅语言/主题，popup 保留）与扁平零圆角/KPI 分色 UI，把 8 项 KPI 放大为桌面 2×4 网格（窄于 800px 为 2 列 4 行）并在题目难度趋势提供可记忆的平均/最高难度系列开关，随 `v1.3.0` 稳定版交付（该稳定版为 GitHub Release，AMO 提交稍后按指南补交）。
+- `v1.3.3` 是 `v1.3.2` 之后的维护版本（内部重构与两处功能性修复：API 限流退避、控件库无障碍，用户可见行为不变）；
+- `v1.3.4` 修复 `short_name` 超过商店允许的 12 字符导致 Edge 包校验失败的问题（改为 `__MSG_shortName__`，解析为 `CF Analytics`），行为与 `v1.3.3` 一致，作为 Chrome Web Store 与 Microsoft Edge Add-ons 首次上架的目标版本；全部可粘贴的商店文本、素材清单、权限说明、隐私披露与审核备注集中在 [`EDGE-STORE.md`](../EDGE-STORE.md)，本文件只保留操作步骤与验收清单。
 - 上游原作者的 Chrome Web Store listing 属于上游项目，不要更新它；本 fork 的 Chrome Web Store 与 Microsoft Edge Add-ons 都是独立的新 listing，从 **1.3.0** 开始（fork 的 v1.0.0 已作为历史 tag 存在，v1.1.0 与 v1.2.0 已作为稳定版本发布但从未在 Chrome/Edge 上架）。
 - Chrome/Edge 不允许提交比该 listing 已上架版本更低的版本。如果首次提交后审核要求修改，下一次上传必须递增版本号（例如 1.2.1），并同步 `manifest.json`、`docs/releases/` 与 tag；不要只改商店页面的版本。
 - Firefox AMO 的 Extension ID 固定为 `cf-analytics-next@qingzhixing.dev`（manifest 中已配置）。Chrome/Edge 的扩展 ID 由商店生成，不写入 manifest。
@@ -63,7 +64,7 @@
 
 ## 3. Chrome Web Store 首次上架
 
-1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.3.3.zip`。
+1. 打开 [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)，点击 **New item**（或 Add new item），上传 `cf-analytics-next-1.3.4.zip`。
 2. 填写 **Store listing**：
    - 名称：Codeforces Analytics Next。
    - Summary：`amo/metadata.json` 的 `summary.en-US`（或中文）。
@@ -84,7 +85,7 @@
 
 ## 4. Microsoft Edge Add-ons 首次上架
 
-1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.3.3.zip` 并等待包验证完成。
+1. 打开 [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)，进入 Microsoft Edge 程序，点击创建扩展（New extension / Create new extension），上传 `cf-analytics-next-1.3.4.zip` 并等待包验证完成。
 2. 填写 **Availability**：Public、Free、所有市场。
 3. 填写 **Properties**：分类（Developer tools 或 Productivity）、支持联系方式、网站、隐私政策 URL 等。
 4. 填写 **Privacy**：
@@ -105,7 +106,7 @@
 
 ## 5. 提交前检查清单
 
-- [ ] `manifest.json` 版本与上架目标稳定版一致（当前商店目标 `1.3.3`；候选 `v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3`、`v1.3.0-rc.4` 不上架；`v1.3.0-rc.4` 包含的 popup 精简/中文同步修复/页头设置与扁平化 UI/KPI 2×4 与难度趋势系列开关随 `v1.3.0` 稳定版交付；`v1.3.1` 与 `v1.3.2` 稳定版均为正式 GitHub Release，AMO 提交与隐私政策同步已跳过），并与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
+- [ ] `manifest.json` 版本与上架目标稳定版一致（当前商店目标 `1.3.4`；候选 `v1.3.0-rc.1`、`v1.3.0-rc.2`、`v1.3.0-rc.3`、`v1.3.0-rc.4` 不上架；`v1.3.0-rc.4` 包含的 popup 精简/中文同步修复/页头设置与扁平化 UI/KPI 2×4 与难度趋势系列开关随 `v1.3.0` 稳定版交付；`v1.3.1` 与 `v1.3.2` 稳定版均为正式 GitHub Release，AMO 提交与隐私政策同步已跳过），并与稳定 tag、`docs/releases/`、`README.md` 中的版本一致；不要上传 RC 资产。
 - [ ] `node --test tests/*.test.mjs` 全部通过（当前 197/197，v1.0.0 基线 31/31）；`node --check content.js popup.js src/*.js scripts/*.mjs dev/*.js` 通过。
 - [ ] `npx --yes web-ext lint --source-dir .` 为 0 errors（当前 19 warnings：1 条 Android 提示、17 条 `UNSAFE_VAR_ASSIGNMENT`、1 条 ECharts `DANGEROUS_EVAL`，均为已知项）。
 - [ ] 扩展 zip 只包含运行文件，没有源码归档、文档、测试或素材。

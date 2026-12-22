@@ -1,6 +1,6 @@
 # Store Submission — Codeforces Analytics Next
 
-> Last Updated: 2026-12-21（目标版本 v1.3.3；优先 Microsoft Edge Add-ons，其后 Chrome Web Store）
+> Last Updated: 2026-12-22（目标版本 v1.3.4；优先 Microsoft Edge Add-ons，其后 Chrome Web Store）
 
 本文件是 Chrome Web Store 与 Microsoft Edge Add-ons 的**提交操作手册**：步骤、验收清单、审核备注与历史记录。
 **可以直接复制的商店文案与素材**在 [`store/`](store/README.md)：英文 [`store/listing-en.md`](store/listing-en.md)、中文 [`store/listing-zh.md`](store/listing-zh.md)、图片 [`store/assets/`](store/assets)。分步操作与后续自动更新 API 见 [docs/chrome-edge-release.md](docs/chrome-edge-release.md)；Firefox AMO 见 [docs/amo-release.md](docs/amo-release.md)。
@@ -9,8 +9,8 @@
 
 | 项目 | 值 |
 |---|---|
-| 提交版本 | **1.3.3**（`manifest.json` 是唯一版本源） |
-| 提交包 | GitHub Release 资产 `cf-analytics-next-1.3.3.zip`（不要上传 `-source.zip`、`SHA256SUMS.txt` 或 AMO 的 XPI） |
+| 提交版本 | **1.3.4**（`manifest.json` 是唯一版本源） |
+| 提交包 | GitHub Release 资产 `cf-analytics-next-1.3.4.zip`（不要上传 `-source.zip`、`SHA256SUMS.txt` 或 AMO 的 XPI） |
 | 包内容 | 仅 `manifest.json`、`content.js`、`popup.html`、`popup.js`、`src/`、`lib/`、`icons/`、`_locales/` |
 | Manifest 版本 | 3（MV3） |
 | 压缩包大小 | 约 0.5 MB，无 npm 依赖、无构建步骤、无后台 service worker |
@@ -40,7 +40,7 @@ unzip -l "dist/cf-analytics-next-$VERSION.zip"
 | 大宣传图 | 1400×560 PNG | 可选 | Large promotional tile（可选） | `store/assets/promo-large-1400x560.png` |
 
 - 全部素材由 `scripts/store-shots/` 生成（零依赖，Chrome + CDP），中文界面写 `store/assets`、英文界面写 `store/en`；重拍步骤见 [store/README.md](store/README.md)。
-- 截图是当前 1.3.3 的真实界面：页头四按钮（编辑布局 / 设置 / 分享 / 导出数据）、8 张分色 KPI、默认 9 控件布局、控件库 33 个实时例图、Markdown 报告弹窗、深色主题。**改动页头、KPI 或默认布局后必须重拍再提交。**
+- 截图是当前 1.3.4 的真实界面：页头四按钮（编辑布局 / 设置 / 分享 / 导出数据）、8 张分色 KPI、默认 9 控件布局、控件库 33 个实时例图、Markdown 报告弹窗、深色主题。**改动页头、KPI 或默认布局后必须重拍再提交。**
 - 上传顺序按上表：第一张是商店列表主图。
 - 图标与截图不得出现 Codeforces 官方徽标或品牌配色。
 
@@ -54,7 +54,7 @@ unzip -l "dist/cf-analytics-next-$VERSION.zip"
 
 ## 3. Microsoft Edge Add-ons（先做这一步）
 
-1. Partner Center → Microsoft Edge 程序 → **New extension**，上传 `cf-analytics-next-1.3.3.zip` 等待包校验通过。
+1. Partner Center → Microsoft Edge 程序 → **New extension**，上传 `cf-analytics-next-1.3.4.zip` 等待包校验通过。
 2. **Availability**：Public / Free / 所有市场。
 3. **Properties**：分类 Developer tools（备选 Productivity）、支持邮箱 `qzsqqmail@qq.com`、支持 URL、主页、隐私政策 URL。
 4. **Privacy**：单一用途、权限说明、远程代码与数据使用按 [store/listing-en.md](store/listing-en.md) 的 "Permissions" / "Data usage" 填写。
@@ -82,7 +82,7 @@ Notes: no remote code (all libraries are bundled), no data collection (public AP
 
 ## 4. Chrome Web Store（Edge 通过后再做）
 
-1. Developer Dashboard → **New item**，上传同一个 `cf-analytics-next-1.3.3.zip`。
+1. Developer Dashboard → **New item**，上传同一个 `cf-analytics-next-1.3.4.zip`。
 2. Store listing：名称、简短描述用 [store/listing-en.md](store/listing-en.md) 的 Chrome 精简版（≤132 字符）、详细描述用同文件 Detailed description、分类 Developer Tools、语言 English（需要中文再添加 zh-CN）。
 3. Privacy practices：单一用途、权限说明、远程代码、数据使用与隐私政策 URL 按 [store/listing-en.md](store/listing-en.md) 填写。
 4. Distribution：Public / Free / 所有地区。
@@ -92,12 +92,14 @@ Notes: no remote code (all libraries are bundled), no data collection (public AP
 
 | 商店 | 状态 | Item / Product ID | Listing URL | 提交日期 | 通过日期 | 版本 |
 |---|---|---|---|---|---|---|
-| Microsoft Edge Add-ons | ⬜ 未提交 | | | | | 1.3.3 |
-| Chrome Web Store | ⬜ 未提交 | | | | | 1.3.3 |
+| Microsoft Edge Add-ons | ⬜ 未提交 | | | | | 1.3.4 |
+| Chrome Web Store | ⬜ 未提交 | | | | | 1.3.4 |
 
 ## 6. 版本历史
 
 | 版本 | 日期 | 变更 | 状态 |
+|---|---|---|---|
+| 1.3.4 | 2026-12-22 | 修复商店包校验：`short_name` 改为本地化键，解析为 `CF Analytics`（≤12 字符）；Chrome Web Store 与 Edge Add-ons 首次上架目标版本，行为与 1.3.3 一致 | 待发布（GitHub Release） |
 |---|---|---|---|
 | 1.3.3 | 2026-12-21 | 内部重构（坐标轴助手、设置/导出/控件库/图表生命周期模块拆分）、Codeforces API 限流退避与 2 分钟本地档案 TTL、控件库弹窗无障碍与键盘焦点环、图表生命周期作用域清理修复；用户可见行为与 1.3.2 一致 | ✅ 已发布（GitHub Release，run 50796374562；商店待提交） |
 | 1.3.2 | 2026-12-21 | 散点图横轴等距刻度、每刻度竖线、单一单位 | 仅 GitHub Release，未提交商店 |
