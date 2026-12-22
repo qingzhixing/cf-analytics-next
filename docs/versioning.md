@@ -1,6 +1,6 @@
 # 版本与发布
 
-> 状态：当前 `manifest.json` 为 `1.3.3`，最新稳定 tag `v1.3.3`（2026-12-21）。AMO 上仍是 2026-12-19 提交的 `1.2.0`（版本 `6888169`，待审核）；Chrome Web Store 与 Microsoft Edge 均未上架。
+> 状态：当前 `manifest.json` 为 `1.3.4`，最新稳定 tag `v1.3.4`（2026-12-22）。Microsoft Edge Add-ons 已上架 `1.3.4`（2026-12-22）；AMO 已上架 `1.2.0`（版本 `6888169`，2026-12-22 审核通过并公开），`1.3.4` 待补交；Chrome Web Store 尚未提交。`SKIP_AMO_SUBMIT` 已改回 `false`。
 
 ## 1. 唯一版本源
 
@@ -18,11 +18,11 @@
 
 - 稳定 tag 必须与 `manifest.json` 完全一致；RC tag 的前缀版本必须与 `manifest.json` 一致。
 - **已推送的 tag 不可移动、不可复用**。RC 发现问题就递增 `N`；要改代码就提交后再打新 RC。已经提交到 AMO 的版本更不可覆盖，只能递增版本号。
-- 资产文件名用 tag 去掉前缀 `v`：`cf-analytics-next-1.3.3.zip`、`cf-analytics-next-1.3.0-rc.4.zip`。
+- 资产文件名用 tag 去掉前缀 `v`：`cf-analytics-next-1.3.4.zip`、`cf-analytics-next-1.3.0-rc.4.zip`。
 
 ## 3. 什么时候开哪个号
 
-- **只修 Bug**：当前版本已发过稳定版 → 开下一个 PATCH 的 `-rc.1`（如 `1.3.3` → 修 Bug 后从 `1.3.4-rc.1` 起）；当前版本还没发稳定版 → 继续同一核心版本的 `-rc.N`。
+- **只修 Bug**：当前版本已发过稳定版 → 开下一个 PATCH 的 `-rc.1`（如 `1.3.4` → 修 Bug 后从 `1.3.5-rc.1` 起）；当前版本还没发稳定版 → 继续同一核心版本的 `-rc.N`。
 - **新功能**：开新的 MINOR（`1.3.x` → `1.4.0-rc.1`），即使只改了一点点界面。
 - **破坏性变更**：开 MAJOR，目前没有计划。
 - 一次发布只承载一条叙事：把不相关的改动塞进同一个 tag 会让发布说明与回滚都变难。
@@ -52,5 +52,5 @@ git push origin v1.3.4
 ## 6. 商店提交时机
 
 - **Chrome Web Store / Microsoft Edge**：不在 `release.yml` 中，首次上架必须在各后台手工创建 listing（两家 API 只能更新已存在的 listing），操作见 [../EDGE-STORE.md](../EDGE-STORE.md) 与 [chrome-edge-release.md](chrome-edge-release.md)。只提交稳定版本，RC 资产永不用于上架。
-- **Firefox AMO**：稳定 tag 触发自动 listed 提交；AMO 仍有待审版本时用 `SKIP_AMO_SUBMIT=true` 先发 GitHub Release，等审核通过后再补交（不要重新打 tag）。
+- **Firefox AMO**：稳定 tag 触发自动 listed 提交；AMO 仍有待审版本时用 `SKIP_AMO_SUBMIT=true` 先发 GitHub Release，等审核通过后再按 [amo-release.md](amo-release.md) 第 5 节补交（不要重新打 tag）。当前 AMO 为 `1.2.0`，待补交 `1.3.4`。
 - 三个商店上架后都应回填 [../EDGE-STORE.md](../EDGE-STORE.md) 的上架记录表。

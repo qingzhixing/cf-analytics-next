@@ -15,6 +15,7 @@
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-success)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20%7C%20Firefox%20140%2B-informational)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-v1.3.4-success)](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-v1.2.0-orange)](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)
 
 <a href="store/assets/screenshot-1-dashboard-1280x800.png"><img src="store/assets/screenshot-1-dashboard-1280x800.png" width="820" alt="Dashboard: KPI header and widget dashboard on a Codeforces profile"></a>
 <br>
@@ -43,7 +44,7 @@
 
 ### 安装
 
-Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)（v1.3.4，2026-12-22 审核通过）；Chrome Web Store 准备中。
+Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)（v1.3.4，2026-12-22 审核通过）；Firefox Add-ons（AMO）已上架：[安装 Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)（v1.2.0，2026-12-22 审核通过，尚未更新到 v1.3.4）；Chrome Web Store 准备中。
 
 **从源码临时加载**（不需要构建）：
 
@@ -54,7 +55,7 @@ Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://mi
 
 **离线体验全部控件**：直接在浏览器中打开 [`dev/widget-gallery.html`](dev/widget-gallery.html)，无需服务器、安装扩展或联网，内置合成数据一次渲染全部 33 个控件。
 
-永久安装到 Firefox 需要 AMO 签名，发布流程见 [docs/amo-release.md](docs/amo-release.md)。
+Firefox 也可从 AMO 永久安装（当前 v1.2.0；补交 v1.3.4 的流程见 [docs/amo-release.md](docs/amo-release.md)），或使用签名构建；从源码加载的方式见上。
 
 ### 支持平台
 
@@ -62,7 +63,7 @@ Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://mi
 | --- | --- | --- |
 | Chrome | `https://codeforces.com/profile/<handle>` | Manifest V3，Chrome 110+ |
 | Edge | 同上 | 与 Chrome 共用同一份扩展包 |
-| Firefox | 同上 | Firefox 140+，需签名后永久安装 |
+| Firefox | 同上 | Firefox 140+，从 AMO 安装（v1.2.0）或签名后永久安装 |
 
 不支持：Team 页、题目页、比赛页，以及需要额外权限的页面。
 
@@ -94,7 +95,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 
 ### Installation
 
-Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) (v1.3.4, approved 2026-12-22). The Chrome Web Store listing is in progress.
+Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) (v1.3.4, approved 2026-12-22), and on Firefox Add-ons (AMO): [install Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/) (v1.2.0, approved 2026-12-22; v1.3.4 not submitted yet). The Chrome Web Store listing is in progress.
 
 **Load from source** (no build step):
 
@@ -105,7 +106,7 @@ Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https:/
 
 **Try every widget offline**: open [`dev/widget-gallery.html`](dev/widget-gallery.html) directly — no server, install or network — to render all 33 widgets from bundled synthetic data.
 
-A permanent Firefox install needs AMO signing; see [docs/amo-release.md](docs/amo-release.md).
+A permanent Firefox install is available from AMO (v1.2.0 today; v1.3.4 still needs a follow-up submission, see [docs/amo-release.md](docs/amo-release.md)), or from a signed build; loading from source is described above.
 
 ### Supported platforms
 
@@ -113,7 +114,7 @@ A permanent Firefox install needs AMO signing; see [docs/amo-release.md](docs/am
 | --- | --- | --- |
 | Chrome | `https://codeforces.com/profile/<handle>` | Manifest V3, Chrome 110+ |
 | Edge | same | shares the same package as Chrome |
-| Firefox | same | Firefox 140+, signed build required for a permanent install |
+| Firefox | same | Firefox 140+; install from AMO (v1.2.0) or use a signed build for a permanent install |
 
 Not supported: team pages, problem pages, contest pages, and pages that would need additional permissions.
 

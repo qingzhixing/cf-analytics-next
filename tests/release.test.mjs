@@ -79,7 +79,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.equal(metadata.version.license, 'MIT');
   for (const locale of ['en-US', 'zh-CN']) {
     assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
-    assert.match(metadata.version.release_notes[locale], /1\.3\.3/);
+    assert.match(metadata.version.release_notes[locale], /1\.3\.4/);
   }
   const notes = metadata.version.approval_notes;
   assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
@@ -91,7 +91,7 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
-  assert.match(notes, /cf-analytics-next-1\.3\.3-source\.zip/);
+  assert.match(notes, /cf-analytics-next-1\.3\.4-source\.zip/);
   assert.match(notes, /cf-analytics-next-cache/);
 });
 
