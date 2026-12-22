@@ -29,3 +29,18 @@ git push origin v1.3.4
 
 - 不要为了「修复」已经产出过资产的 tag 去删远端 tag 重打：已下载的 zip 与商店里的版本会对不上。递增版本号。
 - 不要在一个提交里既改 `manifest.json` 版本又打旧版本的 tag：稳定 tag 与 manifest 不一致会被测试与工作流同时拦下。
+## 提交后必须核对「改过的文件真的进了提交」
+
+2026-12-22 发 `v1.3.4` 时踩过一次：本地 `node --test` 全绿（工作区是对的），但 `git commit` 之后 `manifest.json` 的改动**没有进入提交**——`git diff` / `git status` 都显示干净，只有 `git show HEAD:manifest.json` 能看到旧内容。结果是 tag 打在一个没升版本的提交上，Tests 与 Release 两个 run 都因 `'1.3.3' !== '1.3.4'` 失败，只能删远端 tag 重打。
+
+- 教训：**别只信 `git status`**。提交后用 `git show --stat HEAD` 或 `git show HEAD:<file>` 核对关键文件（尤其是 `manifest.json`、`_locales/*/messages.json`）确实变了。
+- 遇到索引没跟上时，用 plumbing 强制写入而不是反复 `git add`：
+
+  ```bash
+  BLOB=$(git hash-object -w manifest.json)
+  git update-index --cacheinfo 100755,$BLOB,manifest.json
+  git diff --cached --stat      # 必须看到 manifest.json
+  ```
+
+- tag 已经推出去但内容不对时：如果 Release 资产尚未被任何商店或 AMO 使用，删远端 tag（`git push origin :refs/tags/v...`）后在正确提交上重打是最小代价；一旦有序列号或资产被下载引用，就只能递增版本号。
+- 清单校验项要在本地就能兜住：Chrome Web Store 与 Edge Add-ons 都要求解析后的 `short_name` ≤ 12 字符（`v1.3.3` 因 `CF Analytics Next` 18 字符被 Edge 包校验拦下），而 `web-ext lint` 与 AMO 都不检查这一项，只能靠 `tests/release.test.mjs` 的断言。
