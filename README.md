@@ -42,7 +42,7 @@
 
 ### 安装
 
-商店上架进行中（Edge 优先，其后 Chrome Web Store），上架后此处补链接。
+Microsoft Edge Add-ons 已上架（v1.3.4，2026-12-22 审核通过）；Chrome Web Store 准备中。
 
 **从源码临时加载**（不需要构建）：
 
@@ -93,7 +93,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 
 ### Installation
 
-Store listings are in progress (Microsoft Edge Add-ons first, then Chrome Web Store); links will be added here once approved.
+Available on Microsoft Edge Add-ons (v1.3.4, approved 2026-12-22). The Chrome Web Store listing is in progress.
 
 **Load from source** (no build step):
 

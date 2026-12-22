@@ -93,14 +93,14 @@ Notes: no remote code (all libraries are bundled), no data collection (public AP
 
 | 商店 | 状态 | Item / Product ID | Listing URL | 提交日期 | 通过日期 | 版本 |
 |---|---|---|---|---|---|---|
-| Microsoft Edge Add-ons | ⬜ 未提交 | | | | | 1.3.4 |
+| Microsoft Edge Add-ons | ✅ 已上架（2026-12-22 审核通过） | 待填 | 待填 | 2026-12-22 | 2026-12-22 | 1.3.4 |
 | Chrome Web Store | ⬜ 未提交 | | | | | 1.3.4 |
 
 ## 6. 版本历史
 
 | 版本 | 日期 | 变更 | 状态 |
 |---|---|---|---|
-| 1.3.4 | 2026-12-22 | 修复商店包校验：`short_name` 改为本地化键，解析为 `CF Analytics`（≤12 字符）；Chrome Web Store 与 Edge Add-ons 首次上架目标版本，行为与 1.3.3 一致 | ✅ 已发布（GitHub Release，run 50961875613；`cf-analytics-next-1.3.4.zip` 502,763 字节，SHA-256 `8c91fe1a…31e2`；商店待提交） |
+| 1.3.4 | 2026-12-22 | 修复商店包校验：`short_name` 改为本地化键，解析为 `CF Analytics`（≤12 字符）；Chrome Web Store 与 Edge Add-ons 首次上架目标版本，行为与 1.3.3 一致 | ✅ 已发布（GitHub Release，run 50961875613；`cf-analytics-next-1.3.4.zip` 502,763 字节，SHA-256 `8c91fe1a…31e2`；Edge 已上架（2026-12-22），Chrome 待提交） |
 |---|---|---|---|
 | 1.3.3 | 2026-12-21 | 内部重构（坐标轴助手、设置/导出/控件库/图表生命周期模块拆分）、Codeforces API 限流退避与 2 分钟本地档案 TTL、控件库弹窗无障碍与键盘焦点环、图表生命周期作用域清理修复；用户可见行为与 1.3.2 一致 | ✅ 已发布（GitHub Release，run 50796374562；商店待提交） |
 | 1.3.2 | 2026-12-21 | 散点图横轴等距刻度、每刻度竖线、单一单位 | 仅 GitHub Release，未提交商店 |

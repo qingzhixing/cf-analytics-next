@@ -2,14 +2,14 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 仍为待审的 `1.2.0`；Chrome Web Store 与 Microsoft Edge 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 仍为待审的 `1.2.0`；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过），Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
 ## 待办（商店上架）
 
-- Chrome Web Store 与 Microsoft Edge Add-ons 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。两家都必须在各自后台手工创建 listing（API 只能更新已存在的 listing），优先 Edge。
-- 上架通过后回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节的上架记录表，并在 README 的安装段落补商店链接。
+- Chrome Web Store 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。必须在后台手工创建 listing（API 只能更新已存在的 listing）。
+- 回填 [`EDGE-STORE.md`](EDGE-STORE.md) 第 5 节 Edge 行的 Product ID 与 Listing URL，并在 README 的安装段落补 Edge 商店链接（上架已通过，链接待补）。
 - AMO 上的 `1.2.0`（版本 `6888169`）仍在审核；通过后把仓库变量 `SKIP_AMO_SUBMIT` 设为 `false`，让后续稳定 tag 恢复自动 listed 提交。
 
 ## 待办（Phase 6 边界，见契约文档）
