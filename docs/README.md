@@ -26,7 +26,7 @@
 
 ## 设计与计划（`superpowers/`）
 
-- [specs/](superpowers/specs/) — 每项功能或结构改动的设计契约，最新一篇是 [2026-12-21-content-refactor-contract.md](superpowers/specs/2026-12-21-content-refactor-contract.md)（`content.js` 拆分契约，含已完成的 Phase 1–5 与剩余 Phase 6 边界）。
+- [specs/](superpowers/specs/) — 每项功能或结构改动的设计契约，最新一篇是 [2026-12-21-content-refactor-contract.md](superpowers/specs/2026-12-21-content-refactor-contract.md)（`content.js` 拆分契约，含已完成的 Phase 1–6 与剩余边界）。
 - [plans/](superpowers/plans/) — 与 specs 配套的实施计划，按日期命名。
 
 ## 发布说明（`releases/`）

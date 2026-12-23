@@ -2,23 +2,25 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-22。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.2.0`（2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)），`1.3.4` 已提交待审核（AMO 版本 `6906227`）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-23。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
 ## 待办（商店上架）
 
 - Chrome Web Store 的首次提交：文案见 [`store/listing-zh.md`](store/listing-zh.md) 与 [`store/listing-en.md`](store/listing-en.md)，素材在 `store/assets/`（中文界面）与 `store/en/`（英文界面），操作与审核备注见 [`EDGE-STORE.md`](EDGE-STORE.md)，验收清单见 [`docs/chrome-edge-release.md`](docs/chrome-edge-release.md)。必须在后台手工创建 listing（API 只能更新已存在的 listing）。
-- AMO `1.3.4` 审核跟进：已于 2026-12-22 通过 `.github/workflows/amo-submit.yml`（run `51073130194`）提交 listed 版本 `6906227` 并同步隐私政策（HTTP 200），当前待审核。通过后把 README、TODO 与各状态行中的 AMO 版本从 `1.2.0` 更新为 `1.3.4`，并核对商店页可下载；不要重打 tag。
 
-## 待办（Phase 6 边界，见契约文档）
+## 待办（兼容性回归）
 
-- 离屏 PNG 导出编排的模块化：`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量仍是 content.js 内最高耦合的一簇；`chartRegistry` 的 `scopeOf` 已就位，可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
-- 同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）与布局编辑控件（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）共享同一批 DOM 所有权，需逐簇迁移、各自配 e2e 断言。
 - Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
+
+## 已完成（2026-12-23，Phase 6 拆分收尾）
+
+- content.js 渐进拆分 Phase 6：新建 `src/export-stage.js`（`CFExportStage`：`createExportStage` + `createExportCoordinator`，导出编排经 ctx 注入状态读写与依赖，`exportViewportWidth`/`exportInProgress`/`renderStage` 仍由 content.js 持有）、`src/row-heights.js`（`CFRowHeights`：`getWidgetIntrinsicHeight`、`equalizeWidgetRowHeights`，content 保留包装并注入 `getDashboardEl()` 与 `chartRegistry.resizeAll`）、`src/layout-editor.js`（`CFLayoutEditor`：`createLayoutEditor(ctx)` 返回 `appendCardEditBar`/`syncCardEditBars`/`initDashboardDragAndDrop`，`dragWidgetId` 收进模块，content 新增 `reorderWidgetsByDrop` 注入）。manifest.json 与 dev/widget-gallery.html 在 chart-lifecycle.js 后依次加载这三个模块；content.js 由 3845 行降到 3665 行，状态键与行为不变。新增 `tests/export-stage.test.mjs`（4）、`tests/row-heights.test.mjs`（4）、`tests/layout-editor.test.mjs`（3），并迁移 theme/data-export/firefox-port/release 的源码断言与 api-retry/chart-catalog/data-export/gallery/release 的顺序断言。全量测试 211/211，e2e 9/9，web-ext lint 0/0/19。契约文档 Phase 6 已更新。
 
 ## 已完成（2026-12-22，随 v1.3.4 交付）
 
+- AMO `1.3.4` 审核通过并公开上架（2026-12-22T13:51:33Z）：版本 `6906227`，公开页 <https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/>；此前补交的 `1.3.4` listed 版本已可下载，README、TODO 与各状态行中的 AMO 版本已从 `1.2.0` 更新为 `1.3.4`，tag 与 GitHub Release 未移动。
 - Firefox AMO 首次 listed 上架：`1.2.0`（AMO 版本 `6888169`）于 2026-12-22T11:19:23Z 审核通过并公开，公开页 https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/ （slug `codeforces-analytics-next`，GUID `cf-analytics-next@qingzhixing.dev`）；`SKIP_AMO_SUBMIT` 已从 `true` 改回 `false`（2026-12-22），后续稳定 tag 恢复自动提交。
 - AMO 手动补交流程与 `1.3.4` 提交：新增 `.github/workflows/amo-submit.yml`（`workflow_dispatch`，只接受稳定 tag；使用 `main` 的 `amo/metadata.json`，从目标 tag 的 GitHub Release 下载运行包与源码包，校验包内 `manifest.version` 后执行 `web-ext sign --channel listed`，并按 `sync_policy` 同步隐私政策）；提交 `883fc91`。手动触发 run `51073130194` 成功：AMO 版本 `6906227` 已提交待审核（<https://addons.mozilla.org/en-US/developers/addon/codeforces-analytics-next/versions/6906227>），`AMO_API_KEY` / `AMO_API_SECRET` Secrets 已由维护者更新（2026-12-22T13:37Z），隐私政策同步 HTTP 200。
 

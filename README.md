@@ -15,7 +15,7 @@
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-success)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20%7C%20Firefox%20140%2B-informational)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-v1.3.4-success)](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)
-[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-v1.2.0-orange)](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-v1.3.4-orange)](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)
 
 <a href="store/assets/screenshot-1-dashboard-1280x800.png"><img src="store/assets/screenshot-1-dashboard-1280x800.png" width="820" alt="Dashboard: KPI header and widget dashboard on a Codeforces profile"></a>
 <br>
@@ -44,7 +44,7 @@
 
 ### 安装
 
-Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)（v1.3.4，2026-12-22 审核通过）；Firefox Add-ons（AMO）已上架：[安装 Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)（v1.2.0，2026-12-22 审核通过，尚未更新到 v1.3.4）；Chrome Web Store 准备中。
+Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)（v1.3.4，2026-12-22 审核通过）；Firefox Add-ons（AMO）已上架：[安装 Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/)（v1.3.4，2026-12-22 审核通过）；Chrome Web Store 准备中。
 
 **从源码临时加载**（不需要构建）：
 
@@ -55,7 +55,7 @@ Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://mi
 
 **离线体验全部控件**：直接在浏览器中打开 [`dev/widget-gallery.html`](dev/widget-gallery.html)，无需服务器、安装扩展或联网，内置合成数据一次渲染全部 33 个控件。
 
-Firefox 也可从 AMO 永久安装（当前 v1.2.0；补交 v1.3.4 的流程见 [docs/amo-release.md](docs/amo-release.md)），或使用签名构建；从源码加载的方式见上。
+Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；从源码加载的方式见上。
 
 ### 支持平台
 
@@ -63,14 +63,14 @@ Firefox 也可从 AMO 永久安装（当前 v1.2.0；补交 v1.3.4 的流程见 
 | --- | --- | --- |
 | Chrome | `https://codeforces.com/profile/<handle>` | Manifest V3，Chrome 110+ |
 | Edge | 同上 | 与 Chrome 共用同一份扩展包 |
-| Firefox | 同上 | Firefox 140+，从 AMO 安装（v1.2.0）或签名后永久安装 |
+| Firefox | 同上 | Firefox 140+，从 AMO 安装（v1.3.4）或签名后永久安装 |
 
 不支持：Team 页、题目页、比赛页，以及需要额外权限的页面。
 
 ### 验证与开发
 
 ```bash
-node --test tests/*.test.mjs          # 单元测试（当前 199 项）
+node --test tests/*.test.mjs          # 单元测试（当前 211 项）
 node scripts/e2e-gallery.mjs          # 浏览器回归：无头 Chrome 打开离线控件页，驱动真实 DOM
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ```
@@ -95,7 +95,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 
 ### Installation
 
-Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) (v1.3.4, approved 2026-12-22), and on Firefox Add-ons (AMO): [install Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/) (v1.2.0, approved 2026-12-22; v1.3.4 not submitted yet). The Chrome Web Store listing is in progress.
+Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj) (v1.3.4, approved 2026-12-22), and on Firefox Add-ons (AMO): [install Codeforces Analytics Next](https://addons.mozilla.org/firefox/addon/codeforces-analytics-next/) (v1.3.4, approved 2026-12-22). The Chrome Web Store listing is in progress.
 
 **Load from source** (no build step):
 
@@ -106,7 +106,7 @@ Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https:/
 
 **Try every widget offline**: open [`dev/widget-gallery.html`](dev/widget-gallery.html) directly — no server, install or network — to render all 33 widgets from bundled synthetic data.
 
-A permanent Firefox install is available from AMO (v1.2.0 today; v1.3.4 still needs a follow-up submission, see [docs/amo-release.md](docs/amo-release.md)), or from a signed build; loading from source is described above.
+A permanent Firefox install is available from AMO (v1.3.4), or from a signed build; loading from source is described above.
 
 ### Supported platforms
 
@@ -114,14 +114,14 @@ A permanent Firefox install is available from AMO (v1.2.0 today; v1.3.4 still ne
 | --- | --- | --- |
 | Chrome | `https://codeforces.com/profile/<handle>` | Manifest V3, Chrome 110+ |
 | Edge | same | shares the same package as Chrome |
-| Firefox | same | Firefox 140+; install from AMO (v1.2.0) or use a signed build for a permanent install |
+| Firefox | same | Firefox 140+; install from AMO (v1.3.4) or use a signed build for a permanent install |
 
 Not supported: team pages, problem pages, contest pages, and pages that would need additional permissions.
 
 ### Checks and development
 
 ```bash
-node --test tests/*.test.mjs          # unit suite (199 tests today)
+node --test tests/*.test.mjs          # unit suite (211 tests today)
 node scripts/e2e-gallery.mjs          # browser regression on the offline gallery
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ```
@@ -135,7 +135,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ```text
 cf-analytics-next/
 ├── manifest.json          # MV3 清单 / 版本源（唯一）
-├── content.js             # 内容脚本：数据加载、缓存、仪表盘渲染、布局编辑、导出
+├── content.js             # 内容脚本：状态源、数据加载、缓存、仪表盘渲染（导出/等高/布局编辑在 src/）
 ├── src/                   # 加载在 content.js 之前的 UMD 模块（顺序见 manifest）
 ├── popup.html / popup.js  # 工具栏设置（语言、主题）
 ├── _locales/ icons/ lib/  # 文案、图标、随包内置的 ECharts 与 html2canvas

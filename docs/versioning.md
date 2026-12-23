@@ -1,6 +1,6 @@
 # 版本与发布
 
-> 状态：当前 `manifest.json` 为 `1.3.4`，最新稳定 tag `v1.3.4`（2026-12-22）。Microsoft Edge Add-ons 已上架 `1.3.4`（2026-12-22）；AMO 已上架 `1.2.0`（版本 `6888169`，2026-12-22 审核通过并公开），`1.3.4` 已提交待审核（版本 `6906227`）；Chrome Web Store 尚未提交。`SKIP_AMO_SUBMIT` 已改回 `false`。
+> 状态：当前 `manifest.json` 为 `1.3.4`，最新稳定 tag `v1.3.4`（2026-12-22）。Microsoft Edge Add-ons 已上架 `1.3.4`（2026-12-22）；AMO 已上架 `1.3.4`（版本 `6906227`，2026-12-22 审核通过并公开）；Chrome Web Store 尚未提交。`SKIP_AMO_SUBMIT` 已改回 `false`。
 
 ## 1. 唯一版本源
 
@@ -52,5 +52,5 @@ git push origin v1.3.4
 ## 6. 商店提交时机
 
 - **Chrome Web Store / Microsoft Edge**：不在 `release.yml` 中，首次上架必须在各后台手工创建 listing（两家 API 只能更新已存在的 listing），操作见 [../EDGE-STORE.md](../EDGE-STORE.md) 与 [chrome-edge-release.md](chrome-edge-release.md)。只提交稳定版本，RC 资产永不用于上架。
-- **Firefox AMO**：稳定 tag 触发自动 listed 提交；AMO 仍有待审版本时用 `SKIP_AMO_SUBMIT=true` 先发 GitHub Release，等审核通过后再按 [amo-release.md](amo-release.md) 第 5 节补交（不要重新打 tag）。当前 AMO 为 `1.2.0`，待补交 `1.3.4`。
+- **Firefox AMO**：稳定 tag 触发自动 listed 提交；AMO 仍有待审版本时用 `SKIP_AMO_SUBMIT=true` 先发 GitHub Release，等审核通过后再按 [amo-release.md](amo-release.md) 第 5 节补交（不要重新打 tag）。当前 AMO 为 `1.3.4`（版本 `6906227`）。
 - 三个商店上架后都应回填 [../EDGE-STORE.md](../EDGE-STORE.md) 的上架记录表。
