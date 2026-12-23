@@ -12,7 +12,12 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归仍未做（CI 只有 Chromium headless）：重点过键盘操作（控件库焦点陷阱）、主题切换、布局编辑。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，8/8）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，10/10）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-23，浏览器回归补齐）
+
+- 布局编辑 e2e：`scripts/e2e-gallery.mjs` 新增第 10 项检查（进入编辑、7 个按钮、上移/下移边界与持久化、宽度预设、隐藏、重置默认布局、退出清理），Chrome headless 10/10、Edge（`CHROME_PATH` 指向 `msedge.exe`）10/10。
+- Firefox 回归：新增 `scripts/e2e-firefox.mjs`（零 npm 依赖，WebDriver BiDi 直连 headless Firefox 162，8 项检查：33 控件与 canvas、设置弹窗、布局编辑、控件库焦点陷阱、系列 chips、导出预览、页面错误），8/8 PASS；下载类检查因 Firefox 不支持 `browsingContext.setDownloadBehavior` 不做。`tests/release.test.mjs` 的 `currentFiles` 纳入该脚本。
 
 ## 已完成（2026-12-23，Phase 6 拆分收尾）
 

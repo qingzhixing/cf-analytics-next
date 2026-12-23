@@ -296,7 +296,7 @@ test('branding is renamed across runtime files and export filenames', () => {
     'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/settings.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
     'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js', 'src/chart-lifecycle.js',
     'src/export-stage.js', 'src/row-heights.js', 'src/layout-editor.js',
-    'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
+    'scripts/amo-sync-policy.mjs', 'scripts/e2e-firefox.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {
     assert.doesNotMatch(

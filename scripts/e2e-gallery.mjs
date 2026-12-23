@@ -333,6 +333,81 @@ checks.push({ name: 'settings modal saves theme and language through the setting
   await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after reset');
 }});
 
+checks.push({ name: 'layout editing reorders, resizes, hides, and resets widgets', fn: async (session) => {
+  const orderExpression = 'JSON.stringify(Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id")))';
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit bar on every widget');
+  const barShape = await session.evaluate([
+    '(() => {',
+    '  const bars = Array.from(document.querySelectorAll(".cf-card-edit-bar"));',
+    '  const first = bars[0];',
+    '  const buttons = Array.from(first.querySelectorAll(".cf-chip-btn"));',
+    '  const labels = buttons.map((node) => node.textContent.trim());',
+    '  const lastButtons = Array.from(bars[bars.length - 1].querySelectorAll(".cf-chip-btn"));',
+    '  const downLast = lastButtons.filter((node) => node.textContent.trim() === "↓")[0];',
+    '  const handle = first.querySelector(".cf-drag-handle");',
+    '  return {',
+    '    widget: first.getAttribute("data-cf-edit-widget"),',
+    '    draggable: !!(handle && handle.draggable),',
+    '    labels: labels,',
+    '    upDisabled: buttons[0].disabled,',
+    '    lastDownDisabled: !!(downLast && downLast.disabled)',
+    '  };',
+    '})()',
+  ].join('\n'));
+  assert(barShape.widget, 'edit bar has no data-cf-edit-widget');
+  assert(barShape.draggable, 'drag handle is not draggable');
+  assert(barShape.labels[0] === '↑' && barShape.labels[1] === '↓', 'move buttons are missing: ' + barShape.labels.join(' '));
+  assert(JSON.stringify(barShape.labels.slice(2, 6)) === JSON.stringify(['1/3', '1/2', '2/3', '100%']), 'width presets changed: ' + barShape.labels.join(' '));
+  assert(barShape.labels.length === 7, 'edit bar button count is ' + barShape.labels.length);
+  assert(barShape.upDisabled, 'first widget can still move up');
+  assert(barShape.lastDownDisabled, 'last widget can still move down');
+
+  const order = JSON.parse(await session.evaluate(orderExpression));
+  assert(order.length === WIDGET_COUNT, 'layout has ' + order.length + ' widgets');
+  await session.evaluate('document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")[1].click()');
+  await waitForExpression(session, 'document.querySelector("[data-cf-widget-id]").getAttribute("data-cf-widget-id") === ' + JSON.stringify(order[1]), 'first widget moved down');
+  const moved = await readSettings(session);
+  assert(moved.widgetLayout[0].id === order[1] && moved.widgetLayout[1].id === order[0], 'move did not persist: ' + JSON.stringify(moved.widgetLayout.slice(0, 2)));
+
+  const widthLabels = { third: '1/3', half: '1/2', 'two-thirds': '2/3', full: '100%' };
+  const currentWidth = moved.widgetLayout[0].width;
+  const targetWidth = Object.keys(widthLabels).filter((key) => key !== currentWidth)[0];
+  const targetLabel = widthLabels[targetWidth];
+  await session.evaluate([
+    '(() => {',
+    '  const buttons = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn"));',
+    '  buttons.filter((node) => node.textContent.trim() === ' + JSON.stringify(targetLabel) + ')[0].click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, [
+    '(() => {',
+    '  const active = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")).filter((node) => node.classList.contains("cf-chip-active"));',
+    '  return active.length === 1 && active[0].textContent.trim() === ' + JSON.stringify(targetLabel) + ';',
+    '})()',
+  ].join('\n'), 'width preset applied');
+  const resized = await readSettings(session);
+  assert(resized.widgetLayout[0].width === targetWidth, 'width was not persisted: ' + resized.widgetLayout[0].width);
+
+  const hiddenId = resized.widgetLayout[0].id;
+  await session.evaluate('(() => { const buttons = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")); buttons[buttons.length - 1].click(); })()');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + (WIDGET_COUNT - 1), 'widget hidden');
+  const hidden = await readSettings(session);
+  assert(hidden.widgetLayout.length === WIDGET_COUNT - 1, 'hide did not persist: ' + hidden.widgetLayout.length);
+  assert(!hidden.widgetLayout.some((entry) => entry.id === hiddenId), 'hidden widget is still in the layout');
+
+  const defaultLayout = chartCatalog.defaultWidgetLayout.map((entry) => ({ id: entry.id, width: entry.width }));
+  await session.evaluate(sel('#cf-layout-reset') + '.click()');
+  await waitForExpression(session, 'JSON.stringify(Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id"))) === ' + JSON.stringify(JSON.stringify(defaultLayout.map((entry) => entry.id))), 'layout reset to defaults');
+  const reset = await readSettings(session);
+  assert(JSON.stringify(reset.widgetLayout) === JSON.stringify(defaultLayout), 'reset did not persist the default layout');
+
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after leaving edit mode');
+  await session.evaluate('window.CFGalleryTest.showAll().then(() => true)');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + WIDGET_COUNT, 'all widgets restored');
+}});
+
 checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
   await session.evaluate(sel('#cf-edit-btn') + '.click()');
   await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');

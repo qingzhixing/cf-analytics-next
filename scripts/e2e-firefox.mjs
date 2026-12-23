@@ -1,0 +1,550 @@
+// Firefox gallery e2e regression (headless Firefox + WebDriver BiDi, zero npm deps).
+//
+// Mirrors the user-visible checks of scripts/e2e-gallery.mjs in Firefox: boot,
+// canvas rendering, theme/language persistence, layout editing, library focus
+// trap, data-export preview and page diagnostics. Firefox 162 exposes no BiDi
+// command to relocate downloads, so the download assertion stays Chromium-only.
+//
+// Usage:
+//   node scripts/e2e-firefox.mjs
+//   node scripts/e2e-firefox.mjs --json
+//   FIREFOX_PATH=/path/to/firefox node scripts/e2e-firefox.mjs
+//
+// Exits 2 and prints a skip reason when no Firefox binary is found.
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const chartCatalog = require('../src/chart-catalog.js');
+const WIDGET_COUNT = chartCatalog.length;
+
+const ROOT = resolve(decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
+const GALLERY_URL = pathToFileURL(join(ROOT, 'dev', 'widget-gallery.html')).href;
+const BOOT_TIMEOUT_MS = 30000;
+
+const FIREFOX_CANDIDATES = [
+  process.env.FIREFOX_PATH,
+  'C:/Program Files/Mozilla Firefox/firefox.exe',
+  'C:/Program Files (x86)/Mozilla Firefox/firefox.exe',
+  '/Applications/Firefox.app/Contents/MacOS/firefox',
+  '/usr/bin/firefox',
+  '/usr/bin/firefox-esr',
+].filter(Boolean);
+
+function findFirefox() {
+  for (const candidate of FIREFOX_CANDIDATES) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function delay(ms) {
+  return new Promise((done) => setTimeout(done, ms));
+}
+
+function getFreePort() {
+  return new Promise((done, fail) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', fail);
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      server.close(() => done(port));
+    });
+  });
+}
+
+function decodeRemoteValue(value) {
+  if (!value) return undefined;
+  switch (value.type) {
+    case 'undefined':
+      return undefined;
+    case 'null':
+      return null;
+    case 'string':
+    case 'boolean':
+      return value.value;
+    case 'number':
+      return typeof value.value === 'number' ? value.value : Number(value.value);
+    case 'bigint':
+      return BigInt(value.value);
+    case 'array':
+      return (value.value || []).map(decodeRemoteValue);
+    case 'object': {
+      const result = {};
+      for (const entry of value.value || []) result[entry[0]] = decodeRemoteValue(entry[1]);
+      return result;
+    }
+    default:
+      return value.value;
+  }
+}
+
+function openBiDiSocket(url, timeoutMs) {
+  return new Promise((done, fail) => {
+    const socket = new WebSocket(url);
+    const timer = setTimeout(() => {
+      try {
+        socket.close();
+      } catch (err) {
+        /* ignore */
+      }
+      fail(new Error('timed out opening WebDriver BiDi socket'));
+    }, timeoutMs);
+    socket.addEventListener('open', () => {
+      clearTimeout(timer);
+      done(socket);
+    }, { once: true });
+    socket.addEventListener('error', () => {
+      clearTimeout(timer);
+      fail(new Error('failed to open WebDriver BiDi socket'));
+    }, { once: true });
+  });
+}
+
+class BiDiSession {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.context = null;
+    socket.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch (err) {
+        return;
+      }
+      if (typeof message.id !== 'number') return;
+      const entry = this.pending.get(message.id);
+      if (!entry) return;
+      this.pending.delete(message.id);
+      if (message.type === 'error') entry.reject(new Error(message.error + ': ' + message.message));
+      else entry.resolve(message.result);
+    });
+  }
+
+  static async connect(port, child) {
+    const deadline = Date.now() + 20000;
+    let lastError = null;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) throw new Error('Firefox exited before WebDriver BiDi became available');
+      try {
+        const socket = await openBiDiSocket('ws://127.0.0.1:' + port + '/session', 2000);
+        const session = new BiDiSession(socket);
+        await session.send('session.new', { capabilities: {} });
+        return session;
+      } catch (err) {
+        lastError = err;
+        await delay(200);
+      }
+    }
+    throw new Error('timed out waiting for WebDriver BiDi' + (lastError ? ': ' + lastError.message : ''));
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((done, fail) => {
+      this.pending.set(id, { resolve: done, reject: fail });
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const response = await this.send('script.evaluate', {
+      expression,
+      target: { context: this.context },
+      awaitPromise: true,
+      resultOwnership: 'none',
+    });
+    if (response.type === 'exception') {
+      const details = response.exceptionDetails || {};
+      const description = details.exception && (details.exception.description || details.exception.value);
+      throw new Error(String(description || details.text || 'script evaluation failed'));
+    }
+    return decodeRemoteValue(response.result);
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch (err) {
+      /* ignore */
+    }
+  }
+}
+
+async function waitForExpression(session, expression, label, timeoutMs = BOOT_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      if (await session.evaluate(expression)) return;
+    } catch (err) {
+      lastError = err;
+    }
+    await delay(100);
+  }
+  throw new Error('timed out waiting for ' + label + (lastError ? ': ' + lastError.message : ''));
+}
+
+const GROWTH_SERIES_CHART = 'document.querySelector(\'[data-cf-widget-id=growthRatingChart]\')';
+
+function sel(selector) {
+  return 'document.querySelector(' + JSON.stringify(selector) + ')';
+}
+
+async function readSettings(session) {
+  return session.evaluate([
+    '(() => {',
+    '  const key = "cf_analytics_settings";',
+    '  const storage = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;',
+    '  if (storage) {',
+    '    return new Promise((done) => storage.get(key, (result) => done(result && result[key] ? result[key] : null)));',
+    '  }',
+    '  const raw = window.localStorage.getItem(key);',
+    '  return raw ? JSON.parse(raw) : null;',
+    '})()',
+  ].join('\n'));
+}
+
+async function selectAllPeriod(session) {
+  await session.evaluate([
+    '(() => {',
+    '  const select = document.getElementById("cf-data-export-period");',
+    '  select.value = "all";',
+    '  select.dispatchEvent(new Event("change", { bubbles: true }));',
+    '})()',
+  ].join('\n'));
+  await delay(150);
+}
+
+const THEME_BACKGROUND_HELPER = [
+  '(() => {',
+  '  window.backgroundOf = function (tokens) {',
+  '    const probe = document.createElement("div");',
+  '    probe.style.background = tokens.background;',
+  '    document.body.appendChild(probe);',
+  '    const color = getComputedStyle(probe).backgroundColor;',
+  '    probe.remove();',
+  '    return color;',
+  '  };',
+  '  return typeof window.backgroundOf;',
+  '})()',
+].join('\n');
+
+// Runs before the gallery scripts in every new document. Firefox 162 has no
+// usable WebDriver BiDi log module, so collect errors from page events instead.
+const DIAGNOSTICS_PRELOAD = [
+  '() => {',
+  '  window.__cfE2EPageErrors = [];',
+  '  window.addEventListener("error", (event) => {',
+  '    window.__cfE2EPageErrors.push(String(event.message || (event.error && event.error.message) || "unknown page error"));',
+  '  });',
+  '  window.addEventListener("unhandledrejection", (event) => {',
+  '    window.__cfE2EPageErrors.push("unhandledrejection: " + String(event.reason));',
+  '  });',
+  '  const originalError = console.error.bind(console);',
+  '  console.error = function () {',
+  '    window.__cfE2EPageErrors.push("console: " + Array.prototype.map.call(arguments, String).join(" "));',
+  '    return originalError.apply(console, arguments);',
+  '  };',
+  '}',
+].join('\n');
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const checks = [];
+
+checks.push({ name: 'gallery boots and renders every widget', fn: async (session) => {
+  await waitForExpression(session, 'document.body.hasAttribute("data-gallery-ready")', 'gallery ready');
+  const rendered = await session.evaluate('document.querySelectorAll("[data-cf-widget-id]").length');
+  assert(rendered === WIDGET_COUNT, 'rendered ' + rendered + ' widgets, expected ' + WIDGET_COUNT);
+  const status = await session.evaluate('document.getElementById("gallery-status").getAttribute("data-state")');
+  assert(status === 'ready', 'gallery status is ' + status);
+}});
+
+checks.push({ name: 'every chart widget has a canvas', fn: async (session) => {
+  const canvases = await session.evaluate('document.querySelectorAll("[data-cf-widget-id] canvas").length');
+  const widgets = await session.evaluate('document.querySelectorAll("[data-cf-widget-id]").length');
+  assert(canvases >= Math.floor(widgets * 0.9), 'only ' + canvases + ' canvases for ' + widgets + ' widgets');
+}});
+
+checks.push({ name: 'settings modal saves theme and language through the settings API', fn: async (session) => {
+  await session.evaluate(THEME_BACKGROUND_HELPER);
+  await session.evaluate(sel('#cf-settings-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-settings-modal'), 'settings modal');
+  await session.evaluate([
+    '(() => {',
+    '  document.getElementById("cf-theme-select").value = "dark";',
+    '  document.getElementById("cf-language-select").value = "zh";',
+    '  document.getElementById("cf-settings-save").click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after save');
+  const saved = await readSettings(session);
+  assert(saved, 'settings were not persisted');
+  assert(saved.theme === 'dark', 'saved theme is ' + saved.theme);
+  assert(saved.language === 'zh', 'saved language is ' + saved.language);
+  assert(Array.isArray(saved.widgetLayout) && saved.widgetLayout.length > 0, 'widgetLayout was dropped');
+  // The dashboard has no data-theme marker; compare the wrapper background with the dark token.
+  const expectedBackground = await session.evaluate('backgroundOf(CFTheme.get("dark", false))');
+  await waitForExpression(
+    session,
+    'getComputedStyle(' + sel('#cf-analytics-wrapper') + ').backgroundColor === ' + JSON.stringify(expectedBackground),
+    'dashboard repaints with the dark theme',
+    8000,
+  );
+  await session.evaluate(sel('#cf-settings-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-settings-modal'), 'settings modal');
+  await session.evaluate([
+    '(() => {',
+    '  document.getElementById("cf-theme-select").value = "light";',
+    '  document.getElementById("cf-language-select").value = "en";',
+    '  document.getElementById("cf-settings-save").click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after reset');
+}});
+
+checks.push({ name: 'layout editing reorders, resizes, hides, and resets widgets', fn: async (session) => {
+  const orderExpression = 'Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id"))';
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit bar on every widget');
+  const barShape = await session.evaluate([
+    '(() => {',
+    '  const bars = Array.from(document.querySelectorAll(".cf-card-edit-bar"));',
+    '  const first = bars[0];',
+    '  const buttons = Array.from(first.querySelectorAll(".cf-chip-btn"));',
+    '  const labels = buttons.map((node) => node.textContent.trim());',
+    '  const lastButtons = Array.from(bars[bars.length - 1].querySelectorAll(".cf-chip-btn"));',
+    '  const downLast = lastButtons.filter((node) => node.textContent.trim() === "↓")[0];',
+    '  const handle = first.querySelector(".cf-drag-handle");',
+    '  return {',
+    '    widget: first.getAttribute("data-cf-edit-widget"),',
+    '    draggable: !!(handle && handle.draggable),',
+    '    labels: labels,',
+    '    upDisabled: buttons[0].disabled,',
+    '    lastDownDisabled: !!(downLast && downLast.disabled)',
+    '  };',
+    '})()',
+  ].join('\n'));
+  assert(barShape.widget, 'edit bar has no data-cf-edit-widget');
+  assert(barShape.draggable, 'drag handle is not draggable');
+  assert(barShape.labels[0] === '↑' && barShape.labels[1] === '↓', 'move buttons are missing: ' + barShape.labels.join(' '));
+  assert(JSON.stringify(barShape.labels.slice(2, 6)) === JSON.stringify(['1/3', '1/2', '2/3', '100%']), 'width presets changed: ' + barShape.labels.join(' '));
+  assert(barShape.labels.length === 7, 'edit bar button count is ' + barShape.labels.length);
+  assert(barShape.upDisabled, 'first widget can still move up');
+  assert(barShape.lastDownDisabled, 'last widget can still move down');
+
+  const order = await session.evaluate(orderExpression);
+  assert(order.length === WIDGET_COUNT, 'layout has ' + order.length + ' widgets');
+  await session.evaluate('document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")[1].click()');
+  await waitForExpression(session, 'document.querySelector("[data-cf-widget-id]").getAttribute("data-cf-widget-id") === ' + JSON.stringify(order[1]), 'first widget moved down');
+  const moved = await readSettings(session);
+  assert(moved.widgetLayout[0].id === order[1] && moved.widgetLayout[1].id === order[0], 'move did not persist: ' + JSON.stringify(moved.widgetLayout.slice(0, 2)));
+
+  const widthLabels = { third: '1/3', half: '1/2', 'two-thirds': '2/3', full: '100%' };
+  const currentWidth = moved.widgetLayout[0].width;
+  const targetWidth = Object.keys(widthLabels).filter((key) => key !== currentWidth)[0];
+  const targetLabel = widthLabels[targetWidth];
+  await session.evaluate([
+    '(() => {',
+    '  const buttons = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn"));',
+    '  buttons.filter((node) => node.textContent.trim() === ' + JSON.stringify(targetLabel) + ')[0].click();',
+    '})()',
+  ].join('\n'));
+  await waitForExpression(session, [
+    '(() => {',
+    '  const active = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")).filter((node) => node.classList.contains("cf-chip-active"));',
+    '  return active.length === 1 && active[0].textContent.trim() === ' + JSON.stringify(targetLabel) + ';',
+    '})()',
+  ].join('\n'), 'width preset applied');
+  const resized = await readSettings(session);
+  assert(resized.widgetLayout[0].width === targetWidth, 'width was not persisted: ' + resized.widgetLayout[0].width);
+
+  const hiddenId = resized.widgetLayout[0].id;
+  await session.evaluate('(() => { const buttons = Array.from(document.querySelector(".cf-card-edit-bar").querySelectorAll(".cf-chip-btn")); buttons[buttons.length - 1].click(); })()');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + (WIDGET_COUNT - 1), 'widget hidden');
+  const hidden = await readSettings(session);
+  assert(hidden.widgetLayout.length === WIDGET_COUNT - 1, 'hide did not persist: ' + hidden.widgetLayout.length);
+  assert(!hidden.widgetLayout.some((entry) => entry.id === hiddenId), 'hidden widget is still in the layout');
+
+  const defaultLayout = chartCatalog.defaultWidgetLayout.map((entry) => ({ id: entry.id, width: entry.width }));
+  await session.evaluate(sel('#cf-layout-reset') + '.click()');
+  await waitForExpression(session, 'JSON.stringify(Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id"))) === ' + JSON.stringify(JSON.stringify(defaultLayout.map((entry) => entry.id))), 'layout reset to defaults');
+  const reset = await readSettings(session);
+  assert(JSON.stringify(reset.widgetLayout) === JSON.stringify(defaultLayout), 'reset did not persist the default layout');
+
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after leaving edit mode');
+  await session.evaluate('window.CFGalleryTest.showAll()');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + WIDGET_COUNT, 'all widgets restored');
+}});
+
+checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');
+  await session.evaluate(sel('#cf-library-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-modal'), 'library modal');
+  const cards = await session.evaluate('document.querySelectorAll("[data-cf-library-card]").length');
+  assert(cards === WIDGET_COUNT, 'library shows ' + cards + ' cards, expected ' + WIDGET_COUNT);
+  const previews = await session.evaluate('document.querySelectorAll("[data-cf-library-preview]").length');
+  assert(previews === WIDGET_COUNT, 'library shows ' + previews + ' previews');
+  const canvases = await session.evaluate('document.querySelectorAll("[data-cf-library-preview] canvas").length');
+  assert(canvases > 0, 'library previews rendered no canvases');
+  const libraryDialog = await session.evaluate([
+    '(() => {',
+    '  const node = document.querySelector("#cf-library-modal [role=\\"dialog\\"]");',
+    '  if (!node) return null;',
+    '  const label = document.getElementById(node.getAttribute("aria-labelledby"));',
+    '  return { modal: node.getAttribute("aria-modal"), label: label ? label.textContent.trim() : "" };',
+    '})()',
+  ].join('\n'));
+  assert(libraryDialog, 'library modal has no role=dialog node');
+  assert(libraryDialog.modal === 'true', 'library dialog is not aria-modal');
+  assert(libraryDialog.label.length > 0, 'library dialog has no accessible name');
+  const LIBRARY_FOCUS_INSIDE = '(() => { var node = document.querySelector("#cf-library-modal [role=\\"dialog\\"]"); return !!(document.activeElement && node && node.contains(document.activeElement)); })()';
+  const LIBRARY_FOCUS_STOPS = '(() => { var node = document.querySelector("#cf-library-modal [role=\\"dialog\\"]"); return node ? Array.prototype.slice.call(node.querySelectorAll(\'button, [tabindex]:not([tabindex="-1"])\')) : []; })()';
+  const libraryStops = await session.evaluate(LIBRARY_FOCUS_STOPS + '.length');
+  assert(libraryStops > 0, 'library dialog exposes ' + libraryStops + ' focus stops');
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'focus did not move into the library dialog');
+  await session.evaluate(LIBRARY_FOCUS_STOPS + '[0].focus()');
+  await session.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }))');
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'Shift+Tab escaped the library dialog');
+  await session.evaluate(LIBRARY_FOCUS_STOPS + '.slice(-1)[0].focus()');
+  await session.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))');
+  assert(await session.evaluate(LIBRARY_FOCUS_INSIDE), 'Tab escaped the library dialog');
+  await session.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await waitForExpression(session, '!' + sel('#cf-library-modal'), 'library modal closed on Escape');
+  const focusInfo = await session.evaluate('({ id: document.activeElement && document.activeElement.id, tag: document.activeElement && document.activeElement.tagName, text: document.activeElement && (document.activeElement.textContent || "").trim().slice(0, 20) })');
+  assert(focusInfo, 'focus was not restored after closing');
+  await session.evaluate(sel('#cf-library-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-library-modal'), 'library modal reopened');
+  await session.evaluate(sel('#cf-library-modal button') + '.click()');
+  await waitForExpression(session, '!' + sel('#cf-library-modal'), 'library modal closed by close button');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, '!' + sel('#cf-library-btn'), 'edit toolbar hidden');
+}});
+
+checks.push({ name: 'growth series chips toggle and persist', fn: async (session) => {
+  const SERIES_CHIPS = GROWTH_SERIES_CHART + '.querySelectorAll(\'.cf-chip-btn[aria-pressed]\')';
+  const count = await session.evaluate('(' + SERIES_CHIPS + ').length');
+  assert(count >= 2, 'growth chart has ' + count + ' series chips');
+  const beforePressed = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  await session.evaluate('(' + SERIES_CHIPS + ')[1].click()');
+  await delay(300);
+  const afterPressed = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  assert(beforePressed !== afterPressed, 'series chip state did not change');
+  const settings = await readSettings(session);
+  const saved = settings.growthRatingSeries || null;
+  assert(saved, 'growthRatingSeries was not persisted');
+  const values = Object.keys(saved).map((key) => saved[key]);
+  assert(values.indexOf(false) !== -1, 'persisted series has no hidden entry: ' + JSON.stringify(saved));
+  await session.evaluate('(' + SERIES_CHIPS + ')[1].click()');
+  await delay(300);
+  const restored = await session.evaluate('(' + SERIES_CHIPS + ')[1].getAttribute("aria-pressed")');
+  assert(restored === beforePressed, 'series chip did not restore');
+}});
+
+checks.push({ name: 'data export modal builds a preview and closes on Escape', fn: async (session) => {
+  await session.evaluate(sel('#cf-data-export-btn') + '.click()');
+  await waitForExpression(session, '!!' + sel('#cf-data-export-modal'), 'data export modal');
+  await selectAllPeriod(session);
+  const preview = await session.evaluate(sel('#cf-data-export-preview') + '.textContent');
+  assert(preview && preview.trim().length > 20, 'export preview is empty');
+  const downloadEnabled = await session.evaluate('!' + sel('#cf-data-export-download') + '.disabled');
+  assert(downloadEnabled, 'download button is disabled with data loaded');
+  const modalFlag = await session.evaluate(sel('#cf-data-export-modal [role=dialog]') + '.getAttribute("aria-modal")');
+  assert(modalFlag === 'true', 'export dialog aria-modal is ' + modalFlag);
+  await session.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await waitForExpression(session, '!' + sel('#cf-data-export-modal'), 'export modal closed on Escape');
+}});
+
+checks.push({ name: 'page logged no console or runtime errors', fn: async (session) => {
+  const diagnostics = await session.evaluate('({ statusErrors: Array.from(document.querySelectorAll("[data-state=error]")).map((node) => node.textContent), pageErrors: window.__cfE2EPageErrors || [] })');
+  assert(diagnostics.statusErrors.length === 0, 'gallery error states: ' + diagnostics.statusErrors.join(' | '));
+  assert(diagnostics.pageErrors.length === 0, 'runtime/console errors: ' + diagnostics.pageErrors.join(' | '));
+}});
+
+async function run() {
+  const firefox = findFirefox();
+  const jsonOutput = process.argv.includes('--json');
+  if (!firefox) {
+    console.log('SKIP e2e-firefox: no Firefox binary found (set FIREFOX_PATH to enable)');
+    return 2;
+  }
+  const profileDir = await mkdtemp(join(tmpdir(), 'cf-firefox-e2e-'));
+  const port = await getFreePort();
+  const child = spawn(firefox, [
+    '-headless',
+    '-no-remote',
+    '-profile', profileDir,
+    '--remote-debugging-port=' + port,
+    'about:blank',
+  ], { stdio: 'ignore' });
+
+  let session = null;
+  let exitCode = 0;
+  const results = [];
+  try {
+    session = await BiDiSession.connect(port, child);
+    await session.send('script.addPreloadScript', { functionDeclaration: DIAGNOSTICS_PRELOAD });
+    const created = await session.send('browsingContext.create', { type: 'tab' });
+    session.context = created.context;
+    await session.send('browsingContext.navigate', { context: session.context, url: GALLERY_URL, wait: 'complete' });
+
+    for (const item of checks) {
+      const startedAt = Date.now();
+      try {
+        await item.fn(session);
+        results.push({ name: item.name, ok: true, ms: Date.now() - startedAt });
+        if (!jsonOutput) console.log('PASS ' + item.name);
+      } catch (err) {
+        exitCode = 1;
+        results.push({ name: item.name, ok: false, ms: Date.now() - startedAt, error: err.message });
+        if (!jsonOutput) console.log('FAIL ' + item.name + '\n     ' + err.message);
+      }
+    }
+  } catch (err) {
+    exitCode = 1;
+    results.push({ name: 'e2e boot', ok: false, error: err.message });
+    console.error('FAIL e2e boot: ' + err.message);
+  } finally {
+    if (session) await session.send('session.end').catch(() => {});
+    if (session) session.close();
+    if (child.exitCode === null) child.kill();
+    await delay(400);
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  }
+
+  if (jsonOutput) {
+    console.log(JSON.stringify({
+      firefox,
+      passed: results.filter((item) => item.ok).length,
+      failed: results.filter((item) => !item.ok).length,
+      results,
+    }, null, 2));
+  } else {
+    const passed = results.filter((item) => item.ok).length;
+    console.log('');
+    console.log(passed + '/' + results.length + ' Firefox gallery e2e checks passed');
+  }
+  return exitCode;
+}
+
+run().then((code) => {
+  process.exitCode = code;
+}, (err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

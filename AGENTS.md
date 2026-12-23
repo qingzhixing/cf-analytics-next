@@ -16,7 +16,7 @@ Codeforces Analytics Next 是 Codeforces Analytics (Pro Max)（原作者 Wentao 
 - `popup.html` / `popup.js` — 工具栏设置（语言、主题）。
 - `_locales/` — `en`、`zh_CN` 清单文案；`icons/`、`lib/` — 图标与随包库。
 - `dev/` — `widget-gallery.html`（离线渲染全部 33 个控件，喂合成数据）与 `store-demo.html`（商店截图用的离屏舞台页）。
-- `tests/` — `node --test` 套件；`scripts/` — 发布助手、`e2e-gallery.mjs` 浏览器回归、`store-shots/` 商店素材截取。
+- `tests/` — `node --test` 套件；`scripts/` — 发布助手、`e2e-gallery.mjs`（Chrome/Edge）与 `e2e-firefox.mjs`（Firefox WebDriver BiDi）浏览器回归、`store-shots/` 商店素材截取。
 - `store/` — 商店文案（`listing-en.md`、`listing-zh.md`）与素材（`assets/` 中文界面、`en/` 英文界面）。
 - `docs/` — 指南、计划、踩坑笔记与各版本发布说明，索引见 [docs/README.md](docs/README.md)。
 - `EDGE-STORE.md` — Chrome / Edge 提交操作手册；`privacy-policy.md` — 三个商店共用的隐私政策。
@@ -32,6 +32,7 @@ git diff --check
 ```
 
 - `e2e-gallery.mjs` 找不到浏览器时退出码 2（视为跳过）；容器里加 `E2E_CHROME_ARGS=--no-sandbox`；`CHROME_PATH` 指定浏览器。
+- 本机装有 Firefox 162+ 时可加跑 `node scripts/e2e-firefox.mjs`（离线控件页 8 项检查；`FIREFOX_PATH` 指定，未安装时退出码 2）；CI 只跑 Chromium headless。
 - 改界面后除单元测试外，务必用 `dev/widget-gallery.html` 或 `scripts/store-shots/` 亲眼确认渲染结果，不要只看断言。
 - 提交前同步文档：行为变化进 `TODO.md` 的已完成记录与对应 `docs/` 文档；商店文案变化进 `store/listing-*.md`；界面变化要重新生成 `store/` 素材。
 
