@@ -132,9 +132,9 @@ test('vendored html2canvas patches document.open for Firefox content scripts', (
 });
 
 test('content image export uses Blob URLs through the download module', () => {
-  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const content = readFileSync(new URL('../src/export-stage.js', import.meta.url), 'utf8');
   assert.match(content, /canvas\.toBlob\(/);
-  assert.match(content, /downloadBlob\(/);
+  assert.match(content, /ctx\.downloadBlob\(/);
   assert.doesNotMatch(content, /downloadDataUrl\(/);
   const download = readFileSync(new URL('../src/download.js', import.meta.url), 'utf8');
   assert.match(download, /createObjectURL\(/);

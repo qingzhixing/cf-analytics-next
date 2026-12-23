@@ -183,6 +183,9 @@ test('manifest loads helper modules before content.js', () => {
         'src/data-export-modal.js',
         'src/library-modal.js',
         'src/chart-lifecycle.js',
+        'src/export-stage.js',
+        'src/row-heights.js',
+        'src/layout-editor.js',
         'content.js',
     ]);
 });

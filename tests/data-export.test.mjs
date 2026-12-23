@@ -1700,7 +1700,10 @@ test('registers the study data export module in the manifest and widget gallery'
   assert.equal(scripts[exportIndex + 2], 'src/data-export-modal.js');
   assert.equal(scripts[exportIndex + 3], 'src/library-modal.js');
   assert.equal(scripts[exportIndex + 4], 'src/chart-lifecycle.js');
-  assert.equal(scripts[exportIndex + 5], 'content.js');
+  assert.equal(scripts[exportIndex + 5], 'src/export-stage.js');
+  assert.equal(scripts[exportIndex + 6], 'src/row-heights.js');
+  assert.equal(scripts[exportIndex + 7], 'src/layout-editor.js');
+  assert.equal(scripts[exportIndex + 8], 'content.js');
 
   const html = readFileSync(new URL('../dev/widget-gallery.html', import.meta.url), 'utf8');
   const galleryScripts = Array.from(html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g), match => match[1]);
@@ -1711,11 +1714,15 @@ test('registers the study data export module in the manifest and widget gallery'
   assert.equal(galleryScripts[galleryExportIndex + 2], '../src/data-export-modal.js');
   assert.equal(galleryScripts[galleryExportIndex + 3], '../src/library-modal.js');
   assert.equal(galleryScripts[galleryExportIndex + 4], '../src/chart-lifecycle.js');
-  assert.equal(galleryScripts[galleryExportIndex + 5], 'gallery-flag.js');
+  assert.equal(galleryScripts[galleryExportIndex + 5], '../src/export-stage.js');
+  assert.equal(galleryScripts[galleryExportIndex + 6], '../src/row-heights.js');
+  assert.equal(galleryScripts[galleryExportIndex + 7], '../src/layout-editor.js');
+  assert.equal(galleryScripts[galleryExportIndex + 8], 'gallery-flag.js');
 });
 
 test('wires the export data button, dialog, clipboard, download, and i18n keys', () => {
   const source = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const exportSource = readFileSync(new URL('../src/export-stage.js', import.meta.url), 'utf8');
   assert.match(source, /const \{[^}]*generateReport[^}]*\} = globalThis\.CFDataExport;/);
   assert.match(source, /makeHeaderButton\('cf-data-export-btn', t\('deBtn'\), openDataExportModal\)/);
   assert.match(source, /\['cf-share-btn', 'btnShare'\], \['cf-data-export-btn', 'deBtn'\]/);
@@ -1744,7 +1751,7 @@ test('wires the export data button, dialog, clipboard, download, and i18n keys',
   assert.match(modal, /document\.execCommand\('copy'\)/);
   assert.match(modal, /downloadBlob\(new Blob\(\[report\.markdown\]/);
   assert.match(modal, /event\.key === 'Escape'/);
-  assert.match(source, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(currentHandle \|\| 'profile'\) \+ '\.png'\);/);
+  assert.match(exportSource, /ctx\.downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(ctx\.getHandle\(\) \|\| 'profile'\) \+ '\.png'\);/);
 
   const requiredKeys = [
     'granAuto', 'granNone', 'granDay', 'granYear',

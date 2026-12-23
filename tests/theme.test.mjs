@@ -161,6 +161,7 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
 
 test('popup and page expose theme and language settings and content follows storage changes', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const exportStage = readFileSync(new URL('../src/export-stage.js', import.meta.url), 'utf8');
   const popupJs = readFileSync(new URL('../popup.js', import.meta.url), 'utf8');
   const popupHtml = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
   for (const id of ['popup-language', 'popup-theme']) {
@@ -181,7 +182,7 @@ test('popup and page expose theme and language settings and content follows stor
   assert.match(content, /settingsApi\.subscribe\(function \(raw\)/);
   assert.match(content, /addEventListener\('change', handleSystemThemeChange\)/);
   assert.match(content, /addListener\(handleSystemThemeChange\)/);
-  assert.match(content, /backgroundColor:\s*tokens\.background/);
+  assert.match(exportStage, /backgroundColor:\s*tokens\.background/);
   assert.match(content, /makeHeaderButton\('cf-settings-btn', t\('btnSettings'\), openSettingsModal\)/);
   assert.match(content, /function openSettingsModal\(\)/);
   assert.match(settingsModal, /overlay\.id = 'cf-settings-modal'/);
@@ -452,22 +453,25 @@ test('dashboard uses one widget grid with edit mode, a widget library, and drag 
   assert.match(content, /function openLibraryModal\(\)/);
   assert.match(content, /function initDashboardDragAndDrop\(\)/);
   assert.ok(content.includes("makeHeaderButton('cf-edit-btn', t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'), function () { setLayoutEditing(!layoutEditing); })"));
-  assert.ok(content.includes('chartCatalog.widthKeys.forEach(function (widthKey) {'));
+  assert.ok(content.includes('getWidthKeys: function () { return chartCatalog.widthKeys; },'));
   assert.ok(content.includes('if (chartCatalog.widthKeys.indexOf(width) === -1) return;'));
   assert.ok(content.includes("if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();"));
   assert.ok(content.includes('isOnDashboard: function (id) { return layoutEntryIndex(id) !== -1; },'));
   const library = readFileSync(new URL('../src/library-modal.js', import.meta.url), 'utf8');
-  assert.ok(content.includes('data-cf-base-height'));
+  const layout = readFileSync(new URL('../src/layout-editor.js', import.meta.url), 'utf8');
+  assert.ok(layout.includes('(ctx.getWidthKeys() || []).forEach(function (widthKey) {'));
+  assert.ok(layout.includes('data-cf-base-height'));
   assert.ok(library.includes('document.body.appendChild(overlay);'));
   assert.ok(content.includes('data-cf-widget-id'));
-  assert.ok(content.includes('handle.draggable = true;'));
-  assert.ok(content.includes("handle.addEventListener('dragstart'"));
-  assert.ok(content.includes("'dragover'"));
-  assert.ok(content.includes("'drop'"));
+  assert.ok(layout.includes('handle.draggable = true;'));
+  assert.ok(layout.includes("handle.addEventListener('dragstart'"));
+  assert.ok(layout.includes("'dragover'"));
+  assert.ok(layout.includes("'drop'"));
 });
 
 test('widget layout is responsive by effective viewport and export forces the desktop layout', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const exportStageSource = readFileSync(new URL('../src/export-stage.js', import.meta.url), 'utf8');
   assert.ok(content.includes('let exportViewportWidth = null;'));
   assert.match(content, /function getEffectiveViewportWidth\(\) \{\s*return exportViewportWidth \|\| window\.innerWidth;\s*\}/);
   assert.ok(content.includes('function getWidgetWidth(spec) {'));
@@ -482,29 +486,32 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok(content.includes('}, 150);'));
   assert.match(content, /window\.addEventListener\('resize', function \(\) \{[\s\S]*?setTimeout\(function \(\) \{[\s\S]*?redrawCurrent\(\);[\s\S]*?\}, 150\);/);
   assert.ok(content.includes('let exportInProgress = false;'));
-  assert.ok(content.includes('const previousExportViewportWidth = exportViewportWidth;'));
-  assert.ok(content.includes('exportViewportWidth = 1200;'));
-  assert.ok(content.includes('const previousStage = renderStage;'));
-  assert.ok(content.includes('exportViewportWidth = previousExportViewportWidth;'));
-  assert.ok(content.includes('renderStage = previousStage;'));
-  assert.ok(content.includes("await renderDashboard({ progress: false, exporting: true });"));
-  assert.match(content, /exportViewportWidth = previousExportViewportWidth;[\s\S]{0,600}exportInProgress = false;/);
   assert.ok(content.includes('function createExportStage(handle, tokens) {'));
-  assert.ok(content.includes("stage.id = 'cf-export-stage';"));
-  assert.ok(content.includes("kpi.id = 'cf-export-kpi-row';"));
-  assert.ok(content.includes("filter.id = 'cf-export-filter-banner';"));
-  assert.ok(content.includes("dashboard.id = 'cf-export-dashboard';"));
-  assert.ok(!content.includes("kpi.id = 'cf-kpi-row';"));
-  assert.ok(!content.includes("dashboard.id = 'cf-analytics-dashboard';"));
+  assert.ok(content.includes('return exportStageApi.createExportStage(handle, tokens, {'));
   assert.ok(content.includes('function waitForChartAnimations(scope) {'));
-  assert.ok(content.includes('await waitForChartAnimations(stage.stage);'));
-  assert.ok(content.includes('await html2canvas(stage.stage, {'));
-  assert.ok(content.includes('chartRegistry.disposeChartsInScope(stage.stage);'));
-  assert.ok(content.includes('stage.stage.remove();'));
-  assert.ok(content.includes('downloadBlob(blob, '));
-  assert.ok(content.includes('renderStage = { dashboard: stage.dashboard, elements: stage.elements };'));
+  assert.ok(content.includes('return exportCoordinator.exportDashboardImage();'));
   assert.ok(content.includes('if (renderStage && renderStage.dashboard) return renderStage.dashboard;'));
   assert.ok(content.includes('function renderElement(id) {'));
+  assert.ok(exportStageSource.includes('const previousViewport = ctx.getViewportWidth();'));
+  assert.ok(exportStageSource.includes('const previousStage = ctx.getRenderStage();'));
+  assert.ok(exportStageSource.includes('ctx.setViewportWidth(1200);'));
+  assert.ok(exportStageSource.includes('ctx.setRenderStage({ dashboard: stage.dashboard, elements: stage.elements });'));
+  assert.ok(exportStageSource.includes("await ctx.renderDashboard({ progress: false, exporting: true });"));
+  assert.ok(exportStageSource.includes('ctx.setViewportWidth(previousViewport);'));
+  assert.ok(exportStageSource.includes('ctx.setRenderStage(previousStage);'));
+  assert.ok(exportStageSource.includes('ctx.setExporting(false);'));
+  assert.match(exportStageSource, /ctx\.setViewportWidth\(previousViewport\);[\s\S]{0,700}ctx\.setExporting\(false\);/);
+  assert.ok(exportStageSource.includes("stage.id = 'cf-export-stage';"));
+  assert.ok(exportStageSource.includes("kpi.id = 'cf-export-kpi-row';"));
+  assert.ok(exportStageSource.includes("filter.id = 'cf-export-filter-banner';"));
+  assert.ok(exportStageSource.includes("dashboard.id = 'cf-export-dashboard';"));
+  assert.ok(!exportStageSource.includes("kpi.id = 'cf-kpi-row';"));
+  assert.ok(!exportStageSource.includes("dashboard.id = 'cf-analytics-dashboard';"));
+  assert.ok(exportStageSource.includes('await ctx.waitForChartAnimations(stage.stage);'));
+  assert.ok(exportStageSource.includes('await ctx.html2canvas(stage.stage, {'));
+  assert.ok(exportStageSource.includes('ctx.disposeChartsInScope(stage.stage);'));
+  assert.ok(exportStageSource.includes('stage.stage.remove();'));
+  assert.ok(exportStageSource.includes('ctx.downloadBlob(blob, '));
   assert.ok(content.includes("if (spec.kind === 'categorical') return '400px';"));
   assert.doesNotMatch(content, /window\.innerWidth\s*<\s*800/);
   assert.doesNotMatch(content, /chartCatalog\.resolveEffectiveWidths/);
@@ -596,10 +603,11 @@ test('growth widgets split series into independent charts and weekly submissions
 
 test('layout editing keeps card chart heights stable and settings stays focused on display and language', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../src/layout-editor.js', import.meta.url), 'utf8');
   const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
-  assert.ok(content.includes("const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');"));
-  assert.ok(content.includes("card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';"));
-  assert.ok(content.includes("card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;"));
+  assert.ok(layout.includes("const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');"));
+  assert.ok(layout.includes("card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';"));
+  assert.ok(layout.includes("card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;"));
   assert.ok(i18nSource.includes("settingsTitle: 'Display Settings',"));
   assert.ok(i18nSource.includes("settingsTitle: '显示设置',"));
   assert.ok(!content.includes('chartTypeLabel:'));
@@ -624,16 +632,19 @@ test('charts initialized directly on cards use a dedicated flex host', () => {
 
 test('widgets in the same row share the tallest intrinsic height', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const rowHeightSource = readFileSync(new URL('../src/row-heights.js', import.meta.url), 'utf8');
   assert.match(content, /function getWidgetIntrinsicHeight\(card\) \{/);
   assert.match(content, /function equalizeWidgetRowHeights\(\) \{/);
-  assert.ok(content.includes("const stored = card.getAttribute('data-cf-intrinsic-height') || '';"));
-  assert.ok(content.includes("card.style.height = 'auto';"));
-  assert.ok(content.includes("const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);"));
-  assert.ok(content.includes("const top = card.getBoundingClientRect().top;"));
-  assert.ok(content.includes('Math.abs(entry.top - current.top) <= 2'));
-  assert.ok(content.includes("const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));"));
-  assert.ok(content.includes("entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');"));
-  assert.ok(content.includes("entry.card.style.height = rowHeight + 'px';"));
+  assert.ok(content.includes('rowHeights.getWidgetIntrinsicHeight(card)'));
+  assert.ok(content.includes('rowHeights.equalizeWidgetRowHeights(getDashboardEl(), function () { chartRegistry.resizeAll(); });'));
+  assert.ok(rowHeightSource.includes("const stored = card.getAttribute('data-cf-intrinsic-height') || '';"));
+  assert.ok(rowHeightSource.includes("card.style.height = 'auto';"));
+  assert.ok(rowHeightSource.includes("const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);"));
+  assert.ok(rowHeightSource.includes("const top = card.getBoundingClientRect().top;"));
+  assert.ok(rowHeightSource.includes('Math.abs(entry.top - current.top) <= 2'));
+  assert.ok(rowHeightSource.includes("const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));"));
+  assert.ok(rowHeightSource.includes("entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');"));
+  assert.ok(rowHeightSource.includes("entry.card.style.height = rowHeight + 'px';"));
   assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', height);"));
   assert.ok(content.includes("existing.setAttribute('data-cf-intrinsic-height', finalHeight);"));
   assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', finalHeight);"));

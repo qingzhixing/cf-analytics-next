@@ -267,7 +267,7 @@ test('branding is renamed across runtime files and export filenames', () => {
   assert.doesNotMatch(popup, /codeforces\.com\/profile\/tongwentao/);
   const content = read('content.js');
   const i18nSource = read('src/i18n.js');
-  assert.match(content, /downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(currentHandle \|\| 'profile'\) \+ '\.png'\);/);
+  assert.match(read('src/export-stage.js'), /ctx\.downloadBlob\(blob, 'Codeforces_Analytics_Next_' \+ \(ctx\.getHandle\(\) \|\| 'profile'\) \+ '\.png'\);/);
   assert.match(i18nSource, /loadingFetch: 'Fetching submissions\.\.\.'/);
   assert.match(i18nSource, /loadingFetch: '正在获取提交数据\.\.\.'/);
   assert.match(i18nSource, /titleText: 'Codeforces Analytics Next'/);
@@ -294,7 +294,8 @@ test('branding is renamed across runtime files and export filenames', () => {
   const currentFiles = [
     'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
     'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/settings.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
-    'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js',
+    'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js', 'src/chart-lifecycle.js',
+    'src/export-stage.js', 'src/row-heights.js', 'src/layout-editor.js',
     'scripts/amo-sync-policy.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {

@@ -1,6 +1,6 @@
 # content.js 渐进拆分：ctx 契约（Phase 1）
 
-> 日期：2026-12-21。状态：Phase 1–5 已落地（1 基础设施、2 坐标轴助手、3 设置/导出弹窗、4 难度系列开关与控件库、5 图表生命周期），Phase 6 为现状盘点与后续边界，尚未开始。content.js 3845 行（重构前 4506 行）。
+> 日期：2026-12-21。状态：Phase 1–6 已落地（1 基础设施、2 坐标轴助手、3 设置/导出弹窗、4 难度系列开关与控件库、5 图表生命周期、6 离屏导出编排/同行等高/布局编辑控件）。content.js 3665 行（重构前 4506 行）；`src/` 共 24 个脚本模块。
 
 ## 目标与边界
 
@@ -75,9 +75,13 @@
 - 测试：新增 `tests/chart-lifecycle.test.mjs`（6 项——作用域内清理、单实例 resize 抛错不中断、卡片宿主复用与旧实例替换、无动画/空作用域/超时三条等待路径、宿主节点创建、content.js 委托与 manifest 顺序）；`tests/theme.test.mjs`、`tests/gallery.test.mjs`、`tests/data-export.test.mjs`、`tests/api-retry.test.mjs`、`tests/chart-catalog.test.mjs` 的顺序断言与源码断言改读新模块/list 项。
 - 验证：`node --test` 197/197；`node scripts/e2e-gallery.mjs` 9/9；`web-ext lint` 0 errors / 0 notices / 19 warnings。
 
-## Phase 6：现状盘点与后续边界（未开始）
+## Phase 6：离屏导出编排、同行等高与布局编辑控件
 
-- 截至 Phase 5，`src/` 共 21 个脚本模块（不含 `lib/` 的两个第三方库），content.js 3845 行（重构前 4506 行，Phase 4 结束时 3884 行）；manifest.json 与 dev/widget-gallery.html 顺序一致：analytics → chart-catalog → theme → download → cache → settings → periods → mle → contest → pie-merge → i18n → format → chart-axis → growth-rating-series → chart-entries → widget-previews → data-export → settings-modal → data-export-modal → library-modal → chart-lifecycle → content.js。
-- 仍留在 content.js、按契约「最敏感、需另行评估」的簇：离屏 PNG 导出编排（`createExportStage` / `exportDashboardImage` 与 `renderStage`、`exportViewportWidth` 两个视图覆盖变量）、同行等高布局（`equalizeWidgetRowHeights` / `getWidgetIntrinsicHeight`）、布局编辑控件与停靠点（`appendCardEditBar` / `syncCardEditBars` / 拖拽排序）。这三簇共享同一批 DOM 所有权，建议一次只迁一簇，各自配 e2e 断言。
-- 迁出前置条件已就位：registry 的 `scopeOf` 已能返回当前 renderStage，导出簇可先迁「舞台构建 + 清理 + 动画等待」，再迁「renderStage 覆盖」。
-- 不做的事：不引入构建工具、不迁移到 ES module、不改变存储键与 `CFWidgetGallery` 钩子位置。
+- 新增三个 UMD 模块，manifest.json 与 dev/widget-gallery.html 顺序一致，均排在 chart-lifecycle.js 之后、content.js 之前：analytics → chart-catalog → theme → download → cache → settings → periods → mle → contest → pie-merge → i18n → format → chart-axis → growth-rating-series → chart-entries → widget-previews → data-export → settings-modal → data-export-modal → library-modal → chart-lifecycle → export-stage → row-heights → layout-editor → content.js。
+  - `src/export-stage.js`（`globalThis.CFExportStage`）：`createExportStage(handle, tokens, options)` 构建离屏舞台（id 为 cf-export-stage / cf-export-kpi-row / cf-export-filter-banner / cf-export-dashboard，与主仪表盘隔离），`createExportCoordinator(ctx)` 按原顺序编排 `exportDashboardImage`（ensureCatalogData → getTheme → viewport 1200 → createStage → setRenderStage → rebuildContestSessions → await renderDashboard({ progress: false, exporting: true }) → document.fonts.ready → 双 rAF → waitForChartAnimations → rAF → html2canvas → toBlob → downloadBlob；catch 报错 + alert；finally disposeChartsInScope + stage.remove、恢复 renderStage/viewport、按钮与 aria-busy、setExporting(false)）。`exportViewportWidth`、`exportInProgress`、`renderStage` 仍由 content.js 持有，经 ctx getter/setter 传入；ctx 还注入 document/translate/getShareButton/getWrapper/isProgressActive/getHandle/hasData/isCatalogLoaded/ensureCatalogData/getTheme/createStage/rebuildContestSessions/renderDashboard/waitForChartAnimations/disposeChartsInScope/html2canvas/downloadBlob/alert/requestAnimationFrame/reportError。content.js 保留 `createExportStage`、`waitForChartAnimations` 薄包装与 `exportDashboardImage` 一行委托。
+  - `src/row-heights.js`（`globalThis.CFRowHeights`）：DOM 函数 `getWidgetIntrinsicHeight(card)` 与 `equalizeWidgetRowHeights(dashboard, onResize)`（读 stored 值、测量减去编辑条并恢复 style、按 top 差 ≤2 分组取行高最大值、写 data-cf-base-height/height、末尾仅在有卡片时调用 onResize）。content.js 保留同名包装并注入 `getDashboardEl()` 与 `function () { chartRegistry.resizeAll(); }`。
+  - `src/layout-editor.js`（`globalThis.CFLayoutEditor`）：`createLayoutEditor(ctx)` 返回 `{ appendCardEditBar, syncCardEditBars, initDashboardDragAndDrop }`，拖拽状态 `dragWidgetId` 收进模块局部；ctx 钩子 document/translate/getDashboard/isEditing/getWidgetLayout/layoutEntryIndex/getSpec/getWidthKeys/moveWidget/setWidgetWidth/removeWidget/reorderByDrop。content.js 新增 `reorderWidgetsByDrop(dragId, targetId, targetCard, clientX, clientY)` 保留原 splice/persist/refresh 逻辑并注入，其余三个入口为薄委托。
+- content.js 由 3845 行降到 3665 行（重构前 4506 行）；状态所有权、存储键、CFWidgetGallery 钩子与导出行为均未变。content.js 传给 coordinator 的 `html2canvas` 改为函数包装（`function (element, options) { return html2canvas(element, options); }`），避免脚本加载时直接求值该全局（Node VM 测试环境未定义它）。
+- 测试：新增 `tests/export-stage.test.mjs`（4 项：舞台 DOM 与 id 隔离、成功序列与状态恢复、防重入/进度/无数据/无按钮、失败清理，已加载 catalog 跳过）、`tests/row-heights.test.mjs`（4 项）、`tests/layout-editor.test.mjs`（3 项），均为纯 Node 假 DOM；`tests/theme.test.mjs`、`tests/data-export.test.mjs`、`tests/firefox-port.test.mjs`、`tests/release.test.mjs` 的导出源码断言改读 export-stage.js，布局/等高断言改读 layout-editor.js / row-heights.js；`tests/api-retry.test.mjs`、`tests/chart-catalog.test.mjs`、`tests/data-export.test.mjs`、`tests/gallery.test.mjs`、`tests/release.test.mjs` 的脚本顺序断言加入三模块（chart-lifecycle 之后、content.js 之前；gallery 中在 gallery-flag.js 之前）。
+- 验证：`node --test` 211/211；`node scripts/e2e-gallery.mjs` 9/9；`node --check content.js popup.js src/*.js dev/*.js scripts/*.mjs` 通过；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 干净。
+- 剩余边界：Firefox / Edge 实机回归（CI 只覆盖 Chromium headless）；不做的事不变：不引入构建工具、不迁移到 ES module、不改变存储键与 `CFWidgetGallery` 钩子位置。

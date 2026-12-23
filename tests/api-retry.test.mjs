@@ -27,6 +27,9 @@ const dependencyFiles = [
   'src/data-export-modal.js',
   'src/library-modal.js',
   'src/chart-lifecycle.js',
+  'src/export-stage.js',
+  'src/row-heights.js',
+  'src/layout-editor.js',
 ];
 
 function stub() {

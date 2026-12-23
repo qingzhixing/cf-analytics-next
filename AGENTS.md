@@ -11,7 +11,7 @@ Codeforces Analytics Next 是 Codeforces Analytics (Pro Max)（原作者 Wentao 
 ## 目录约定
 
 - `manifest.json` — MV3 清单，同时是**唯一版本源**；`src/` 下模块的加载顺序也写在这里。
-- `content.js` — 内容脚本：数据加载与缓存、仪表盘与控件渲染、布局编辑、导出编排。体量大，是渐进拆分的对象。
+- `content.js` — 内容脚本：唯一状态源、数据加载与缓存、仪表盘与控件渲染；离屏导出编排、同行等高、布局编辑控件已拆到 `src/export-stage.js`、`src/row-heights.js`、`src/layout-editor.js`（ctx 注入见契约文档）。体量仍大，是渐进拆分的对象。
 - `src/` — 自定义 UMD 模块（`globalThis.CF*`），必须在 `content.js` 之前加载；新增或移动模块要同步 `manifest.json` 的 `content_scripts[].js` 顺序，以及 `dev/widget-gallery.html` 的脚本顺序。
 - `popup.html` / `popup.js` — 工具栏设置（语言、主题）。
 - `_locales/` — `en`、`zh_CN` 清单文案；`icons/`、`lib/` — 图标与随包库。

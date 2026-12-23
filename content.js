@@ -141,13 +141,15 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     const chartInstances = [];
     // --- 图表生命周期 (CFChartLifecycle) ---
     const chartLifecycle = globalThis.CFChartLifecycle;
+    const rowHeights = globalThis.CFRowHeights;
+    const layoutEditorApi = globalThis.CFLayoutEditor;
+    const exportStageApi = globalThis.CFExportStage;
     const chartRegistry = chartLifecycle.createChartRegistry({ scopeOf: function () { return renderStage; } });
     let settingsSnapshot = '{}';
     let settingsSubscribed = false;
     let userSettings = {};
     let widgetLayout = [];
     let layoutEditing = false;
-    let dragWidgetId = null;
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
@@ -260,6 +262,22 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     let exportInProgress = false;
     let renderStage = null;
 
+    // --- 布局编辑 (CFLayoutEditor) ---
+    const layoutEditor = layoutEditorApi.createLayoutEditor({
+        document: document,
+        translate: t,
+        getDashboard: getDashboardEl,
+        isEditing: function () { return layoutEditing; },
+        getWidgetLayout: function () { return widgetLayout; },
+        layoutEntryIndex: layoutEntryIndex,
+        getSpec: function (id) { return chartCatalog.byId[id]; },
+        getWidthKeys: function () { return chartCatalog.widthKeys; },
+        moveWidget: moveWidget,
+        setWidgetWidth: setWidgetWidth,
+        removeWidget: removeWidget,
+        reorderByDrop: reorderWidgetsByDrop,
+    });
+
     function getEffectiveViewportWidth() {
         return exportViewportWidth || window.innerWidth;
     }
@@ -306,52 +324,11 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function getWidgetIntrinsicHeight(card) {
-        const stored = card.getAttribute('data-cf-intrinsic-height') || '';
-        const parsed = parseFloat(stored);
-        if (Number.isFinite(parsed) && parsed > 0) return parsed;
-        const bar = card.querySelector('.cf-card-edit-bar');
-        const previousHeight = card.style.height;
-        card.style.height = 'auto';
-        const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);
-        card.style.height = previousHeight;
-        return measured;
+        return rowHeights.getWidgetIntrinsicHeight(card);
     }
 
     function equalizeWidgetRowHeights() {
-        const dashboard = getDashboardEl();
-        if (!dashboard) return;
-        const cards = Array.prototype.slice.call(dashboard.querySelectorAll('[data-cf-widget-id]'));
-        if (cards.length === 0) return;
-        cards.forEach(function (card) {
-            const intrinsic = getWidgetIntrinsicHeight(card);
-            card.setAttribute('data-cf-base-height', intrinsic + 'px');
-            card.style.height = intrinsic + 'px';
-        });
-        const entries = cards.map(function (card) {
-            const top = card.getBoundingClientRect().top;
-            return { card: card, top: top, height: getWidgetIntrinsicHeight(card) };
-        });
-        const groups = [];
-        entries.forEach(function (entry) {
-            const current = groups.find(function (current) { return Math.abs(entry.top - current.top) <= 2; });
-            if (current) current.entries.push(entry);
-            else groups.push({ top: entry.top, entries: [entry] });
-        });
-        groups.forEach(function (group) {
-            if (group.entries.length < 2) return;
-            const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));
-            group.entries.forEach(function (entry) {
-                entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');
-                entry.card.style.height = rowHeight + 'px';
-            });
-        });
-        cards.forEach(function (card) {
-            const bar = card.querySelector('.cf-card-edit-bar');
-            if (!bar) return;
-            const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');
-            if (Number.isFinite(baseHeight)) card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';
-        });
-        chartRegistry.resizeAll();
+        rowHeights.equalizeWidgetRowHeights(getDashboardEl(), function () { chartRegistry.resizeAll(); });
     }
 
     function yieldToUI() {
@@ -596,133 +573,36 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function appendCardEditBar(card, spec) {
-        if (!card || !spec) return;
-        const entry = widgetLayout[layoutEntryIndex(spec.id)];
-        if (!entry) return;
-        const existing = card.querySelector('.cf-card-edit-bar');
-        if (existing) existing.remove();
-        const bar = document.createElement('div');
-        bar.className = 'cf-card-edit-bar';
-        bar.setAttribute('data-cf-edit-widget', spec.id);
-        const handle = document.createElement('span');
-        handle.className = 'cf-drag-handle';
-        handle.textContent = '⋮⋮';
-        handle.title = t('layoutHint');
-        handle.setAttribute('aria-label', t('layoutHint'));
-        handle.draggable = true;
-        handle.addEventListener('dragstart', function (event) {
-            dragWidgetId = card.getAttribute('data-cf-widget-id');
-            card.classList.add('cf-card-dragging');
-            if (event.dataTransfer) {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', dragWidgetId || '');
-            }
-        });
-        handle.addEventListener('dragend', function () {
-            dragWidgetId = null;
-            card.classList.remove('cf-card-dragging');
-        });
-        bar.appendChild(handle);
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'cf-chip-btn';
-        upBtn.textContent = '↑';
-        upBtn.title = t('widgetMoveUp');
-        upBtn.setAttribute('aria-label', t('widgetMoveUp'));
-        upBtn.disabled = layoutEntryIndex(spec.id) <= 0;
-        upBtn.addEventListener('click', function () { moveWidget(spec.id, -1); });
-        bar.appendChild(upBtn);
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'cf-chip-btn';
-        downBtn.textContent = '↓';
-        downBtn.title = t('widgetMoveDown');
-        downBtn.setAttribute('aria-label', t('widgetMoveDown'));
-        downBtn.disabled = layoutEntryIndex(spec.id) >= widgetLayout.length - 1;
-        downBtn.addEventListener('click', function () { moveWidget(spec.id, 1); });
-        bar.appendChild(downBtn);
-        const widthGroup = document.createElement('div');
-        widthGroup.className = 'cf-controls-group';
-        const widthLabel = document.createElement('span');
-        widthLabel.className = 'cf-controls-label';
-        widthLabel.textContent = t('widgetWidth');
-        widthGroup.appendChild(widthLabel);
-        chartCatalog.widthKeys.forEach(function (widthKey) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'cf-chip-btn' + (entry.width === widthKey ? ' cf-chip-active' : '');
-            btn.textContent = widthKey === 'full' ? '100%' : widthKey === 'third' ? '1/3' : widthKey === 'half' ? '1/2' : '2/3';
-            btn.addEventListener('click', function () { setWidgetWidth(spec.id, widthKey); });
-            widthGroup.appendChild(btn);
-        });
-        bar.appendChild(widthGroup);
-        const hideBtn = document.createElement('button');
-        hideBtn.type = 'button';
-        hideBtn.className = 'cf-chip-btn';
-        hideBtn.textContent = t('widgetHide');
-        hideBtn.addEventListener('click', function () { removeWidget(spec.id); });
-        bar.appendChild(hideBtn);
-        card.insertBefore(bar, card.firstChild);
-        const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');
-        if (Number.isFinite(baseHeight)) {
-            card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';
-        }
+        layoutEditor.appendCardEditBar(card, spec);
     }
 
     function syncCardEditBars() {
-        const dashboard = getDashboardEl();
-        if (!dashboard) return;
-        dashboard.querySelectorAll('.cf-card-edit-bar').forEach(function (bar) {
-            const card = bar.closest('[data-cf-widget-id]');
-            if (card) card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;
-            bar.remove();
-        });
-        if (!layoutEditing) return;
-        dashboard.querySelectorAll('[data-cf-widget-id]').forEach(function (card) {
-            if (card.getAttribute('data-cf-placeholder') === 'true') return;
-            const spec = chartCatalog.byId[card.getAttribute('data-cf-widget-id')];
-            if (spec) appendCardEditBar(card, spec);
-        });
+        layoutEditor.syncCardEditBars();
     }
 
     function initDashboardDragAndDrop() {
-        const dashboard = getDashboardEl();
-        if (!dashboard || dashboard.getAttribute('data-cf-dnd') === 'true') return;
-        dashboard.setAttribute('data-cf-dnd', 'true');
-        dashboard.addEventListener('dragover', function (event) {
-            if (!layoutEditing || !dragWidgetId) return;
-            event.preventDefault();
-            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-        });
-        dashboard.addEventListener('drop', function (event) {
-            if (!layoutEditing || !dragWidgetId) return;
-            event.preventDefault();
-            const dragId = dragWidgetId;
-            dragWidgetId = null;
-            const targetCard = event.target && event.target.closest ? event.target.closest('[data-cf-widget-id]') : null;
-            const targetId = targetCard ? targetCard.getAttribute('data-cf-widget-id') : '';
-            const stray = dashboard.querySelector('.cf-card-dragging');
-            if (stray) stray.classList.remove('cf-card-dragging');
-            if (targetId && targetId === dragId) return;
-            const fromIndex = layoutEntryIndex(dragId);
-            if (fromIndex === -1) return;
-            const moved = widgetLayout.splice(fromIndex, 1)[0];
-            if (targetId) {
-                let targetIndex = layoutEntryIndex(targetId);
-                if (targetIndex === -1) {
-                    widgetLayout.splice(fromIndex, 0, moved);
-                    return;
-                }
-                const rect = targetCard.getBoundingClientRect();
-                const after = event.clientY > rect.top + rect.height / 2 || event.clientX > rect.left + rect.width / 2;
-                if (after) targetIndex += 1;
-                widgetLayout.splice(targetIndex, 0, moved);
-            } else {
-                widgetLayout.push(moved);
+        layoutEditor.initDashboardDragAndDrop();
+    }
+
+    function reorderWidgetsByDrop(dragId, targetId, targetCard, clientX, clientY) {
+        const fromIndex = layoutEntryIndex(dragId);
+        if (fromIndex === -1) return;
+        const moved = widgetLayout.splice(fromIndex, 1)[0];
+        if (targetId) {
+            let targetIndex = layoutEntryIndex(targetId);
+            if (targetIndex === -1) {
+                widgetLayout.splice(fromIndex, 0, moved);
+                return;
             }
-            persistWidgetLayout();
-            refreshLayoutAfterChange();
-        });
+            const rect = targetCard.getBoundingClientRect();
+            const after = clientY > rect.top + rect.height / 2 || clientX > rect.left + rect.width / 2;
+            if (after) targetIndex += 1;
+            widgetLayout.splice(targetIndex, 0, moved);
+        } else {
+            widgetLayout.push(moved);
+        }
+        persistWidgetLayout();
+        refreshLayoutAfterChange();
     }
 
     function makeHeaderButton(id, label, handler) {
@@ -1040,109 +920,49 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
 
     // --- 导出（离屏独立舞台，不改动可见页面） ---
     function createExportStage(handle, tokens) {
-        const stage = document.createElement('div');
-        stage.id = 'cf-export-stage';
-        stage.className = 'cf-export-mode';
-        stage.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 1200px; padding: 20px; box-sizing: border-box; background: ' + tokens.background + '; color: ' + tokens.text + ';';
-        const wrapper = document.getElementById('cf-analytics-wrapper');
-        if (wrapper) {
-            try {
-                const computed = window.getComputedStyle(wrapper);
-                if (computed && computed.fontFamily) stage.style.fontFamily = computed.fontFamily;
-            } catch (err) { /* ignore */ }
-        }
-        const style = document.createElement('style');
-        style.textContent = buildStyles().replace(/#cf-analytics-wrapper/g, '#cf-export-stage');
-        stage.appendChild(style);
-        const header = document.createElement('div');
-        header.style.cssText = 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;';
-        const title = document.createElement('h2');
-        title.textContent = t('titleText') + (handle ? ' @' + handle : '');
-        title.style.cssText = 'margin: 0; font-size: 1.5em; color: ' + tokens.headerTitle + ';';
-        header.appendChild(title);
-        stage.appendChild(header);
-        const kpi = document.createElement('div');
-        kpi.id = 'cf-export-kpi-row';
-        kpi.className = 'cf-kpi-row';
-        stage.appendChild(kpi);
-        const filter = document.createElement('div');
-        filter.id = 'cf-export-filter-banner';
-        filter.className = 'cf-filter-banner';
-        filter.style.display = 'none';
-        stage.appendChild(filter);
-        const dashboard = document.createElement('div');
-        dashboard.id = 'cf-export-dashboard';
-        dashboard.className = 'cf-widget-grid';
-        dashboard.style.cssText = 'display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;';
-        stage.appendChild(dashboard);
-        document.body.appendChild(stage);
-        return { stage: stage, dashboard: dashboard, elements: { 'cf-kpi-row': kpi, 'cf-filter-banner': filter } };
+        return exportStageApi.createExportStage(handle, tokens, {
+            document: document,
+            translate: t,
+            buildStyles: buildStyles,
+            window: window,
+        });
     }
 
     function waitForChartAnimations(scope) {
         return chartRegistry.waitForAnimations(scope, 4000);
     }
 
+    const exportCoordinator = exportStageApi.createExportCoordinator({
+        document: document,
+        translate: t,
+        getShareButton: function () { return document.getElementById('cf-share-btn'); },
+        getWrapper: function () { return document.getElementById('cf-analytics-wrapper'); },
+        isProgressActive: function () { return progressActive; },
+        isExporting: function () { return exportInProgress; },
+        setExporting: function (value) { exportInProgress = value; },
+        getViewportWidth: function () { return exportViewportWidth; },
+        setViewportWidth: function (value) { exportViewportWidth = value; },
+        getRenderStage: function () { return renderStage; },
+        setRenderStage: function (value) { renderStage = value; },
+        getHandle: function () { return currentHandle; },
+        hasData: function () { return !!(currentAnalytics && currentSubmissions); },
+        isCatalogLoaded: function () { return catalogState.loaded; },
+        ensureCatalogData: ensureCatalogData,
+        getTheme: getTheme,
+        createStage: function (handle, tokens) { return createExportStage(handle, tokens); },
+        rebuildContestSessions: rebuildContestSessions,
+        renderDashboard: renderDashboard,
+        waitForChartAnimations: waitForChartAnimations,
+        disposeChartsInScope: function (scope) { chartRegistry.disposeChartsInScope(scope); },
+        html2canvas: function (element, options) { return html2canvas(element, options); },
+        downloadBlob: downloadBlob,
+        alert: function (message) { alert(message); },
+        requestAnimationFrame: function (callback) { requestAnimationFrame(callback); },
+        reportError: function (message, error) { console.error(message, error); },
+    });
+
     async function exportDashboardImage() {
-        if (progressActive || exportInProgress) return;
-        const btn = document.getElementById('cf-share-btn');
-        const wrapper = document.getElementById('cf-analytics-wrapper');
-        if (!btn || !wrapper || !currentAnalytics || !currentSubmissions) return;
-        exportInProgress = true;
-        const originalLabel = btn.textContent;
-        const originalDisabled = btn.disabled;
-        const originalOpacity = btn.style.opacity;
-        const previousExportViewportWidth = exportViewportWidth;
-        const previousStage = renderStage;
-        let stage = null;
-        btn.textContent = t('generating');
-        btn.disabled = true;
-        btn.style.opacity = '0.7';
-        btn.setAttribute('aria-busy', 'true');
-        wrapper.setAttribute('aria-busy', 'true');
-        try {
-            if (!catalogState.loaded) {
-                try { await ensureCatalogData(); } catch (catErr) { console.warn('Catalog load failed during export:', catErr); }
-            }
-            const tokens = getTheme();
-            exportViewportWidth = 1200;
-            stage = createExportStage(currentHandle, tokens);
-            renderStage = { dashboard: stage.dashboard, elements: stage.elements };
-            rebuildContestSessions();
-            await renderDashboard({ progress: false, exporting: true });
-            if (document.fonts && document.fonts.ready) {
-                try { await document.fonts.ready; } catch (err) { /* ignore */ }
-            }
-            await new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
-            await waitForChartAnimations(stage.stage);
-            await new Promise(function (resolve) { requestAnimationFrame(function () { resolve(); }); });
-            const canvas = await html2canvas(stage.stage, {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: tokens.background,
-                width: 1200,
-            });
-            const blob = await new Promise(function (resolve, reject) {
-                canvas.toBlob(function (result) { return result ? resolve(result) : reject(new Error('toBlob failed')); }, 'image/png');
-            });
-            downloadBlob(blob, 'Codeforces_Analytics_Next_' + (currentHandle || 'profile') + '.png');
-        } catch (err) {
-            console.error(t('genErrorConsole'), err);
-            alert(t('genErrorAlert'));
-        } finally {
-            if (stage && stage.stage) {
-                chartRegistry.disposeChartsInScope(stage.stage);
-                stage.stage.remove();
-            }
-            renderStage = previousStage;
-            exportViewportWidth = previousExportViewportWidth;
-            btn.textContent = originalLabel || t('btnShare');
-            btn.disabled = originalDisabled;
-            btn.style.opacity = originalOpacity;
-            btn.removeAttribute('aria-busy');
-            wrapper.removeAttribute('aria-busy');
-            exportInProgress = false;
-        }
+        return exportCoordinator.exportDashboardImage();
     }
 
     // --- 图表通用辅助 ---
