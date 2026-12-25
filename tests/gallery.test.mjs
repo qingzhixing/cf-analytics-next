@@ -20,6 +20,7 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
   assert.deepEqual(scripts, [
     '../lib/echarts.min.js',
     '../lib/html2canvas.min.js',
+    '../lib/gridstack-all.min.js',
     '../src/analytics.js',
     '../src/chart-catalog.js',
     '../src/theme.js',
@@ -42,8 +43,9 @@ test('dev gallery page loads local scripts in dependency order and mounts every 
     '../src/library-modal.js',
     '../src/chart-lifecycle.js',
     '../src/export-stage.js',
-    '../src/row-heights.js',
+    '../src/layout-grid.js',
     '../src/layout-editor.js',
+    '../src/bar-zoom.js',
     'gallery-flag.js',
     'gallery-data.js',
     '../content.js',

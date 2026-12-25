@@ -1,6 +1,6 @@
 # 版本与发布
 
-> 状态：当前 `manifest.json` 为 `1.3.4`，最新稳定 tag `v1.3.4`（2026-12-22）。Microsoft Edge Add-ons 已上架 `1.3.4`（2026-12-22）；AMO 已上架 `1.3.4`（版本 `6906227`，2026-12-22 审核通过并公开）；Chrome Web Store 尚未提交。`SKIP_AMO_SUBMIT` 已改回 `false`。
+> 状态：当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.1`），最新稳定 tag `v1.3.4`（2026-12-22）。Microsoft Edge Add-ons 已上架 `1.3.4`（2026-12-22）；AMO 已上架 `1.3.4`（版本 `6906227`，2026-12-22 审核通过并公开）；Chrome Web Store 尚未提交。RC 只创建 GitHub prerelease，不提交任何商店；`SKIP_AMO_SUBMIT` 已改回 `false`。
 
 ## 1. 唯一版本源
 

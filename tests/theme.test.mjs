@@ -271,7 +271,7 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /source\.widgetLayout = normalizedLayout/);
   assert.match(content, /chartCatalog\.defaultWidgetLayout\.filter\(function \(entry\) \{/);
   assert.match(content, /const LEGACY_WIDGET_FLAGS = \{/);
-  assert.match(content, /widgetLayout = userSettings\.widgetLayout\.map\(function \(entry\) \{ return \{ id: entry\.id, width: entry\.width \}; \}\);/);
+  assert.match(content, /widgetLayout = userSettings\.widgetLayout\.map\(copyLayoutEntry\);/);
   assert.match(content, /let tagsChartShowAll = false;/);
   assert.match(content, /let weaknessChartShowAll = false;/);
   assert.match(content, /tagsChartShowAll = userSettings\.tagsChartShowAll;/);
@@ -306,18 +306,24 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /if \(!cachedAnalytics\.tagStats \|\| cachedAnalytics\.analyticsVersion !== ANALYTICS_VERSION\)/);
 });
 
-test('horizontal bar grids keep bottom axis labels visible and tags and weakness support expand all', () => {
+test('horizontal bar grids keep axis labels visible and shrink label width with the card', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  assert.match(content, /function getLabelColumnWidth\(kind, compact\)/);
-  assert.ok(content.includes("if (kind === 'tagsBar') return compact ? 110 : 180;"));
-  assert.ok(content.includes("if (kind === 'weakness') return compact ? 96 : 200;"));
-  assert.ok(content.includes("if (kind === 'categorical') return compact ? 96 : 140;"));
-  assert.ok(content.includes("grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: 36, containLabel: false },"));
-  assert.ok(content.includes("grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: 36, containLabel: false },"));
-  assert.ok(content.includes("grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 16, top: 54, bottom: 36, containLabel: false },"));
+  assert.match(content, /function getLabelColumnWidth\(kind, compact, chartWidth\)/);
+  assert.match(content, /const LABEL_COLUMN_RULES = \{/);
+  assert.ok(content.includes("tagsBar: { min: 84, max: 180, ratio: 0.24 },"));
+  assert.ok(content.includes("weakness: { min: 76, max: 200, ratio: 0.26 },"));
+  assert.ok(content.includes("categorical: { min: 64, max: 140, ratio: 0.2 }"));
+  assert.match(content, /function getChartHostWidth\(host\)/);
+  assert.match(content, /function isNarrowChart\(chartWidth\)/);
+  assert.match(content, /function visibleBarRows\(host, maxRows, topPx\)/);
+  assert.ok(content.includes("grid: { left: labelWidth + 12, right: narrow ? 44 : 78, top: 54, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: labelWidth + 12, right: narrow ? 76 : 132, top: 52, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: labelWidth + 12, right: 16, top: 54, bottom: 36, containLabel: false },"));
   assert.doesNotMatch(content, /bottom: '3%', containLabel: false/);
-  assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('tagsBar', compact), overflow: 'truncate' }"));
-  assert.ok(content.includes("axisLabel: { color: tokens.axis, width: getLabelColumnWidth('weakness', compact), overflow: 'truncate' }"));
+  assert.ok(content.includes("axisLabel: { color: tokens.axis, width: labelWidth, overflow: 'truncate' }"));
+  assert.ok(content.includes('const rowLimit = tagsChartShowAll ? allEntries.length : visibleBarRows(host, visibleCount, 54);'));
+  assert.ok(content.includes('const rowLimit = weaknessChartShowAll ? shown.length : visibleBarRows(host, visibleCount, 52);'));
+  assert.ok(content.includes('hideOverlap: true'));
   assert.ok(content.includes('function expandedCardHeight(rows) {'));
   assert.ok(content.includes("return Math.max(480, 96 + rows * 26) + 'px';"));
   assert.ok(content.includes('function appendShowAllButton(row, showAll, onToggle) {'));
@@ -329,8 +335,19 @@ test('horizontal bar grids keep bottom axis labels visible and tags and weakness
   assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {"));
   assert.ok(content.includes("const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';"));
   assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
-  assert.ok(content.includes("const dataZoom = !tagsChartShowAll && allEntries.length > visibleCount ? ["));
-  assert.ok(content.includes("const dataZoom = !weaknessChartShowAll && shown.length > visibleCount ? ["));
+  assert.ok(content.includes("const dataZoom = !tagsChartShowAll && allEntries.length > rowLimit ? ["));
+  assert.ok(content.includes("const dataZoom = !weaknessChartShowAll && shown.length > rowLimit ? ["));
+  assert.ok(content.includes('function bindBarZoomWheel(chart, totalRows) {'));
+  assert.ok(content.includes("chart.getZr().on('mousewheel', function (event) {"));
+  assert.ok(content.includes('const zoom = option && option.dataZoom && option.dataZoom[0];'));
+  assert.ok(content.includes('if (dataZoom.length > 0) bindBarZoomWheel(myChart, allEntries.length);'));
+  assert.ok(content.includes('if (dataZoom.length > 0) bindBarZoomWheel(myChart, shown.length);'));
+  assert.equal((content.match(/startValue: 0,\n\s+endValue: rowLimit - 1,/g) || []).length, 4, 'slider and inside must share an inclusive integer row window in both bar charts');
+  assert.equal((content.match(/zoomLock: false,/g) || []).length, 4, 'both slider handles must resize the visible window');
+  assert.ok(content.includes('moveOnMouseWheel: false,'));
+  assert.ok(!content.includes('end: zoomEnd'));
+  assert.ok(content.includes('if (total <= 0 || raw.ctrlKey) return;'));
+  assert.ok(content.includes("if (raw.preventDefault) raw.preventDefault();"));
   assert.ok(content.includes('const showAllRow = buildControlsRow();'));
   assert.ok(content.includes("if (view !== 'pie' && allEntries.length > visibleCount) {\n            appendShowAllButton(showAllRow, tagsChartShowAll, function () {"));
   assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {\n            appendShowAllButton(showAllRow, weaknessChartShowAll, function () {"));
@@ -419,7 +436,7 @@ test('split view widgets render independent modes and old in-card view controls 
   assert.doesNotMatch(content, /spec\.kind === 'segmentedPair'/);
 });
 
-test('dashboard uses one widget grid with edit mode, a widget library, and drag reordering', () => {
+test('dashboard uses one GridStack widget grid with edit mode, a widget library, and native drag/resize', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.doesNotMatch(content, /const TABS/);
   assert.doesNotMatch(content, /currentTab/);
@@ -432,7 +449,9 @@ test('dashboard uses one widget grid with edit mode, a widget library, and drag 
   assert.doesNotMatch(content, /updateTabButtons/);
   assert.doesNotMatch(content, /applyActivePanelDisplay/);
   assert.ok(content.includes('<div id="cf-layout-toolbar" class="cf-layout-toolbar" style="display: none;"></div>'));
-  assert.ok(content.includes('<div id="cf-analytics-dashboard" class="cf-widget-grid" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;"></div>'));
+  assert.ok(content.includes('<div id="cf-dashboard-notices" class="cf-dashboard-notices"></div>'));
+  assert.ok(content.includes('<div id="cf-analytics-dashboard" class="cf-widget-grid grid-stack"></div>'));
+  assert.ok(content.includes('<div id="cf-dashboard-drawers" class="cf-dashboard-drawers"></div>'));
   assert.match(content, /function getDashboardEl\(\) \{/);
   assert.match(content, /function clearDashboard\(\) \{/);
   assert.match(content, /function getLayoutSpecs\(\) \{/);
@@ -445,28 +464,46 @@ test('dashboard uses one widget grid with edit mode, a widget library, and drag 
   assert.match(content, /function renderLayoutToolbar\(\)/);
   assert.match(content, /function appendCardEditBar\(card, spec\)/);
   assert.match(content, /function syncCardEditBars\(\)/);
-  assert.match(content, /function moveWidget\(id, delta\)/);
+  assert.doesNotMatch(content, /function moveWidget\(id, delta\)/);
+  assert.match(content, /function ensureDashboardGrid\(dashboard, editing\) \{/);
+  assert.match(content, /function persistLayoutFromGrid\(grid\) \{/);
   assert.match(content, /function removeWidget\(id\)/);
-  assert.match(content, /function setWidgetWidth\(id, width\)/);
+  assert.doesNotMatch(content, /function setWidgetWidth\(id, width\)/);
   assert.match(content, /function addWidgetToLayout\(id\)/);
   assert.match(content, /function resetLayout\(\)/);
   assert.match(content, /function openLibraryModal\(\)/);
-  assert.match(content, /function initDashboardDragAndDrop\(\)/);
+  assert.doesNotMatch(content, /function initDashboardDragAndDrop\(\)/);
+  assert.match(content, /function getDashboardGrid\(dashboard\) \{/);
   assert.ok(content.includes("makeHeaderButton('cf-edit-btn', t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout'), function () { setLayoutEditing(!layoutEditing); })"));
-  assert.ok(content.includes('getWidthKeys: function () { return chartCatalog.widthKeys; },'));
-  assert.ok(content.includes('if (chartCatalog.widthKeys.indexOf(width) === -1) return;'));
+  assert.ok(!content.includes('getWidthKeys'));
+  assert.ok(!content.includes('setWidgetWidth'));
   assert.ok(content.includes("if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();"));
   assert.ok(content.includes('isOnDashboard: function (id) { return layoutEntryIndex(id) !== -1; },'));
   const library = readFileSync(new URL('../src/library-modal.js', import.meta.url), 'utf8');
   const layout = readFileSync(new URL('../src/layout-editor.js', import.meta.url), 'utf8');
-  assert.ok(layout.includes('(ctx.getWidthKeys() || []).forEach(function (widthKey) {'));
-  assert.ok(layout.includes('data-cf-base-height'));
+  assert.ok(!layout.includes('getWidthKeys'));
+  assert.ok(!layout.includes('setWidgetWidth'));
+  assert.ok(!layout.includes('cf-height-group'));
+  assert.ok(!layout.includes('cf-height-chip'));
+  assert.ok(!layout.includes('widgetHeight'));
+  assert.ok(!layout.includes('widgetWidth'));
+  assert.ok(!layout.includes('data-cf-base-height'));
+  assert.ok(!layout.includes('ctx.moveWidget'));
+  assert.ok(layout.includes("bar.setAttribute('data-cf-edit-widget', spec.id);"));
   assert.ok(library.includes('document.body.appendChild(overlay);'));
   assert.ok(content.includes('data-cf-widget-id'));
-  assert.ok(layout.includes('handle.draggable = true;'));
-  assert.ok(layout.includes("handle.addEventListener('dragstart'"));
-  assert.ok(layout.includes("'dragover'"));
-  assert.ok(layout.includes("'drop'"));
+  assert.ok(!layout.includes('handle.draggable = true;'));
+  assert.ok(!layout.includes("handle.addEventListener('dragstart'"));
+  assert.ok(!layout.includes("'dragover'"));
+  assert.ok(!layout.includes("'drop'"));
+  assert.ok(content.includes("grid.on('dragstop', handleGridCommit);"));
+  assert.ok(content.includes("grid.on('resize', handleGridResize);"));
+  assert.ok(content.includes("grid.on('resizestop', handleGridResizeStop);"));
+  assert.ok(content.includes('function handleGridResize(event, el) {'));
+  assert.ok(content.includes('function handleGridResizeStop(event, el) {'));
+  assert.ok(content.includes('grid.makeWidget(wrapper, node);'));
+  assert.ok(content.includes('grid.removeWidget(oldItem)'));
+  assert.ok(content.includes('layoutGrid.buildGridOptions(editing)'));
 });
 
 test('widget layout is responsive by effective viewport and export forces the desktop layout', () => {
@@ -477,7 +514,8 @@ test('widget layout is responsive by effective viewport and export forces the de
   assert.ok(content.includes('function getWidgetWidth(spec) {'));
   assert.ok(content.includes("return chartCatalog.widgetWidthStyle(spec.widthKey, getEffectiveViewportWidth() < 800);"));
   assert.ok(content.includes('const width = getWidgetWidth(spec);'));
-  assert.ok(content.includes("const finalWidth = widthStr || '100%';"));
+  assert.ok(!content.includes("const finalWidth = widthStr || '100%';"));
+  assert.ok(content.includes('function createChartContainer(id, widthStr, heightStr) {'));
   assert.ok(content.includes('let resizeBreakpointTimer = null;'));
   assert.ok(content.includes('let lastCompactViewport = getEffectiveViewportWidth() < 800;'));
   assert.ok(content.includes('if (compactNow === compactBefore) return;'));
@@ -601,15 +639,59 @@ test('growth widgets split series into independent charts and weekly submissions
   assert.ok(content.includes("return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };"));
 });
 
-test('layout editing keeps card chart heights stable and settings stays focused on display and language', () => {
+test('loading uses an SVG ring, unsolved list scrolls, resize previews live, and growth reserves right margin', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes('<svg class="cf-spinner" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">'));
+  assert.ok(content.includes("'#cf-analytics-wrapper .cf-spinner { display: block; width: 32px; height: 32px; animation: cf-spin 1s linear infinite; }',"));
+  assert.ok(!content.includes('border-top-color: var(--cf-accent)'));
+  assert.ok(content.includes("scroll.style.cssText = 'flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-color: ' + tokens.muted + ' transparent;';"));
+  assert.ok(!content.includes('if (card.scrollHeight > card.clientHeight + 1) queueWidgetHeight'));
+  assert.ok(content.includes('function scheduleLiveChartResize(target) {'));
+  assert.ok(content.includes('requestAnimationFrame(function () {'));
+  assert.ok(content.includes('chartRegistry.resizeScope(scope)'));
+  assert.ok(content.includes('scheduleLiveChartResize(el);'));
+  assert.ok(content.includes('grid.update(node.el || el, next);'));
+  assert.ok(content.includes('cancelAnimationFrame(liveResizeFrame);'));
+  assert.ok(content.includes("grid: { left: '3%', right: hasAcRate ? 64 : 32, top: 72, bottom: '3%', containLabel: true },"));
+});
+
+test('initial widget heights align with resize presets except temporary Show All heights', () => {
+  const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  assert.ok(content.includes("if (spec.kind === 'contestTrajectory') return '520px';"));
+  assert.ok(content.includes("if (spec.kind === 'contestAbility') return '560px';"));
+  assert.ok(content.includes("const preserveHeight = (entry.id === 'tagsChartBar' && tagsChartShowAll) || (entry.id === 'weaknessChartBar' && weaknessChartShowAll);"));
+  assert.ok(content.includes('height = Math.max(minimum.h, layoutGrid.snapHeightRows(Number(height), minimum.h));'));
+});
+
+test('layout editing bars expose only handle and hide; resize snaps to hidden presets with eight GridStack handles', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const layout = readFileSync(new URL('../src/layout-editor.js', import.meta.url), 'utf8');
+  const gridSource = readFileSync(new URL('../src/layout-grid.js', import.meta.url), 'utf8');
   const i18nSource = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
-  assert.ok(layout.includes("const baseHeight = parseFloat(card.getAttribute('data-cf-base-height') || '');"));
-  assert.ok(layout.includes("card.style.height = (baseHeight + bar.offsetHeight + 8) + 'px';"));
-  assert.ok(layout.includes("card.style.height = card.getAttribute('data-cf-base-height') || card.style.height;"));
+  assert.doesNotMatch(layout, /data-cf-base-height|card\.style\.height/);
+  assert.doesNotMatch(layout, /widgetWidth|setWidgetWidth|widthGroup|cf-height-group|cf-height-chip|widgetHeight/);
+  assert.ok(layout.includes('ctx.removeWidget(spec.id)'));
+  assert.ok(layout.includes("handle.className = 'cf-drag-handle';"));
+  assert.ok(layout.includes("handle.title = ctx.translate('layoutHint');"));
+  assert.ok(!layout.includes('setWidgetHeightPreset'));
+  assert.ok(!content.includes('function getWidgetHeightRows(id) {'));
+  assert.ok(!content.includes('function setWidgetHeightPreset(id, rows) {'));
+  assert.ok(!content.includes('getHeightPresets:'));
+  assert.ok(!content.includes('setWidgetWidth'));
+  assert.ok(content.includes("grid.on('resize', handleGridResize);"));
+  assert.ok(content.includes('function handleGridResize(event, el) {'));
+  assert.ok(content.includes('layoutGrid.snapWidthColumns(node.w, minimum.w)'));
+  assert.ok(content.includes('layoutGrid.snapHeightRows(node.h, minimum.h)'));
+  assert.ok(content.includes('const origin = node._orig || node;'));
+  assert.ok(gridSource.includes('const HEIGHT_PRESET_PIXELS = [160, 200, 240, 280, 320, 360, 400, 440, 480, 520, 560, 600, 640];'));
+  assert.ok(gridSource.includes('const WIDTH_PRESETS = [2, 3, 4, 6];'));
+  assert.ok(gridSource.includes('function snapWidthColumns(columns, minimum) {'));
+  assert.ok(gridSource.includes('function snapHeightRows(rows, minimum) {'));
   assert.ok(i18nSource.includes("settingsTitle: 'Display Settings',"));
   assert.ok(i18nSource.includes("settingsTitle: '显示设置',"));
+  assert.ok(!i18nSource.includes('widgetHeight'));
+  assert.ok(i18nSource.includes('拖动任意边缘或四角缩放'));
+  assert.ok(i18nSource.includes('drag any edge or corner to resize'));
   assert.ok(!content.includes('chartTypeLabel:'));
   assert.ok(!content.includes('tabGrowth:'));
   assert.ok(!content.includes('tabProfile:'));
@@ -630,27 +712,29 @@ test('charts initialized directly on cards use a dedicated flex host', () => {
   assert.match(content, /function createCardChartHost\(card\) \{\s*return chartLifecycle\.createChartHost\(card\);\s*\}/);
 });
 
-test('widgets in the same row share the tallest intrinsic height', () => {
+test('widgets use a GridStack 6-column top layout with explicit x/y/w/h', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
-  const rowHeightSource = readFileSync(new URL('../src/row-heights.js', import.meta.url), 'utf8');
-  assert.match(content, /function getWidgetIntrinsicHeight\(card\) \{/);
-  assert.match(content, /function equalizeWidgetRowHeights\(\) \{/);
-  assert.ok(content.includes('rowHeights.getWidgetIntrinsicHeight(card)'));
-  assert.ok(content.includes('rowHeights.equalizeWidgetRowHeights(getDashboardEl(), function () { chartRegistry.resizeAll(); });'));
-  assert.ok(rowHeightSource.includes("const stored = card.getAttribute('data-cf-intrinsic-height') || '';"));
-  assert.ok(rowHeightSource.includes("card.style.height = 'auto';"));
-  assert.ok(rowHeightSource.includes("const measured = card.getBoundingClientRect().height - (bar ? bar.offsetHeight + 8 : 0);"));
-  assert.ok(rowHeightSource.includes("const top = card.getBoundingClientRect().top;"));
-  assert.ok(rowHeightSource.includes('Math.abs(entry.top - current.top) <= 2'));
-  assert.ok(rowHeightSource.includes("const rowHeight = Math.max.apply(null, group.entries.map(function (entry) { return entry.height; }));"));
-  assert.ok(rowHeightSource.includes("entry.card.setAttribute('data-cf-base-height', rowHeight + 'px');"));
-  assert.ok(rowHeightSource.includes("entry.card.style.height = rowHeight + 'px';"));
-  assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', height);"));
-  assert.ok(content.includes("existing.setAttribute('data-cf-intrinsic-height', finalHeight);"));
-  assert.ok(content.includes("card.setAttribute('data-cf-intrinsic-height', finalHeight);"));
-  assert.ok(content.includes("getLayoutSpecs().forEach(function (spec) {\n            dashboard.appendChild(createPlaceholder(spec));\n        });\n        equalizeWidgetRowHeights();"));
-  assert.match(content, /if \(opts\.progress\) cleanupPlaceholders\(dashboard\);\s*equalizeWidgetRowHeights\(\);\s*if \(layoutEditing && !opts\.exporting && !opts\.progress\) syncCardEditBars\(\);/);
-  assert.match(content, /equalizeWidgetRowHeights\(\);\s*if \(layoutEditing\) syncCardEditBars\(\);/);
+  const gridSource = readFileSync(new URL('../src/layout-grid.js', import.meta.url), 'utf8');
+  assert.match(content, /const layoutGrid = globalThis\.CFLayoutGrid;/);
+  assert.ok(content.includes("grid.on('dragstop', handleGridCommit);"));
+  assert.ok(content.includes("grid.on('resize', handleGridResize);"));
+  assert.ok(content.includes("grid.on('resizestop', handleGridResizeStop);"));
+  assert.ok(content.includes('function handleGridResize(event, el) {'));
+  assert.ok(content.includes('layoutGrid.buildGridOptions(editing)'));
+  assert.ok(gridSource.includes('const COLUMNS = 6;'));
+  assert.ok(gridSource.includes('const CELL_HEIGHT = 20;'));
+  assert.ok(gridSource.includes("mode: 'top'"));
+  assert.ok(gridSource.includes('staticGrid: !editing'));
+  assert.ok(gridSource.includes('alwaysShowResizeHandle: true'));
+  assert.ok(gridSource.includes("handles: 'all'"));
+  assert.ok(gridSource.includes('function minSizeFor(spec) {'));
+  assert.ok(content.includes('const minimum = layoutGrid.minSizeFor(spec);'));
+  assert.ok(content.includes('const rows = Math.max(minimum.h, layoutGrid.rowsForHeight(heightStr));'));
+  assert.ok(gridSource.includes('const WIDTH_COLUMNS = { third: 2, half: 3, twoThirds: 4, full: 6 };'));
+  assert.ok(content.includes('applyPendingWidgetHeights(grid);'));
+  assert.ok(!content.includes('rowHeights'));
+  assert.ok(!content.includes('equalizeWidgetRowHeights'));
+  assert.ok(!content.includes('data-cf-intrinsic-height'));
 });
 
 test('widget library previews every widget in a larger modal', () => {

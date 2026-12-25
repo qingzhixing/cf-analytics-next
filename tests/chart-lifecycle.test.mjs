@@ -53,6 +53,19 @@ test('resizeAll ignores a broken instance so one failure cannot stop a redraw', 
   assert.equal(good.state.resized, 1);
 });
 
+test('resizeScope only resizes charts in the given scope and swallows failures', () => {
+  const registry = lifecycle.createChartRegistry();
+  const inside = fakeScope();
+  const outside = fakeScope();
+  const a = registry.add(fakeChart(inside.attach({ id: 'a' })));
+  const b = registry.add(fakeChart(outside.attach({ id: 'b' })));
+  registry.add({ getDom: () => inside.attach({ id: 'bad' }), dispose() {}, resize() { throw new Error('detached'); } });
+  assert.doesNotThrow(() => registry.resizeScope(inside));
+  assert.equal(a.state.resized, 1);
+  assert.equal(b.state.resized, 0);
+  assert.doesNotThrow(() => registry.resizeScope(null));
+});
+
 test('initChart reuses the card host for widget cards and replaces an existing instance', () => {
   const registry = lifecycle.createChartRegistry();
   const cardDom = { id: 'card', hasAttribute: name => name === 'data-cf-widget-id' };

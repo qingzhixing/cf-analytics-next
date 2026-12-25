@@ -4,14 +4,14 @@
 
 ## 这是什么
 
-Codeforces Analytics Next 是 Codeforces Analytics (Pro Max)（原作者 Wentao Tong，MIT）的**独立 fork**，由 qingzhixing 维护。它把 Codeforces 个人主页变成一块数据分析面板：单一仪表盘 + 8 项 KPI 顶栏、33 个可配置控件、控件库弹窗、布局编辑（拖拽排序 / 1/3、1/2、2/3、整宽 / 隐藏 / 重置 / 同行等高）、四种周期趋势、Rating 与表现时间轴、时间切片与题目抽屉、深色主题、中英双语、高清 PNG 分享与 Markdown 学习数据导出。
+Codeforces Analytics Next 是 Codeforces Analytics (Pro Max)（原作者 Wentao Tong，MIT）的**独立 fork**，由 qingzhixing 维护。它把 Codeforces 个人主页变成一块数据分析面板：单一仪表盘 + 8 项 KPI 顶栏、33 个可配置控件、控件库弹窗、布局编辑（6 列自由网格：拖拽换位 / 任意边缘与四角缩放 / 拖动时吸附 1/3·1/2·2/3·整宽宽度与 160–640px（40px 一档）高度预设 / 隐藏 / 重置 / 顶部自动收拢；各控件有最小尺寸，图表标签列宽随卡片宽度收缩；编辑条只保留拖拽把手与右上角隐藏按钮，标签/弱点横向条形图按整数行滚动并可用滚动条手柄调整可见条数）、四种周期趋势、Rating 与表现时间轴、时间切片与题目抽屉、深色主题、中英双语、高清 PNG 分享与 Markdown 学习数据导出。
 
-技术形态：**纯原生 JavaScript + Manifest V3**，无构建步骤、无 npm 运行时依赖、无后台 service worker；随包内置 ECharts 与打过补丁的 html2canvas。Node.js 只用于测试与发布脚本。Firefox 用独立扩展 ID `cf-analytics-next@qingzhixing.dev`。
+技术形态：**纯原生 JavaScript + Manifest V3**，无构建步骤、无 npm 运行时依赖、无后台 service worker；随包内置 ECharts、GridStack 与打过补丁的 html2canvas。Node.js 只用于测试与发布脚本。Firefox 用独立扩展 ID `cf-analytics-next@qingzhixing.dev`。
 
 ## 目录约定
 
 - `manifest.json` — MV3 清单，同时是**唯一版本源**；`src/` 下模块的加载顺序也写在这里。
-- `content.js` — 内容脚本：唯一状态源、数据加载与缓存、仪表盘与控件渲染；离屏导出编排、同行等高、布局编辑控件已拆到 `src/export-stage.js`、`src/row-heights.js`、`src/layout-editor.js`（ctx 注入见契约文档）。体量仍大，是渐进拆分的对象。
+- `content.js` — 内容脚本：唯一状态源、数据加载与缓存、仪表盘与控件渲染；离屏导出编排、GridStack 布局参数/旧布局迁移、布局编辑控件已拆到 `src/export-stage.js`、`src/layout-grid.js`、`src/layout-editor.js`（ctx 注入见契约文档；原 `src/row-heights.js` 已由 GridStack 网格取代）。体量仍大，是渐进拆分的对象。
 - `src/` — 自定义 UMD 模块（`globalThis.CF*`），必须在 `content.js` 之前加载；新增或移动模块要同步 `manifest.json` 的 `content_scripts[].js` 顺序，以及 `dev/widget-gallery.html` 的脚本顺序。
 - `popup.html` / `popup.js` — 工具栏设置（语言、主题）。
 - `_locales/` — `en`、`zh_CN` 清单文案；`icons/`、`lib/` — 图标与随包库。

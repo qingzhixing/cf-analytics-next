@@ -1701,9 +1701,10 @@ test('registers the study data export module in the manifest and widget gallery'
   assert.equal(scripts[exportIndex + 3], 'src/library-modal.js');
   assert.equal(scripts[exportIndex + 4], 'src/chart-lifecycle.js');
   assert.equal(scripts[exportIndex + 5], 'src/export-stage.js');
-  assert.equal(scripts[exportIndex + 6], 'src/row-heights.js');
+  assert.equal(scripts[exportIndex + 6], 'src/layout-grid.js');
   assert.equal(scripts[exportIndex + 7], 'src/layout-editor.js');
-  assert.equal(scripts[exportIndex + 8], 'content.js');
+  assert.equal(scripts[exportIndex + 8], 'src/bar-zoom.js');
+  assert.equal(scripts[exportIndex + 9], 'content.js');
 
   const html = readFileSync(new URL('../dev/widget-gallery.html', import.meta.url), 'utf8');
   const galleryScripts = Array.from(html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g), match => match[1]);
@@ -1715,9 +1716,10 @@ test('registers the study data export module in the manifest and widget gallery'
   assert.equal(galleryScripts[galleryExportIndex + 3], '../src/library-modal.js');
   assert.equal(galleryScripts[galleryExportIndex + 4], '../src/chart-lifecycle.js');
   assert.equal(galleryScripts[galleryExportIndex + 5], '../src/export-stage.js');
-  assert.equal(galleryScripts[galleryExportIndex + 6], '../src/row-heights.js');
+  assert.equal(galleryScripts[galleryExportIndex + 6], '../src/layout-grid.js');
   assert.equal(galleryScripts[galleryExportIndex + 7], '../src/layout-editor.js');
-  assert.equal(galleryScripts[galleryExportIndex + 8], 'gallery-flag.js');
+  assert.equal(galleryScripts[galleryExportIndex + 8], '../src/bar-zoom.js');
+  assert.equal(galleryScripts[galleryExportIndex + 9], 'gallery-flag.js');
 });
 
 test('wires the export data button, dialog, clipboard, download, and i18n keys', () => {

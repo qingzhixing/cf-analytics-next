@@ -47,8 +47,6 @@
         stage.appendChild(filter);
         const dashboard = doc.createElement('div');
         dashboard.id = 'cf-export-dashboard';
-        dashboard.className = 'cf-widget-grid';
-        dashboard.style.cssText = 'display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;';
         stage.appendChild(dashboard);
         doc.body.appendChild(stage);
         return { stage: stage, dashboard: dashboard, elements: { 'cf-kpi-row': kpi, 'cf-filter-banner': filter } };
@@ -117,6 +115,7 @@
             } finally {
                 if (stage && stage.stage) {
                     ctx.disposeChartsInScope(stage.stage);
+                    if (typeof ctx.destroyGridInScope === 'function') ctx.destroyGridInScope(stage.stage);
                     stage.stage.remove();
                 }
                 ctx.setRenderStage(previousStage);

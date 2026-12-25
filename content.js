@@ -116,6 +116,14 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         return value === 'zh' ? 'zh' : 'en';
     }
 
+    function copyLayoutEntry(entry) {
+        const out = { id: entry.id, width: entry.width };
+        ['x', 'y', 'w', 'h'].forEach(function (key) {
+            if (typeof entry[key] === 'number' && Number.isFinite(entry[key])) out[key] = Math.round(entry[key]);
+        });
+        return out;
+    }
+
     function normalizeSettings(raw) {
         const source = raw && typeof raw === 'object' ? Object.assign({}, raw) : {};
         source.language = normalizeLanguage(source.language);
@@ -130,18 +138,18 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         source.growthRatingSeries = normalizeGrowthRatingSeries(source.growthRatingSeries);
         const normalizedLayout = chartCatalog.normalizeWidgetLayout(source.widgetLayout);
         source.widgetLayout = normalizedLayout
-            ? normalizedLayout.map(function (entry) { return { id: entry.id, width: entry.width }; })
+            ? normalizedLayout.map(copyLayoutEntry)
             : chartCatalog.defaultWidgetLayout.filter(function (entry) {
                 const legacyFlag = LEGACY_WIDGET_FLAGS[entry.id];
                 return !legacyFlag || source[legacyFlag] !== false;
-            }).map(function (entry) { return { id: entry.id, width: entry.width }; });
+            }).map(copyLayoutEntry);
         return source;
     }
 
     const chartInstances = [];
     // --- 图表生命周期 (CFChartLifecycle) ---
     const chartLifecycle = globalThis.CFChartLifecycle;
-    const rowHeights = globalThis.CFRowHeights;
+    const layoutGrid = globalThis.CFLayoutGrid;
     const layoutEditorApi = globalThis.CFLayoutEditor;
     const exportStageApi = globalThis.CFExportStage;
     const chartRegistry = chartLifecycle.createChartRegistry({ scopeOf: function () { return renderStage; } });
@@ -179,7 +187,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         userSettings = normalizeSettings(raw);
         currentLang = normalizeLanguage(userSettings.language);
         userSettings.language = currentLang;
-        widgetLayout = userSettings.widgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
+        widgetLayout = userSettings.widgetLayout.map(copyLayoutEntry);
         growthGranularity = userSettings.growthGranularity;
         growthRatingSeries = normalizeGrowthRatingSeries(userSettings.growthRatingSeries);
         userSettings.growthRatingSeries = growthRatingSeries;
@@ -271,11 +279,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         getWidgetLayout: function () { return widgetLayout; },
         layoutEntryIndex: layoutEntryIndex,
         getSpec: function (id) { return chartCatalog.byId[id]; },
-        getWidthKeys: function () { return chartCatalog.widthKeys; },
-        moveWidget: moveWidget,
-        setWidgetWidth: setWidgetWidth,
         removeWidget: removeWidget,
-        reorderByDrop: reorderWidgetsByDrop,
     });
 
     function getEffectiveViewportWidth() {
@@ -290,16 +294,247 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function persistWidgetLayout() {
-        userSettings.widgetLayout = widgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
+        userSettings.widgetLayout = widgetLayout.map(copyLayoutEntry);
         saveUserSettings();
     }
 
     function getLayoutSpecs() {
-        return widgetLayout.map(function (entry) {
+        const entries = widgetLayout.map(function (entry) {
             const spec = chartCatalog.byId[entry.id];
             if (!spec) return null;
-            return Object.assign({}, spec, { widthKey: entry.width });
+            // 旧版本保存下来的行高可能不在预设档位上；统一吸附到最近预设，
+            // 让窗口初始高度与拖动吸附档位一致（Show All 的临时展开高度除外）。
+            const preserveHeight = (entry.id === 'tagsChartBar' && tagsChartShowAll) || (entry.id === 'weaknessChartBar' && weaknessChartShowAll);
+            let height = entry.h;
+            if (height !== undefined && height !== null && Number.isFinite(Number(height)) && !preserveHeight) {
+                const minimum = layoutGrid.minSizeFor(spec);
+                height = Math.max(minimum.h, layoutGrid.snapHeightRows(Number(height), minimum.h));
+            }
+            return { id: entry.id, width: entry.width, x: entry.x, y: entry.y, w: entry.w, h: height, spec: spec };
         }).filter(Boolean);
+        return layoutGrid.materialize(entries, {
+            heightFor: function (spec) { return getPlaceholderHeight(spec); }
+        }).map(function (item) {
+            return Object.assign({}, item.spec, {
+                widthKey: item.widthKey,
+                width: item.width,
+                x: item.x,
+                y: item.y,
+                w: item.w,
+                h: item.h,
+                autoPosition: item.autoPosition
+            });
+        });
+    }
+
+    function getLayoutNode(spec) {
+        const minimum = layoutGrid.minSizeFor(spec);
+        const node = { id: spec.id, w: spec.w, h: spec.h, minW: minimum.w, minH: minimum.h };
+        if (Number.isFinite(spec.x) && Number.isFinite(spec.y)) {
+            node.x = spec.x;
+            node.y = spec.y;
+        } else {
+            node.autoPosition = true;
+        }
+        return node;
+    }
+
+    // --- GridStack 仪表盘布局 ---
+    function getDashboardGrid(dashboard) {
+        return dashboard && dashboard.gridstack ? dashboard.gridstack : null;
+    }
+
+    function destroyDashboardGrid(dashboard) {
+        const grid = getDashboardGrid(dashboard);
+        if (!grid) return;
+        try { grid.destroy(false); } catch (err) { console.error('Failed to destroy grid', err); }
+    }
+
+    function destroyGridInScope(scope) {
+        if (!scope || typeof scope.querySelectorAll !== 'function') return;
+        scope.querySelectorAll('.grid-stack').forEach(function (el) { destroyDashboardGrid(el); });
+    }
+
+    function ensureDashboardGrid(dashboard, editing) {
+        if (!dashboard) return null;
+        const existing = getDashboardGrid(dashboard);
+        if (existing) {
+            existing.setStatic(!editing);
+            return existing;
+        }
+        if (!globalThis.GridStack) return null;
+        dashboard.classList.add('cf-widget-grid', 'grid-stack');
+        dashboard.removeAttribute('style');
+        const grid = globalThis.GridStack.init(layoutGrid.buildGridOptions(editing), dashboard);
+        if (grid && typeof grid.on === 'function') {
+            grid.on('dragstop', handleGridCommit);
+            grid.on('resize', handleGridResize);
+            grid.on('resizestop', handleGridResizeStop);
+        }
+        return grid;
+    }
+
+    let pendingWidgetHeights = {};
+
+    function queueWidgetHeight(id, heightStr) {
+        if (id && heightStr) pendingWidgetHeights[id] = heightStr;
+    }
+
+    function setWidgetHeight(id, heightStr, options) {
+        const opts = options || {};
+        const index = layoutEntryIndex(id);
+        if (index === -1) return false;
+        const spec = chartCatalog.byId[id];
+        const minimum = layoutGrid.minSizeFor(spec);
+        const rows = Math.max(minimum.h, layoutGrid.rowsForHeight(heightStr));
+        const entry = widgetLayout[index];
+        if (!opts.exact && Number.isFinite(entry.h) && entry.h >= rows) return false;
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        const node = grid && grid.engine && Array.isArray(grid.engine.nodes)
+            ? grid.engine.nodes.find(function (item) { return String(item.id) === String(id); })
+            : null;
+        if (entry.h === rows && (!node || node.h === rows)) return false;
+        entry.h = rows;
+        if (node && node.h !== rows && typeof grid.update === 'function') {
+            grid.update(node.el, { h: rows });
+            persistLayoutFromGrid(grid);
+            return true;
+        }
+        persistWidgetLayout();
+        return true;
+    }
+
+    function applyPendingWidgetHeights(grid) {
+        const pending = pendingWidgetHeights;
+        pendingWidgetHeights = {};
+        Object.keys(pending).forEach(function (id) {
+            setWidgetHeight(id, pending[id]);
+        });
+        if (grid && typeof grid.compact === 'function') grid.compact();
+    }
+
+    let liveResizeFrame = null;
+    let liveResizeTarget = null;
+
+    // 拖动中只重算当前卡片里的图表，避免整页几十张图每帧一起 resize。
+    function scheduleLiveChartResize(target) {
+        if (target) liveResizeTarget = target;
+        if (liveResizeFrame !== null) return;
+        liveResizeFrame = requestAnimationFrame(function () {
+            liveResizeFrame = null;
+            const scope = liveResizeTarget;
+            liveResizeTarget = null;
+            if (scope && typeof chartRegistry.resizeScope === 'function') chartRegistry.resizeScope(scope);
+            else chartRegistry.resizeAll();
+        });
+    }
+
+    // 拖动任意边缘/四角时实时吸附到预设列宽或行高，不显示任何预设标签。
+    // 西/北侧手柄吸附后要保持另一侧边缘在原位，因此用本次拖拽的 _orig 计算 x/y。
+    function handleGridResize(event, el) {
+        const node = el && el.gridstackNode ? el.gridstackNode : null;
+        const dashboard = getDashboardEl();
+        const grid = node && node.grid ? node.grid : getDashboardGrid(dashboard);
+        if (!node || !grid || typeof grid.update !== 'function') return;
+        const spec = chartCatalog.byId[String(node.id)];
+        const minimum = layoutGrid.minSizeFor(spec);
+        const dir = event && event.resizeDir ? String(event.resizeDir) : '';
+        const affectsWidth = dir.indexOf('e') !== -1 || dir.indexOf('w') !== -1;
+        const affectsHeight = dir.indexOf('n') !== -1 || dir.indexOf('s') !== -1;
+        if (!affectsWidth && !affectsHeight) return;
+        scheduleLiveChartResize(el);
+        const next = {};
+        let changed = false;
+        if (affectsWidth) {
+            const snappedWidth = layoutGrid.snapWidthColumns(node.w, minimum.w);
+            if (snappedWidth !== node.w) {
+                next.w = snappedWidth;
+                changed = true;
+            }
+        }
+        if (affectsHeight) {
+            const snappedHeight = layoutGrid.snapHeightRows(node.h, minimum.h);
+            if (snappedHeight !== node.h) {
+                next.h = snappedHeight;
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        const origin = node._orig || node;
+        if (dir.indexOf('w') !== -1 && next.w !== undefined && Number.isFinite(origin.x) && Number.isFinite(origin.w)) {
+            next.x = Math.max(0, Math.round(origin.x + origin.w - next.w));
+        }
+        if (dir.indexOf('n') !== -1 && next.h !== undefined && Number.isFinite(origin.y) && Number.isFinite(origin.h)) {
+            next.y = Math.max(0, Math.round(origin.y + origin.h - next.h));
+        }
+        grid.update(node.el || el, next);
+    }
+
+    function handleGridCommit() {
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        if (!grid) return;
+        persistLayoutFromGrid(grid);
+        chartRegistry.resizeAll();
+    }
+
+    function handleGridResizeStop(event, el) {
+        if (liveResizeFrame !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(liveResizeFrame);
+            liveResizeFrame = null;
+        }
+        liveResizeTarget = null;
+        handleGridCommit();
+        const node = el && el.gridstackNode ? el.gridstackNode : null;
+        if (!node || !node.id) return;
+        const widgetId = String(node.id);
+        // GridStack 在 resizestop 回调返回后还会清理拖拽样式；重绘会移除旧卡节点，
+        // 因此推迟到当前事件循环结束，否则会触发 element.classList 读取空引用。
+        setTimeout(function () {
+            if (!currentAnalytics || !currentSubmissions || progressActive) return;
+            const dashboard = getDashboardEl();
+            if (!dashboard) return;
+            const cards = dashboard.querySelectorAll('[data-cf-widget-id]');
+            let exists = false;
+            for (let i = 0; i < cards.length; i += 1) {
+                if (cards[i].getAttribute('data-cf-widget-id') === widgetId) { exists = true; break; }
+            }
+            if (!exists) return;
+            // 轴标签列宽与可见行数依赖实际图表尺寸，缩放后需要按新宽高重绘这张卡。
+            redrawChartCard(widgetId);
+        }, 0);
+    }
+
+    function getNoticesEl() {
+        return renderStage ? null : document.getElementById('cf-dashboard-notices');
+    }
+
+    function getDrawersEl() {
+        return renderStage ? null : document.getElementById('cf-dashboard-drawers');
+    }
+
+    function persistLayoutFromGrid(grid) {
+        if (!grid || !grid.engine || !Array.isArray(grid.engine.nodes)) return;
+        const nodesById = new Map();
+        grid.engine.nodes.forEach(function (node) {
+            if (node && node.id) nodesById.set(String(node.id), node);
+        });
+        let changed = false;
+        widgetLayout = widgetLayout.map(function (entry) {
+            const node = nodesById.get(entry.id);
+            if (!node) return entry;
+            const next = Object.assign({}, entry);
+            ['x', 'y', 'w', 'h'].forEach(function (key) {
+                const value = Number(node[key]);
+                if (Number.isFinite(value)) next[key] = Math.round(value);
+            });
+            const widthKey = layoutGrid.columnsToWidthKey(node.w);
+            if (widthKey) next.width = widthKey;
+            if (JSON.stringify(next) !== JSON.stringify(entry)) changed = true;
+            return next;
+        });
+        if (changed) persistWidgetLayout();
     }
 
     function getWidgetWidth(spec) {
@@ -314,21 +549,13 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     function getPlaceholderHeight(spec) {
         if (!spec) return '400px';
         if (spec.kind === 'growth') return '520px';
-        if (spec.kind === 'contestTrajectory') return '500px';
+        if (spec.kind === 'contestTrajectory') return '520px';
         if (spec.kind === 'cumulative') return '360px';
-        if (spec.kind === 'contestAbility') return '580px';
+        if (spec.kind === 'contestAbility') return '560px';
         if (spec.kind === 'categorical') return '400px';
         if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';
         if (spec.kind === 'unsolved') return '200px';
         return '400px';
-    }
-
-    function getWidgetIntrinsicHeight(card) {
-        return rowHeights.getWidgetIntrinsicHeight(card);
-    }
-
-    function equalizeWidgetRowHeights() {
-        rowHeights.equalizeWidgetRowHeights(getDashboardEl(), function () { chartRegistry.resizeAll(); });
     }
 
     function yieldToUI() {
@@ -350,8 +577,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         resizeBreakpointTimer = setTimeout(function () {
             resizeBreakpointTimer = null;
             if (exportViewportWidth !== null) return;
-            equalizeWidgetRowHeights();
             if (layoutEditing) syncCardEditBars();
+            chartRegistry.resizeAll();
             const compactNow = getEffectiveViewportWidth() < 800;
             const compactBefore = lastCompactViewport;
             lastCompactViewport = compactNow;
@@ -364,12 +591,34 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     // --- 容器与头部 ---
     function buildStyles() {
         return [
-            '#cf-analytics-wrapper .cf-widget-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; width: 100%; }',
+            '#cf-analytics-wrapper .cf-widget-grid:not(.grid-stack) { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; width: 100%; }',
+            '#cf-analytics-wrapper .cf-widget-grid.grid-stack { display: block; width: 100%; }',
             '#cf-analytics-wrapper .cf-layout-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }',
-            '#cf-analytics-wrapper .cf-card-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; margin: 0 0 8px; border: 1px solid var(--cf-border); background: var(--cf-bg); }',
-            '#cf-analytics-wrapper .cf-drag-handle { cursor: grab; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 0; user-select: none; line-height: 1.2; }',
+            '#cf-analytics-wrapper .cf-card-edit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px; }',
+            '#cf-analytics-wrapper .cf-drag-handle { cursor: move; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 0; user-select: none; line-height: 1.2; }',
             '#cf-analytics-wrapper .cf-card-dragging { opacity: 0.55; outline: 1px dashed var(--cf-accent); }',
             '#cf-analytics-wrapper .cf-layout-editing [data-cf-widget-id] { outline: 1px dashed var(--cf-border); outline-offset: -1px; }',
+            '#cf-analytics-wrapper .cf-dashboard-notices { margin: 0 0 10px; }',
+            '#cf-analytics-wrapper .cf-dashboard-notices:empty, #cf-analytics-wrapper .cf-dashboard-drawers:empty { display: none; }',
+            '#cf-analytics-wrapper .cf-dashboard-drawers { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .grid-stack-item-content.cf-widget-card { border-radius: 0; }',
+            '#cf-analytics-wrapper .cf-layout-editing .grid-stack-item-content.cf-widget-card { cursor: move; }',
+            '#cf-analytics-wrapper .grid-stack-static .ui-resizable-handle { display: none !important; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-handle { background-image: none; background-color: transparent; border: 0; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-handle::after { content: ""; position: absolute; background: var(--cf-accent); opacity: 0.55; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-handle:hover::after { opacity: 1; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-n, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-s { left: 50%; right: auto; width: 36px; height: 12px; margin-left: -18px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-n::after, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-s::after { left: 6px; top: 5px; width: 24px; height: 2px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-e, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-w { top: 50%; bottom: auto; width: 12px; height: 36px; margin-top: -18px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-e::after, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-w::after { left: 5px; top: 6px; width: 2px; height: 24px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-ne, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-nw, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-se, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-sw { width: 18px; height: 18px; background-image: none; transform: none; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-ne::after, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-nw::after, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-se::after, #cf-analytics-wrapper .grid-stack-item > .ui-resizable-sw::after { width: 7px; height: 7px; background: transparent; border: 0 solid var(--cf-accent); opacity: 0.7; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-nw::after { left: 4px; top: 4px; border-left-width: 2px; border-top-width: 2px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-ne::after { right: 4px; top: 4px; border-right-width: 2px; border-top-width: 2px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-sw::after { left: 4px; bottom: 4px; border-left-width: 2px; border-bottom-width: 2px; }',
+            '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-se::after { right: 4px; bottom: 4px; border-right-width: 2px; border-bottom-width: 2px; }',
+            '#cf-analytics-wrapper .grid-stack-placeholder > .placeholder-content { background: var(--cf-accent-soft); border: 1px dashed var(--cf-accent); opacity: 1; }',
+            '#cf-analytics-wrapper .grid-stack > .grid-stack-item[data-cf-placeholder="true"] > .grid-stack-item-content { border-style: dashed; }',
             '#cf-analytics-wrapper.cf-export-mode .cf-layout-toolbar, #cf-analytics-wrapper.cf-export-mode .cf-card-edit-bar, #cf-analytics-wrapper.cf-export-mode .cf-filter-banner, #cf-analytics-wrapper.cf-export-mode .cf-controls-row { display: none !important; }',
             '@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }',
             '#cf-analytics-wrapper .cf-header-btn:not(:disabled):hover { border-color: var(--cf-accent) !important; background: var(--cf-accent-soft) !important; color: var(--cf-accent) !important; }',
@@ -390,7 +639,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             '#cf-analytics-wrapper .cf-chip-btn { padding: 4px 10px; border: 1px solid var(--cf-border); border-radius: 0; background: var(--cf-card); color: var(--cf-text); cursor: pointer; font-size: 0.85em; line-height: 1.4; transition: background 0.15s, border-color 0.15s; }',
             '#cf-analytics-wrapper .cf-chip-btn:hover { border-color: var(--cf-accent); }',
             '#cf-analytics-wrapper .cf-chip-btn.cf-chip-active { border-color: var(--cf-accent); background: var(--cf-accent-soft); color: var(--cf-accent); font-weight: bold; }',
-            '#cf-analytics-wrapper .cf-spinner { width: 32px; height: 32px; border: 3px solid var(--cf-border); border-top-color: var(--cf-accent); border-radius: 0; animation: cf-spin 1s linear infinite; }',
+            '#cf-analytics-wrapper .cf-card-hide-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: auto; padding: 0; border-color: transparent; background: transparent; color: var(--cf-muted); font-size: 1.15em; line-height: 1; }',
+            '#cf-analytics-wrapper .cf-card-hide-btn:hover { border-color: var(--cf-border); color: var(--cf-accent); }',
+            '#cf-analytics-wrapper .cf-spinner { display: block; width: 32px; height: 32px; animation: cf-spin 1s linear infinite; }',
             '#cf-analytics-wrapper .cf-pie-legend { flex: 0 0 32%; min-width: 0; height: 100%; overflow-y: auto; padding: 36px 2px 10px 2px; box-sizing: border-box; scrollbar-color: var(--cf-muted) transparent; }',
             '#cf-analytics-wrapper .cf-drawer { width: 100%; box-sizing: border-box; padding: 1.2em 1.5em; background: var(--cf-card); border: 1px solid var(--cf-border); border-left: 4px solid var(--cf-accent); border-radius: 0; color: var(--cf-text); font-size: 0.9em; }',
             '#cf-analytics-wrapper .cf-drawer-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }',
@@ -471,6 +722,19 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const btn = document.getElementById('cf-edit-btn');
         if (btn) btn.textContent = t(layoutEditing ? 'btnDoneEditing' : 'btnEditLayout');
         renderLayoutToolbar();
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        if (grid && currentAnalytics && currentSubmissions && !progressActive) {
+            if (layoutEditing) {
+                syncCardEditBars();
+                grid.setStatic(false);
+            } else {
+                grid.setStatic(true);
+                syncCardEditBars();
+            }
+            chartRegistry.resizeAll();
+            return;
+        }
         if (currentAnalytics && currentSubmissions && !progressActive) {
             redrawCurrent().catch(function (err) { console.error(err); });
         } else {
@@ -546,28 +810,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         refreshLayoutAfterChange();
     }
 
-    function setWidgetWidth(id, width) {
-        if (chartCatalog.widthKeys.indexOf(width) === -1) return;
-        const index = layoutEntryIndex(id);
-        if (index === -1) return;
-        widgetLayout[index].width = width;
-        persistWidgetLayout();
-        refreshLayoutAfterChange();
-    }
-
-    function moveWidget(id, delta) {
-        const index = layoutEntryIndex(id);
-        if (index === -1) return;
-        const target = index + delta;
-        if (target < 0 || target >= widgetLayout.length) return;
-        const moved = widgetLayout.splice(index, 1)[0];
-        widgetLayout.splice(target, 0, moved);
-        persistWidgetLayout();
-        refreshLayoutAfterChange();
-    }
-
     function resetLayout() {
-        widgetLayout = chartCatalog.defaultWidgetLayout.map(function (entry) { return { id: entry.id, width: entry.width }; });
+        widgetLayout = chartCatalog.defaultWidgetLayout.map(copyLayoutEntry);
         persistWidgetLayout();
         refreshLayoutAfterChange();
     }
@@ -578,31 +822,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
 
     function syncCardEditBars() {
         layoutEditor.syncCardEditBars();
-    }
-
-    function initDashboardDragAndDrop() {
-        layoutEditor.initDashboardDragAndDrop();
-    }
-
-    function reorderWidgetsByDrop(dragId, targetId, targetCard, clientX, clientY) {
-        const fromIndex = layoutEntryIndex(dragId);
-        if (fromIndex === -1) return;
-        const moved = widgetLayout.splice(fromIndex, 1)[0];
-        if (targetId) {
-            let targetIndex = layoutEntryIndex(targetId);
-            if (targetIndex === -1) {
-                widgetLayout.splice(fromIndex, 0, moved);
-                return;
-            }
-            const rect = targetCard.getBoundingClientRect();
-            const after = clientY > rect.top + rect.height / 2 || clientX > rect.left + rect.width / 2;
-            if (after) targetIndex += 1;
-            widgetLayout.splice(targetIndex, 0, moved);
-        } else {
-            widgetLayout.push(moved);
-        }
-        persistWidgetLayout();
-        refreshLayoutAfterChange();
     }
 
     function makeHeaderButton(id, label, handler) {
@@ -640,7 +859,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 '<div id="cf-kpi-row" class="cf-kpi-row"></div>',
                 '<div id="cf-layout-toolbar" class="cf-layout-toolbar" style="display: none;"></div>',
                 '<div id="cf-filter-banner" class="cf-filter-banner"></div>',
-                '<div id="cf-analytics-dashboard" class="cf-widget-grid" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;"></div>',
+                '<div id="cf-dashboard-notices" class="cf-dashboard-notices"></div>',
+                '<div id="cf-analytics-dashboard" class="cf-widget-grid grid-stack"></div>',
+                '<div id="cf-dashboard-drawers" class="cf-dashboard-drawers"></div>',
             ].join('\n');
             container.appendChild(skeleton);
             document.getElementById('pageContent').appendChild(container);
@@ -655,7 +876,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         }
         applyWrapperTheme(container);
         renderLayoutToolbar();
-        initDashboardDragAndDrop();
         return container;
     }
 
@@ -806,7 +1026,14 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const dashboard = getDashboardEl();
         if (!dashboard) return;
         disposeCharts(dashboard);
+        destroyDashboardGrid(dashboard);
         dashboard.innerHTML = '';
+        if (!renderStage) {
+            const notices = getNoticesEl();
+            if (notices) notices.innerHTML = '';
+            const drawers = getDrawersEl();
+            if (drawers) drawers.innerHTML = '';
+        }
     }
 
     function disposeCharts(scope) {
@@ -815,74 +1042,100 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
 
     function cleanupPlaceholders(scope) {
         const root = scope || document;
-        root.querySelectorAll('[data-cf-placeholder="true"]').forEach(function (el) { el.remove(); });
+        const grid = getDashboardGrid(getDashboardEl());
+        root.querySelectorAll('[data-cf-placeholder="true"]').forEach(function (el) {
+            const item = el.closest ? el.closest('.grid-stack-item') : null;
+            if (grid && item && item.parentNode === grid.el && typeof grid.removeWidget === 'function') {
+                grid.removeWidget(item);
+            } else {
+                (item || el).remove();
+            }
+        });
+    }
+
+    function gridCardStyle(placeholder) {
+        const tokens = getTheme();
+        return 'padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column; overflow: hidden;';
+    }
+
+    function createGridCard(spec, placeholder) {
+        const panel = getDashboardEl();
+        if (!panel) return null;
+        const grid = getDashboardGrid(panel);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'grid-stack-item cf-grid-item';
+        wrapper.setAttribute('data-cf-grid-id', spec.id);
+        const card = document.createElement('div');
+        card.id = spec.id;
+        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound cf-widget-card grid-stack-item-content';
+        card.setAttribute('data-cf-widget-id', spec.id);
+        if (placeholder) card.setAttribute('data-cf-placeholder', 'true');
+        card.style.cssText = gridCardStyle(placeholder);
+        wrapper.appendChild(card);
+        const node = getLayoutNode(spec);
+        if (grid) {
+            grid.makeWidget(wrapper, node);
+        } else {
+            panel.appendChild(wrapper);
+        }
+        return card;
     }
 
     function createPlaceholder(spec) {
+        const card = createGridCard(spec, true);
+        if (!card) return null;
         const tokens = getTheme();
-        const card = document.createElement('div');
-        card.id = spec.id;
-        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
-        card.setAttribute('data-cf-placeholder', 'true');
-        card.setAttribute('data-cf-widget-id', spec.id);
-        const width = getWidgetWidth(spec);
-        const height = getPlaceholderHeight(spec);
-        card.setAttribute('data-cf-base-height', height);
-        card.setAttribute('data-cf-intrinsic-height', height);
-        card.style.cssText = 'width: ' + width + '; height: ' + height + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
         const titleText = escapeHtml(getSpecTitle(spec));
         const bodyText = escapeHtml(t('processing'));
         card.innerHTML = '<div style="font-size: 1.05em; font-weight: bold; color: ' + tokens.title + '; margin-bottom: 12px;">' + titleText + '</div>' +
             '<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: ' + tokens.muted + '; font-size: 0.9em;">' +
-            '<div class="cf-spinner"></div><div>' + bodyText + '</div></div>';
+            '<svg class="cf-spinner" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">' +
+            '<circle cx="16" cy="16" r="12" fill="none" stroke="' + tokens.border + '" stroke-width="3"></circle>' +
+            '<circle cx="16" cy="16" r="12" fill="none" stroke="' + tokens.accent + '" stroke-width="3" pathLength="100" stroke-dasharray="26 74"></circle>' +
+            '</svg><div>' + bodyText + '</div></div>';
         return card;
     }
 
     function showPlaceholders() {
         initDashboardContainer();
-        disposeCharts();
-        clearDashboard();
         const dashboard = getDashboardEl();
         if (!dashboard) return;
+        clearDashboard();
+        ensureDashboardGrid(dashboard, false);
         getLayoutSpecs().forEach(function (spec) {
-            dashboard.appendChild(createPlaceholder(spec));
+            createPlaceholder(spec);
         });
-        equalizeWidgetRowHeights();
     }
 
     function createChartContainer(id, widthStr, heightStr) {
         const tokens = getTheme();
         const panel = getDashboardEl();
         if (!panel) return null;
-        const finalWidth = widthStr || '100%';
         const finalHeight = heightStr || '400px';
         const widgetId = id && chartCatalog.byId[id] ? id : '';
-        let existing = panel.querySelector('#' + id);
-        if (existing && existing.getAttribute('data-cf-placeholder') === 'true') {
-            existing.removeAttribute('data-cf-placeholder');
-            existing.innerHTML = '';
-            existing.style.width = finalWidth;
-            existing.style.height = finalHeight;
-            existing.style.padding = '2em 1em';
-            existing.style.background = tokens.card;
-            existing.style.border = '1px solid ' + tokens.border;
-            existing.style.color = tokens.text;
-            existing.style.boxSizing = 'border-box';
-            existing.style.display = 'flex';
-            existing.style.flexDirection = 'column';
-            if (widgetId) existing.setAttribute('data-cf-widget-id', widgetId);
-            existing.setAttribute('data-cf-base-height', finalHeight);
-            existing.setAttribute('data-cf-intrinsic-height', finalHeight);
-            return existing;
+        let card = null;
+        if (widgetId) {
+            card = panel.querySelector('[data-cf-widget-id="' + widgetId + '"]');
+        } else if (id) {
+            card = panel.querySelector('#' + id);
         }
-        const card = document.createElement('div');
-        if (id) card.id = id;
-        card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound';
+        if (!card) {
+            const spec = widgetId ? getLayoutSpecs().find(function (item) { return item.id === widgetId; }) : null;
+            if (spec) {
+                card = createGridCard(spec, false);
+            } else {
+                card = document.createElement('div');
+                if (id) card.id = id;
+                card.className = 'roundbox userActivityRoundBox borderTopRound borderBottomRound cf-widget-card grid-stack-item-content';
+                if (widgetId) card.setAttribute('data-cf-widget-id', widgetId);
+                panel.appendChild(card);
+            }
+        }
+        card.classList.add('grid-stack-item-content', 'cf-widget-card');
+        card.removeAttribute('data-cf-placeholder');
+        card.innerHTML = '';
+        card.style.cssText = 'padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column; overflow: hidden;';
         if (widgetId) card.setAttribute('data-cf-widget-id', widgetId);
-        card.setAttribute('data-cf-base-height', finalHeight);
-        card.setAttribute('data-cf-intrinsic-height', finalHeight);
-        card.style.cssText = 'width: ' + finalWidth + '; height: ' + finalHeight + '; padding: 2em 1em; box-sizing: border-box; background: ' + tokens.card + '; border: 1px solid ' + tokens.border + '; color: ' + tokens.text + '; display: flex; flex-direction: column;';
-        panel.appendChild(card);
         return card;
     }
 
@@ -900,19 +1153,33 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (!dashboard) return false;
         const oldCard = dashboard.querySelector('[data-cf-widget-id="' + safeId + '"]');
         if (!oldCard || oldCard.getAttribute('data-cf-placeholder') === 'true') return false;
+        const grid = getDashboardGrid(dashboard);
+        const oldItem = oldCard.closest ? oldCard.closest('.grid-stack-item') : oldCard;
+        const oldNode = oldItem && oldItem.gridstackNode ? oldItem.gridstackNode : null;
         const scrollY = window.scrollY;
-        const nextSibling = oldCard.nextSibling;
+        const entryIndex = layoutEntryIndex(safeId);
+        if (oldNode && entryIndex !== -1) {
+            const entry = widgetLayout[entryIndex];
+            ['x', 'y', 'w', 'h'].forEach(function (key) {
+                if (Number.isFinite(Number(oldNode[key]))) entry[key] = Number(oldNode[key]);
+            });
+            const widthKey = layoutGrid.columnsToWidthKey(oldNode.w);
+            if (widthKey) entry.width = widthKey;
+        }
         disposeCharts(oldCard);
-        oldCard.remove();
+        if (grid && oldItem && typeof grid.removeWidget === 'function') grid.removeWidget(oldItem);
+        else (oldItem || oldCard).remove();
         const analytics = getDisplayAnalytics();
-        drawSpec(spec, analytics, {});
+        const nextSpec = getLayoutSpecs().find(function (item) { return item.id === safeId; }) || spec;
+        pendingWidgetHeights = {};
+        drawSpec(nextSpec, analytics, {});
+        applyPendingWidgetHeights(grid);
         const newCard = dashboard.querySelector('[data-cf-widget-id="' + safeId + '"]');
         if (newCard) {
-            if (layoutEditing) appendCardEditBar(newCard, spec);
-            if (nextSibling && nextSibling.parentNode === dashboard) dashboard.insertBefore(newCard, nextSibling);
-            else if (!nextSibling) dashboard.appendChild(newCard);
-            equalizeWidgetRowHeights();
             if (layoutEditing) syncCardEditBars();
+            if (grid && typeof grid.compact === 'function') grid.compact();
+            if (grid) persistLayoutFromGrid(grid);
+            chartRegistry.resizeAll();
         }
         restoreScrollPosition(scrollY);
         return !!newCard;
@@ -954,6 +1221,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         renderDashboard: renderDashboard,
         waitForChartAnimations: waitForChartAnimations,
         disposeChartsInScope: function (scope) { chartRegistry.disposeChartsInScope(scope); },
+        destroyGridInScope: destroyGridInScope,
         html2canvas: function (element, options) { return html2canvas(element, options); },
         downloadBlob: downloadBlob,
         alert: function (message) { alert(message); },
@@ -1234,11 +1502,69 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         return [topRow, metricRow];
     }
 
-    function getLabelColumnWidth(kind, compact) {
-        if (kind === 'tagsBar') return compact ? 110 : 180;
-        if (kind === 'weakness') return compact ? 96 : 200;
-        if (kind === 'categorical') return compact ? 96 : 140;
-        return compact ? 96 : 140;
+    const LABEL_COLUMN_RULES = {
+        tagsBar: { min: 84, max: 180, ratio: 0.24 },
+        weakness: { min: 76, max: 200, ratio: 0.26 },
+        categorical: { min: 64, max: 140, ratio: 0.2 }
+    };
+
+    function getLabelColumnWidth(kind, compact, chartWidth) {
+        const rule = LABEL_COLUMN_RULES[kind] || LABEL_COLUMN_RULES.categorical;
+        const width = Number(chartWidth);
+        if (Number.isFinite(width) && width > 0) {
+            return Math.round(Math.min(rule.max, Math.max(rule.min, width * rule.ratio)));
+        }
+        return compact ? Math.round(rule.max * 0.6) : rule.max;
+    }
+
+    function getChartHostWidth(host) {
+        if (!host) return 0;
+        const width = host.clientWidth || (host.getBoundingClientRect ? host.getBoundingClientRect().width : 0);
+        return Number.isFinite(width) && width > 0 ? width : 0;
+    }
+
+    function isNarrowChart(chartWidth) {
+        return getEffectiveViewportWidth() < 800 || (chartWidth > 0 && chartWidth < 520);
+    }
+
+    function visibleBarRows(host, maxRows, topPx) {
+        const height = host && host.clientHeight ? host.clientHeight : 0;
+        if (!height) return maxRows;
+        const usable = height - (topPx || 54) - 36 - 8;
+        return Math.max(3, Math.min(maxRows, Math.floor(usable / 24)));
+    }
+
+    function bindBarZoomWheel(chart, totalRows) {
+        if (!chart || typeof chart.getZr !== 'function') return;
+        chart._cfBarZoomTotalRows = totalRows;
+        if (chart._cfBarZoomBound) return;
+        chart._cfBarZoomBound = true;
+        let accumulated = 0;
+        let direction = 0;
+        chart.getZr().on('mousewheel', function (event) {
+            const total = Number(chart._cfBarZoomTotalRows) || 0;
+            const raw = event && event.event ? event.event : {};
+            if (total <= 0 || raw.ctrlKey) return;
+            const delta = CFBarZoom.normalizeWheelDelta(raw.deltaY, raw.deltaMode);
+            if (!delta) return;
+            if (raw.preventDefault) raw.preventDefault();
+            const sign = delta > 0 ? 1 : -1;
+            if (direction && sign !== direction) accumulated = 0;
+            direction = sign;
+            const wheel = CFBarZoom.takeWheelSteps(accumulated, delta);
+            accumulated = wheel.rest;
+            if (!wheel.steps) return;
+            const option = chart.getOption();
+            const zoom = option && option.dataZoom && option.dataZoom[0];
+            if (!zoom) return;
+            const next = CFBarZoom.shiftWindow(zoom.startValue, zoom.endValue, wheel.steps, total);
+            if (!next.changed) return;
+            chart.setOption({
+                dataZoom: option.dataZoom.map(function () {
+                    return { startValue: next.start, endValue: next.end };
+                })
+            }, { lazyUpdate: false });
+        });
     }
 
     function expandedCardHeight(rows) {
@@ -1504,7 +1830,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         }
         if (!isSpeed) entries = entries.filter(function (entry) { return entry.value > 0; });
         if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');
-        const compact = getEffectiveViewportWidth() < 800;
         const axisName = isSpeed ? t('submissions') : t('count');
         const height = view === 'hBar' ? Math.max(400, 96 + entries.length * 26) + 'px' : '400px';
         const chartDom = createChartContainer(spec.id, width, height);
@@ -1513,18 +1838,21 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
+        const chartWidth = getChartHostWidth(host);
+        const compact = isNarrowChart(chartWidth);
+        const labelWidth = getLabelColumnWidth('categorical', compact, chartWidth);
         const tooltip = categoricalBarTooltip(tokens, entries, axisName);
         if (view === 'hBar') {
             myChart.setOption({
                 animation: false,
                 title: getTitleStyle(titleText, tokens),
                 tooltip: tooltip,
-                grid: { left: getLabelColumnWidth('categorical', compact) + 12, right: 16, top: 54, bottom: 36, containLabel: false },
+                grid: { left: labelWidth + 12, right: 16, top: 54, bottom: 36, containLabel: false },
                 xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
                 yAxis: Object.assign({}, categoryAxis(tokens), {
                     inverse: true,
                     data: entries.map(function (entry) { return entry.label; }),
-                    axisLabel: { color: tokens.axis, width: getLabelColumnWidth('categorical', compact), overflow: 'truncate' }
+                    axisLabel: { color: tokens.axis, width: labelWidth, overflow: 'truncate' }
                 }),
                 series: [{
                     name: axisName,
@@ -1665,6 +1993,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 tagsChartShowAll = !tagsChartShowAll;
                 userSettings.tagsChartShowAll = tagsChartShowAll;
                 saveUserSettings();
+                setWidgetHeight('tagsChartBar', tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px', { exact: true });
                 redrawChartCard('tagsChartBar');
             });
         }
@@ -1676,6 +2005,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             return;
         }
         const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';
+        if (tagsChartShowAll) queueWidgetHeight(id, height);
         const chartDom = createChartContainer(id, width, height);
         if (!chartDom) return;
         resetCard(chartDom);
@@ -1683,21 +2013,24 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
+        const chartWidth = getChartHostWidth(host);
+        const narrow = isNarrowChart(chartWidth);
+        const labelWidth = getLabelColumnWidth('tagsBar', narrow, chartWidth);
+        const rowLimit = tagsChartShowAll ? allEntries.length : visibleBarRows(host, visibleCount, 54);
         const maxSolved = Math.max.apply(null, allEntries.map(function (entry) { return entry[1]; }).concat([1]));
-        const zoomEnd = allEntries.length > visibleCount ? (visibleCount / allEntries.length) * 100 : 100;
         const subtext = t('tagsSubtitle', { total: allEntries.length });
-        const dataZoom = !tagsChartShowAll && allEntries.length > visibleCount ? [
+        const dataZoom = !tagsChartShowAll && allEntries.length > rowLimit ? [
             {
                 type: 'slider',
                 yAxisIndex: 0,
                 filterMode: 'filter',
-                right: compact ? 2 : 6,
+                right: narrow ? 2 : 6,
                 top: 60,
                 bottom: 12,
                 width: 12,
-                start: 0,
-                end: zoomEnd,
-                zoomLock: true,
+                startValue: 0,
+                endValue: rowLimit - 1,
+                zoomLock: false,
                 brushSelect: false,
                 showDetail: false,
                 showDataShadow: false,
@@ -1709,14 +2042,16 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 type: 'inside',
                 yAxisIndex: 0,
                 filterMode: 'filter',
-                start: 0,
-                end: zoomEnd,
+                startValue: 0,
+                endValue: rowLimit - 1,
                 zoomLock: false,
                 zoomOnMouseWheel: false,
-                moveOnMouseWheel: true,
+                moveOnMouseWheel: false,
                 moveOnMouseMove: true
             }
         ] : [];
+        const valueXAxis = valueAxis(tokens, { minInterval: 1 });
+        valueXAxis.axisLabel = Object.assign({}, valueXAxis.axisLabel, { hideOverlap: true });
         myChart.setOption({
             animation: false,
             title: getTitleStyle(titleText, tokens, subtext),
@@ -1731,13 +2066,13 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                     return '<b>' + escapeHtml(entry[0]) + '</b><br/>' + t('tagSolvedCount') + ': ' + entry[1];
                 }
             }),
-            grid: { left: getLabelColumnWidth('tagsBar', compact) + 12, right: compact ? 44 : 78, top: 54, bottom: 36, containLabel: false },
+            grid: { left: labelWidth + 12, right: narrow ? 44 : 78, top: 54, bottom: 36, containLabel: false },
             dataZoom: dataZoom,
-            xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { min: 0, max: maxSolved }),
+            xAxis: Object.assign({}, valueXAxis, { min: 0, max: maxSolved }),
             yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: allEntries.map(function (entry) { return entry[0]; }),
-                axisLabel: { color: tokens.axis, width: getLabelColumnWidth('tagsBar', compact), overflow: 'truncate' }
+                axisLabel: { color: tokens.axis, width: labelWidth, overflow: 'truncate' }
             }),
             series: [{
                 name: t('tagSolvedCount'),
@@ -1749,6 +2084,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 })
             }]
         });
+        if (dataZoom.length > 0) bindBarZoomWheel(myChart, allEntries.length);
     }
 
     function drawTagWeaknessChart(id, titleText, tagData, width, view) {
@@ -1781,6 +2117,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 weaknessChartShowAll = !weaknessChartShowAll;
                 userSettings.weaknessChartShowAll = weaknessChartShowAll;
                 saveUserSettings();
+                setWidgetHeight('weaknessChartBar', weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px', { exact: true });
                 redrawChartCard('weaknessChartBar');
             });
         }
@@ -1810,6 +2147,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             return;
         }
         const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';
+        if (weaknessChartShowAll) queueWidgetHeight(id, height);
         const chartDom = createChartContainer(id, width, height);
         if (!chartDom) return;
         resetCard(chartDom);
@@ -1817,24 +2155,28 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
+        const chartWidth = getChartHostWidth(host);
+        const narrow = isNarrowChart(chartWidth);
+        const labelWidth = getLabelColumnWidth('weakness', narrow, chartWidth);
+        const rowLimit = weaknessChartShowAll ? shown.length : visibleBarRows(host, visibleCount, 52);
         const maxAvg = Math.max.apply(null, shown.map(function (entry) { return entry.avg; }).concat([overallAvg, 1]));
         const axisMax = Math.max(1.2, Math.ceil(maxAvg * 10) / 10);
         const yData = shown.map(function (entry) { return entry.tag; });
         const barData = shown.map(function (entry) { return { value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }; });
         const xAxisBase = valueAxis(tokens);
-        const zoomEnd = shown.length > visibleCount ? (visibleCount / shown.length) * 100 : 100;
-        const dataZoom = !weaknessChartShowAll && shown.length > visibleCount ? [
+        xAxisBase.axisLabel = Object.assign({}, xAxisBase.axisLabel, { hideOverlap: true });
+        const dataZoom = !weaknessChartShowAll && shown.length > rowLimit ? [
             {
                 type: 'slider',
                 yAxisIndex: 0,
                 filterMode: 'filter',
-                right: compact ? 2 : 6,
+                right: narrow ? 2 : 6,
                 top: 60,
                 bottom: 12,
                 width: 12,
-                start: 0,
-                end: zoomEnd,
-                zoomLock: true,
+                startValue: 0,
+                endValue: rowLimit - 1,
+                zoomLock: false,
                 brushSelect: false,
                 showDetail: false,
                 showDataShadow: false,
@@ -1846,11 +2188,11 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 type: 'inside',
                 yAxisIndex: 0,
                 filterMode: 'filter',
-                start: 0,
-                end: zoomEnd,
+                startValue: 0,
+                endValue: rowLimit - 1,
                 zoomLock: false,
                 zoomOnMouseWheel: false,
-                moveOnMouseWheel: true,
+                moveOnMouseWheel: false,
                 moveOnMouseMove: true
             }
         ] : [];
@@ -1878,7 +2220,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                     ].join('<br/>');
                 }
             }),
-            grid: { left: getLabelColumnWidth('weakness', compact) + 12, right: compact ? 76 : 132, top: 52, bottom: 36, containLabel: false },
+            grid: { left: labelWidth + 12, right: narrow ? 76 : 132, top: 52, bottom: 36, containLabel: false },
             dataZoom: dataZoom,
             xAxis: Object.assign({}, xAxisBase, {
                 min: 1,
@@ -1888,7 +2230,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             yAxis: Object.assign({}, categoryAxis(tokens), {
                 inverse: true,
                 data: yData,
-                axisLabel: { color: tokens.axis, width: getLabelColumnWidth('weakness', compact), overflow: 'truncate' }
+                axisLabel: { color: tokens.axis, width: labelWidth, overflow: 'truncate' }
             }),
             series: [{
                 name: t('weaknessAvg'),
@@ -1905,7 +2247,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                         const entry = shown.find(function (item) { return item.tag === params.name; }) || shown[params.dataIndex];
                         if (!entry) return '';
                         const avgText = entry.avg.toFixed(2) + '×';
-                        return compact ? avgText : avgText + ' · ' + entry.solved + ' ' + t('weaknessSolvedShort');
+                        return narrow ? avgText : avgText + ' · ' + entry.solved + ' ' + t('weaknessSolvedShort');
                     }
                 },
                 markLine: overallAvg > 0 ? {
@@ -1917,6 +2259,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 } : undefined
             }]
         });
+        if (dataZoom.length > 0) bindBarZoomWheel(myChart, shown.length);
     }
 
     function drawUnsolvedChart(id, titleText, unsolvedData, width) {
@@ -1929,8 +2272,10 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const heading = document.createElement('h4');
         heading.style.cssText = 'font-size: 1.1em; color: ' + tokens.title + '; font-weight: bold; margin: 0 0 0.8em;';
         heading.textContent = titleText;
+        const scroll = document.createElement('div');
+        scroll.style.cssText = 'flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-color: ' + tokens.muted + ' transparent;';
         const list = document.createElement('div');
-        list.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px;';
+        list.style.cssText = 'display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px;';
         entries.forEach(function (entry) {
             const id = entry[0];
             const info = entry[1] || {};
@@ -1945,8 +2290,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             link.addEventListener('mouseout', function () { link.style.background = tokens.unsolvedBg; link.style.color = tokens.unsolvedLink; });
             list.appendChild(link);
         });
+        scroll.appendChild(list);
         card.appendChild(heading);
-        card.appendChild(list);
+        card.appendChild(scroll);
     }
 
     // --- 周期成长图表 ---
@@ -2151,7 +2497,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 throttleDelay: 300,
                 brushStyle: { borderColor: tokens.accent, color: tokens.accentSoft }
             },
-            grid: { left: '3%', right: hasAcRate ? 58 : 16, top: 72, bottom: '3%', containLabel: true },
+            // 右侧留出半个日期标签的宽度，避免 187 个分类时最后一个日期被画布裁掉。
+            grid: { left: '3%', right: hasAcRate ? 64 : 32, top: 72, bottom: '3%', containLabel: true },
             xAxis: xAxis,
             yAxis: yAxes,
             series: series
@@ -3197,6 +3544,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function appendCatalogError(panel) {
+        if (!panel) return;
         const tokens = getTheme();
         const box = document.createElement('div');
         box.className = 'cf-catalog-error';
@@ -3240,7 +3588,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const needsCatalog = layoutNeedsCatalog();
         try {
             if (needsCatalog && !catalogState.loaded && !opts.exporting && !opts.skipCatalogEnsure) {
-                dashboard.innerHTML = '';
+                clearDashboard();
                 const loadingText = document.createElement('div');
                 loadingText.className = 'cf-muted';
                 loadingText.style.cssText = 'width:100%; padding:18px 0; text-align:center;';
@@ -3257,29 +3605,40 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 preserve = false;
             }
             if (!preserve) {
-                disposeCharts(dashboard);
-                dashboard.innerHTML = '';
+                clearDashboard();
+            } else {
+                const notices = getNoticesEl();
+                if (notices) notices.innerHTML = '';
+                const drawers = getDrawersEl();
+                if (drawers) drawers.innerHTML = '';
             }
-            if (needsCatalog && catalogState.error && !opts.exporting) appendCatalogError(dashboard);
+            const grid = ensureDashboardGrid(dashboard, !!(layoutEditing && !opts.exporting && !opts.progress));
+            if (needsCatalog && catalogState.error && !opts.exporting) appendCatalogError(getNoticesEl());
             renderKpiRow();
             renderFilterBanner();
             growthBuckets = getActiveGrowthBuckets();
             const analytics = getDisplayAnalytics();
             const specs = getLayoutSpecs();
+            pendingWidgetHeights = {};
             for (let i = 0; i < specs.length; i += 1) {
                 drawSpec(specs[i], analytics, opts);
                 if (opts.progress) updateProgress(t('loadingDraw'), 1);
                 if (opts.progress || opts.exporting) await yieldToUI();
             }
-            if (opts.progress) cleanupPlaceholders(dashboard);
-            equalizeWidgetRowHeights();
+            applyPendingWidgetHeights(grid);
+            if (opts.progress) {
+                cleanupPlaceholders(dashboard);
+                if (grid) grid.compact();
+            }
+            if (grid && !opts.exporting) persistLayoutFromGrid(grid);
             if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();
-            if (!opts.exporting && selectedPeriodKey) renderGrowthDrawer(dashboard);
-            if (!opts.exporting && selectedSessionId) renderSessionDrawer(dashboard);
+            if (grid) chartRegistry.resizeAll();
+            if (!opts.exporting && selectedPeriodKey) renderGrowthDrawer(getDrawersEl());
+            if (!opts.exporting && selectedSessionId) renderSessionDrawer(getDrawersEl());
         } catch (err) {
             console.error('Failed to render dashboard', err);
             if (opts.exporting) throw err;
-            dashboard.innerHTML = '';
+            clearDashboard();
             const msg = document.createElement('div');
             msg.className = 'cf-muted';
             msg.style.cssText = 'width:100%; padding:18px 0;';

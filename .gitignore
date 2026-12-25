@@ -27,4 +27,7 @@ dist/
 
 # Local smoke probes
 .smoke/
+
+# Visual brainstorming mockups
+.superpowers/
 web-ext-artifacts/

@@ -96,10 +96,16 @@
                 const spec = byId[id];
                 if (!spec || seen.has(id)) return;
                 seen.add(id);
-                entries.push({
+                const entry = {
                     id: id,
                     width: widthKeys.includes(item.width) ? item.width : spec.defaultWidth
+                };
+                ['x', 'y', 'w', 'h'].forEach(function (key) {
+                    if (typeof item[key] === 'number' && Number.isFinite(item[key])) {
+                        entry[key] = Math.max(key === 'w' || key === 'h' ? 1 : 0, Math.round(item[key]));
+                    }
                 });
+                entries.push(entry);
             });
         });
         return entries;

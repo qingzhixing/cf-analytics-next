@@ -28,8 +28,9 @@ const dependencyFiles = [
   'src/library-modal.js',
   'src/chart-lifecycle.js',
   'src/export-stage.js',
-  'src/row-heights.js',
+  'src/layout-grid.js',
   'src/layout-editor.js',
+  'src/bar-zoom.js',
 ];
 
 function stub() {

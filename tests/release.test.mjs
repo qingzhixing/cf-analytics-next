@@ -26,10 +26,17 @@ test('manifest icons exist at their declared PNG sizes', () => {
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
-  assert.equal(manifest.version, '1.3.4');
+  assert.equal(manifest.version, '1.4.0');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
-  const notes = read('docs/releases/v' + manifest.version + '.md');
-  assert.match(notes, new RegExp('v' + manifest.version.replace(/\./g, '\\.')));
+  const notes = read('docs/releases/v1.3.4.md');
+  assert.match(notes, /v1\.3\.4/);
+  const candidate = read('docs/releases/v' + manifest.version + '-rc.1.md');
+  assert.match(candidate, new RegExp('v' + manifest.version.replace(/\./g, '\\.') + '-rc\\.1'));
+  assert.match(candidate, /prerelease/i);
+  assert.match(candidate, /GridStack/);
+  assert.match(candidate, /bar-zoom/);
+  assert.match(candidate, /整行滚动|整数行/);
+  assert.match(candidate, /编辑条/);
   assert.match(notes, /IndexedDB|local cache/i);
   assert.match(notes, /pageContent|布局|卡片/i);
   assert.match(notes, /v1\.3\.0/);
@@ -311,7 +318,7 @@ test('branding is renamed across runtime files and export filenames', () => {
     'manifest.json', '_locales/en/messages.json', '_locales/zh_CN/messages.json', 'popup.html',
     'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/settings.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
     'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js', 'src/chart-lifecycle.js',
-    'src/export-stage.js', 'src/row-heights.js', 'src/layout-editor.js',
+    'src/export-stage.js', 'src/layout-grid.js', 'src/layout-editor.js', 'src/bar-zoom.js',
     'scripts/amo-sync-policy.mjs', 'scripts/e2e-firefox.mjs', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {

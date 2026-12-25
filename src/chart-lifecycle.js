@@ -47,6 +47,15 @@
                     try { chart.resize(); } catch (err) { /* ignore */ }
                 });
             },
+            resizeScope: function (scope) {
+                if (!scope || typeof scope.contains !== 'function') return;
+                instances.forEach(function (chart) {
+                    let dom = null;
+                    try { dom = chart.getDom(); } catch (err) { dom = null; }
+                    if (!dom || !scope.contains(dom)) return;
+                    try { chart.resize(); } catch (err) { /* ignore */ }
+                });
+            },
             dispose: function (scope) {
                 for (let i = instances.length - 1; i >= 0; i -= 1) {
                     const chart = instances[i];

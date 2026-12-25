@@ -33,7 +33,7 @@
 ### 功能
 
 - **单页仪表盘 + KPI 顶栏**：8 张分色 KPI 卡片（总提交、已解决、参赛场次、最高 Rating、平均难度、AC 率、最长连续天数、所得分数）下方是一块可自定义的控件仪表盘，默认显示 9 个常用控件，全部控件共 33 个。改动某张卡片的选项只重绘该卡片，页面滚动位置不变。
-- **控件库与布局编辑**：页头「编辑布局」可拖拽排序、把每张卡片设为 1/3 / 1/2 / 2/3 / 整宽、隐藏控件、从控件库弹窗添加（33 个控件都有实时例图预览）、一键恢复默认。同一行的卡片自动等高，布局随设置持久化。
+- **控件库与布局编辑**：页头「编辑布局」进入 6 列自由网格：拖动卡片实时换位，拖动任意边缘或四角调整宽高（各控件有最小尺寸），拖动时宽度会自动吸附到 1/3·1/2·2/3·整宽，高度会自动吸附到 160–640px 的 40px 档位（编辑条不显示预设按钮），隐藏控件、从控件库弹窗添加（33 个控件都有实时例图预览）、一键恢复默认。布局采用上收重力，松手后自动消除空行；初始高度与吸附档位对齐，缩放过程中图表实时重排，未解决题目列表在卡片内滚动；图表标签列宽会随卡片宽度收缩，窄卡片自动减少可见条数；标签与弱点的横向条形图按整数行滚动（滚轮时可见条数保持不变），拖动滚动条手柄可改变可见条数；编辑条只保留拖拽把手与右上角隐藏按钮，不再共用一个外框；布局随设置持久化。
 - **按指标拆分的图表**：四个周期趋势控件（解题与提交、题目难度、AC 率、参赛场次，支持 14 天 / 月 / 季度粒度），难度分布、标签、弱点分析、判定、解题速度、每题尝试次数、参赛类型、错误诊断、用时与内存散点图、活跃时段、累计解题、语言与平均难度双轴图；适用之处提供条形 / 饼图 / 横向条形视图。饼图保留前 8 片，只把最小的尾部并入 Other（不超过总量 5%），图例里缩进列出被合并的切片。
 - **Rating 轨迹与表现分**：官方 Rating（实线）、模拟 VP Rating（虚线）与表现分标记同轴显示；按 MLE 模型估算表现分（至少 3 道计分题），悬停时间轴任意位置查看最近一场比赛的排名、解题时间与模拟 Rating，包括仅模拟 Rating 的 VP 点。点击比赛打开复盘抽屉，列出赛中通过、赛后补题与未解错题。
 - **时间切片与下钻**：点击某个周期查看当期题目抽屉，框选多个周期对全部分布做切片，KPI 与趋势控件保持全局口径。
@@ -70,7 +70,7 @@ Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；
 ### 验证与开发
 
 ```bash
-node --test tests/*.test.mjs          # 单元测试（当前 212 项）
+node --test tests/*.test.mjs          # 单元测试（当前 225 项）
 node scripts/e2e-gallery.mjs          # 浏览器回归：无头 Chrome/Edge 打开离线控件页，驱动真实 DOM
 node scripts/e2e-firefox.mjs          # Firefox 回归：headless Firefox 经 WebDriver BiDi 跑离线控件页
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
@@ -85,7 +85,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ### Features
 
 - **One dashboard, KPI header first**: eight color-coded KPI cards (total submissions, solved, contests, highest rating, average difficulty, AC rate, longest streak, points) above a single customizable widget dashboard. Nine common widgets are shown by default out of 33. Changing a card control redraws only that card and keeps the page scroll position.
-- **Widget library and layout editor**: Edit layout in the header lets you drag to reorder, set each card to 1/3, 1/2, 2/3 or full width, hide cards, add any widget from a library dialog with live previews for all 33, and reset to the default. Cards in one row stay equal height, and the layout persists.
+- **Widget library and layout editor**: Edit layout in the header opens a six-column free grid: drag cards to swap positions, drag any edge or corner to resize (each widget enforces a minimum size; while dragging, width snaps to 1/3, 1/2, 2/3 or full and height snaps to 160–640px in 40px steps, with no preset buttons in the edit bar), hide cards, add any widget from a library dialog with live previews for all 33, and reset to the default. Top gravity compacts empty rows after each drop; initial heights line up with the snap presets, charts reflow live during resize, unsolved problem lists scroll inside the card, chart label columns shrink with the card width, narrow cards show fewer rows; tags and weakness horizontal bars scroll by whole rows (the visible row count stays steady under the wheel) and their slider handles resize the visible rows; the edit bar keeps only the drag handle and a top-right hide button without a shared frame; and the layout persists.
 - **Widgets split by metric**: four trend widgets (solved & submissions, problem rating, AC rate, contest activity; 14-day, monthly or quarterly granularity), rating distribution, tags, weakness analysis, verdicts, solve speed, attempts per solved problem, participant types, error diagnosis, solve-time and memory scatters, time of day, cumulative solved, and language usage with average difficulty; bar, pie and horizontal variants where they make sense. Pie charts keep the top 8 slices and merge only the smallest tail into Other (at most 5% of the total), with indented breakdown rows in the legend.
 - **Rating trajectory and performance**: official rating (solid), simulated VP rating (dashed) and performance markers share one axis; performance is estimated with the MLE model (at least three rated problems). Hovering anywhere along the timeline shows the nearest contest's rank, solve time and simulated rating, including simulated-only VP points. Click a contest for a replay drawer of live solves, upsolves and wrong attempts.
 - **Time slicing and drill-downs**: click a period for its problem drawer, or brush several periods to slice every distribution while KPIs and trends stay global.
@@ -122,7 +122,7 @@ Not supported: team pages, problem pages, contest pages, and pages that would ne
 ### Checks and development
 
 ```bash
-node --test tests/*.test.mjs          # unit suite (212 tests today)
+node --test tests/*.test.mjs          # unit suite (215 tests today)
 node scripts/e2e-gallery.mjs          # browser regression on the offline gallery (Chrome/Edge headless)
 node scripts/e2e-firefox.mjs          # Firefox regression via WebDriver BiDi on the offline gallery
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings

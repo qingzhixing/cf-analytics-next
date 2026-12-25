@@ -162,6 +162,7 @@ test('manifest loads helper modules before content.js', () => {
     assert.deepEqual(manifest.content_scripts[0].js, [
         'lib/echarts.min.js',
         'lib/html2canvas.min.js',
+        'lib/gridstack-all.min.js',
         'src/analytics.js',
         'src/chart-catalog.js',
         'src/theme.js',
@@ -184,8 +185,9 @@ test('manifest loads helper modules before content.js', () => {
         'src/library-modal.js',
         'src/chart-lifecycle.js',
         'src/export-stage.js',
-        'src/row-heights.js',
+        'src/layout-grid.js',
         'src/layout-editor.js',
+        'src/bar-zoom.js',
         'content.js',
     ]);
 });

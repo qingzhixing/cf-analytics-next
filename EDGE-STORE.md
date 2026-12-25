@@ -72,7 +72,7 @@ To test: open https://codeforces.com/profile/tourist in a normal desktop browser
 
 What to look for:
 1. A single-page widget dashboard (33 widgets, 9 shown by default) with an 8-card KPI header.
-2. Edit layout: drag widgets, change width, hide widgets, add from the Controls widget library (live previews for all 33 widgets), reset to default. Cards in one row stay equal height.
+2. Edit layout: drag widgets to rearrange (top gravity compacts rows), resize from any edge or corner (width snaps to 1/3, 1/2, 2/3 or full and height to 160–640px in 40px steps, with no preset buttons), hide widgets with the top-right × button (the edit bar keeps only the drag handle and the hide button, with no shared frame), add from the Controls widget library (live previews for all 33 widgets), reset to default; tags and weakness horizontal bars scroll by whole rows and their slider handles resize the visible rows.
 3. The Problem Rating Trend widget has Series buttons and a clickable legend that hide/show the average and max rating lines; the choice persists.
 4. The Settings dialog (page header) and the toolbar popup set language (English/Simplified Chinese) and theme (Auto/Light/Dark); changes save immediately and the open page redraws.
 5. Share exports the current layout as a high-resolution PNG; Export data opens a Markdown study report with date ranges.

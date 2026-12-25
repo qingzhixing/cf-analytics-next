@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-25。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.1`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -13,6 +13,37 @@
 ## 待办（兼容性回归）
 
 - Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，8/8）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，10/10）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，条形图整数窗口滚动与编辑条布局）
+
+- 按用户反馈处理三点：① 标签与弱点横向条形图的 `dataZoom` 从百分比窗口改为 `startValue` / `endValue` 闭区间整数窗口（初始 `0` 到 `rowLimit - 1`，`zoomLock: false`），窗口行数在滚动时保持不变，修复滚轮平移时可见条数在 x 与 x+1 之间反复跳动；② 滚轮改由 `bindBarZoomWheel()` 接管（`src/bar-zoom.js`：`normalizeWheelDelta` / `takeWheelSteps` / `shiftWindow`，每 120px 一步、保留当前窗口跨度、反转清空累加），滑块手柄恢复原生缩放以拖拽改变可见条数，inside 关闭滚轮平移、保留拖拽平移；③ 编辑条去掉外框，隐藏改为右上角 `×` 按钮（`.cf-card-hide-btn`，`widgetHide` 作为 `title` / `aria-label`），拖拽把手独立保留在左上。
+- 单测 225/225（新增 `bar-zoom` 用例与滚动/手柄/编辑条断言）；Chrome e2e 10/10、Firefox e2e 8/8（编辑条仅 `×` 与拖拽把手、无外框、`space-between`）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。真实 Chrome 探针（离线控件页注入 39 个标签）：tags 初始 11 条、上下滚轮 14 步始终 11 条、拖底端手柄 11→18 后滚轮保持 18；weakness 初始 12 条、滚轮始终 12 条、拖手柄 12→19 后滚轮保持 19；编辑条只有 `×` 与拖拽把手。
+- 本批改动以 `v1.4.0-rc.1` 作为 GitHub prerelease 发布；不提交任何商店。
+
+## 已完成（2026-12-25，高度档位细化、加载/未解决/实时预览与趋势右留白）
+
+- 按用户反馈处理六点：① 加载占位动画改为 SVG 圆环（32px 轨道环 + 强调色弧段，仍零圆角、无渐变），替代原先的旋转边框圆点；② 高度预设从 320/480/640px 三档细化为 160–640px 每 40px 一档共 13 档（网格 9/11/…/33 行），拖动缩放仍隐藏吸附；③ 初始高度在 `getLayoutSpecs()` 中按 `snapHeightRows()` 对齐最近预设（Show All 临时展开高度除外），`getPlaceholderHeight()` 同时调整 growth/contestTrajectory 520px、cumulative 360px、contestAbility 560px，使默认卡初始即落在档位；④ 未解决题目删除 `queueWidgetHeight()` 自动撑高，改为标题下方 flex 滚动容器（`overflow-y: auto; min-height: 0`），卡片高度由网格决定；⑤ 拖动缩放过程中通过 rAF 调 `chartRegistry.resizeScope(el)` 只重算当前卡片的图表（新增 `resizeScope`），松手取消待执行帧并沿用延迟整卡重绘；⑥ 难度趋势图 `grid.right` 改为有 AC 率时 64、否则 32，为日期轴末标签预留半宽。
+- 单测 221/221（新增 `chart-lifecycle` 的 `resizeScope` 作用域与异常用例，更新 layout-grid 13 档预设与 theme/加载/滚动/实时预览/趋势留白断言）；Chrome e2e 10/10、Firefox e2e 8/8；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。真实 Chrome 探针：store-demo 默认 9 卡高度 21/25/27/27/21/21/25/25/19 全在档位且 entry 同步；SVG 环 9 个、border-radius 0；未解决卡固定高度内滚动；拖弱点卡 W 手柄时卡内图表宽 841→717（松手 620）；187 个月数据下旧 `right: 16` 在 620px 宽有刻度右缘 623 被裁，新 `right: 32` 全未裁切。商店截图素材仍待重拍。
+
+## 已完成（2026-12-25，拖动尺寸吸附，高度档位已被上方细化）
+
+- 按用户反馈移除高度预设按钮（`cf-height-group` / `cf-height-chip`、`widgetHeight` 文案及 `setWidgetHeightPreset()` / `getWidgetHeightRows()`），编辑条只保留拖拽把手与隐藏。尺寸预设改为拖动缩放时隐藏吸附：`WIDTH_PRESETS = [2, 3, 4, 6]`（1/3·1/2·2/3·整宽）与 `HEIGHT_PRESET_ROWS`（17/25/33 行，对应 320/480/640px），`snapWidthColumns()` / `snapHeightRows()` 取最近档、平局取较小且不低于 `minSizeFor(spec)`；`content.js` 监听 GridStack `resize` 事件实时 `grid.update()` 吸附，西/北侧按 `_orig` 保持对侧边缘；`materialize()` 保留显式自由尺寸不吸附。
+- 单测 218/218；Chrome e2e 10/10、Firefox e2e 8/8（真实鼠标拖动 w/n/e/s 依次吸附到 2/3/4/6 列或 17/25/33 行并校验节点与持久化同步、编辑条无预设按钮）；`web-ext lint` 0 errors / 0 notices / 19 warnings，`git diff --check` 通过。真实 Chrome 探针验证 store-demo 中宽 4→3→4、高 25→17→33→25 的吸附与存储同步，编辑条仅「⋮⋮ 隐藏」。商店截图素材仍待按新界面重拍。
+
+## 已完成（2026-12-25，高度预设按钮，已被上方拖动吸附取代）
+
+- 布局编辑条在拖拽把手与隐藏之间加入 320px / 480px / 640px 高度预设（17/25/33 网格行，沿用 `rowsForHeight` 换算，`HEIGHT_PRESETS`）；新增 `setWidgetHeightPreset()` / `getWidgetHeightRows()`，按 `minSizeFor(spec).h` 取下限，更新 `widgetLayout` 与网格节点后重绘卡片并高亮当前档位；节点更新后显式 `persistWidgetLayout()`，修复先改 entry 再让 `persistLayoutFromGrid()` 比对导致高度不落盘；新增中英文 `widgetHeight` 文案。
+- 单测 217/217（layout-grid 高度预设、layout-editor 按钮与回调、theme 源文件接线）；Chrome e2e 10/10、Firefox e2e 8/8（编辑条只含把手/高度组/隐藏，真实点击 320px/640px 校验 `h` 与 `aria-pressed`）；`web-ext lint` 0 errors / 0 notices / 19 warnings，`git diff --check` 通过。真实 Chrome 探针点选 320/640 后存储条目 `h` 同步为 17/33、重复点击稳定，480 预设与默认 480px 卡高亮一致。商店截图素材仍待按新界面重拍。
+
+## 已完成（2026-12-25，任意边缘缩放与响应式图表标签）
+
+- 布局编辑条移除 1/3、1/2、2/3、100% 宽度预设（随后仅保留拖拽把手、高度预设与隐藏；高度预设按钮后又被拖动吸附取代，见上方第一条）；`src/layout-grid.js` 增加 `minSizeFor(spec)` 为每个控件设最小宽高，`resizable.handles` 改为 `all`，八个方向手柄用强调色细线与直角角标显示。`content.js` 删除 `setWidgetWidth`/宽度按钮接线；`resizestop` 先持久化再 `setTimeout(0)` 重绘被缩放卡片，`redrawChartCard` 在 `compact()` 后补一次 `persistLayoutFromGrid()`，修复重绘移除节点触发 GridStack `classList` 异常与从左侧缩放后持久化 `x` 滞后。
+- 标签/弱点/分类图标签列宽改为按图表实测宽度在最小/最大值之间线性收缩（`getLabelColumnWidth(kind, compact, chartWidth)`）；窄卡（视口 <800px 或图表宽 <520px）自动减少可见条数、压缩右侧留白并省略弱点条末的已解题数文案，数值轴刻度加 `hideOverlap`。
+- 单测 216/216；Chrome e2e 10/10、Firefox e2e 8/8（改为真实鼠标拖动 w/n/e/s 手柄、校验持久化与响应式标签列宽）；`web-ext lint` 0 errors / 0 notices / 19 warnings。商店截图素材尚未按新网格重拍。
+
+## 已完成（2026-12-25，GridStack 6 列自由网格布局）
+
+- 用 GridStack 14.1.1（`lib/gridstack-all.min.js` + `lib/gridstack.min.css`，MIT）取代原 flex 网格与 `src/row-heights.js`：新增 `src/layout-grid.js`（6 列、20px 行高、6px 间距、顶部重力、旧 `{id,width}` 货架迁移、节点回写），编辑态使用真实拖拽/右下角缩放，非编辑与导出态 `staticGrid`；保留宽度预设/隐藏/重置，移除旧 HTML5 拖拽与 ↑↓ 按钮。`widgetLayout` 兼容扩展 `x/y/w/h`，旧存储键与迁移保留；标签/弱点“全部展开”与未解题溢出的动态高度会同步更新网格 `h`。新增 `tests/layout-grid.test.mjs`，更新单测与 Chrome/Firefox e2e；全量 215/215，Chrome e2e 10/10、Firefox e2e 8/8，`web-ext lint` 0/0/19，动态高度与真实拖拽/缩放探针通过。商店截图素材尚未按新布局重拍。
 
 ## 已完成（2026-12-25，统一 Edge 风格品牌图标）
 

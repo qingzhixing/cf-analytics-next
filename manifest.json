@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_appName__",
   "short_name": "__MSG_shortName__",
-  "version": "1.3.4",
+  "version": "1.4.0",
   "default_locale": "en",
   "description": "__MSG_appDesc__",
   "permissions": [
@@ -42,9 +42,13 @@
       "matches": [
         "*://codeforces.com/profile/*"
       ],
+      "css": [
+        "lib/gridstack.min.css"
+      ],
       "js": [
         "lib/echarts.min.js",
         "lib/html2canvas.min.js",
+        "lib/gridstack-all.min.js",
         "src/analytics.js",
         "src/chart-catalog.js",
         "src/theme.js",
@@ -67,8 +71,9 @@
         "src/library-modal.js",
         "src/chart-lifecycle.js",
         "src/export-stage.js",
-        "src/row-heights.js",
+        "src/layout-grid.js",
         "src/layout-editor.js",
+        "src/bar-zoom.js",
         "content.js"
       ],
       "run_at": "document_end"
