@@ -46,3 +46,4 @@ PORT=1234 PROMO_VERSION=v1.4.0 node scripts/store-shots/promo.mjs
 - 尺寸固定不可改：截图 1280×800（Chrome/Edge 只接受 1280×800 或 640×480）、大宣传图 1400×560、小宣传图 440×280、Edge logo 300×300。脚本会校验裁剪尺寸，不符直接报错退出。
 - 文案改动必须同时更新 `listing-en.md`、`listing-zh.md`、[../amo/metadata.json](../amo/metadata.json)（AMO 用）与 [../README.md](../README.md) 的对应段落；`tests/` 里的发布材料测试会校验名称、简短描述长度与素材文件名。
 - 图标与截图里不出现 Codeforces 官方徽标或品牌配色。
+- 扩展运行时图标（`icons/`）与 Edge 方形 logo 共用同一蓝色渐变品牌：`icon_96.png`/`icon.png` 用完整版式，`icon_32.png`/`icon_48.png` 简化为 CF + 四柱，`icon_16.png` 只保留四柱；更新 `logo-edge-300x300.png` 后同步重做这些尺寸。

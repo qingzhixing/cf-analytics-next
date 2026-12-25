@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icons/icon128.png" width="88" height="88" alt="Codeforces Analytics Next icon">
+<img src="icons/icon.png" width="88" height="88" alt="Codeforces Analytics Next icon">
 
 # Codeforces Analytics Next
 
@@ -70,7 +70,7 @@ Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；
 ### 验证与开发
 
 ```bash
-node --test tests/*.test.mjs          # 单元测试（当前 211 项）
+node --test tests/*.test.mjs          # 单元测试（当前 212 项）
 node scripts/e2e-gallery.mjs          # 浏览器回归：无头 Chrome/Edge 打开离线控件页，驱动真实 DOM
 node scripts/e2e-firefox.mjs          # Firefox 回归：headless Firefox 经 WebDriver BiDi 跑离线控件页
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
@@ -122,7 +122,7 @@ Not supported: team pages, problem pages, contest pages, and pages that would ne
 ### Checks and development
 
 ```bash
-node --test tests/*.test.mjs          # unit suite (211 tests today)
+node --test tests/*.test.mjs          # unit suite (212 tests today)
 node scripts/e2e-gallery.mjs          # browser regression on the offline gallery (Chrome/Edge headless)
 node scripts/e2e-firefox.mjs          # Firefox regression via WebDriver BiDi on the offline gallery
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings

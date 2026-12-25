@@ -7,6 +7,22 @@ import { createJwt, buildPolicyPayload, AMO_GUID } from '../scripts/amo-sync-pol
 const read = (relativePath) => readFileSync(new URL('../' + relativePath, import.meta.url), 'utf8');
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
+test('manifest icons exist at their declared PNG sizes', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  const expectedSizes = [16, 32, 48, 96, 128];
+  for (const group of [manifest.icons, manifest.action.default_icon]) {
+    assert.deepEqual(Object.keys(group).map(Number).sort((a, b) => a - b), expectedSizes);
+    for (const size of expectedSizes) {
+      const file = group[size];
+      const buffer = readFileSync(new URL('../' + file, import.meta.url));
+      assert.equal(buffer.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file + ' is not a PNG');
+      assert.equal(buffer.readUInt32BE(16), size, file + ' width');
+      assert.equal(buffer.readUInt32BE(20), size, file + ' height');
+    }
+  }
+  assert.doesNotMatch(read('README.md'), /icons\/icon128\.png/);
+});
+
 test('manifest version is valid SemVer and has release notes', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);

@@ -30,7 +30,7 @@ unzip -l "dist/cf-analytics-next-$VERSION.zip"
 
 | 素材 | 尺寸 | Chrome | Edge | 文件 |
 |---|---|---|---|---|
-| 商店图标 | 128×128 PNG | 必填 | 必填 | `icons/icon128.png` |
+| 商店图标 | 128×128 PNG | 必填 | 必填 | `icons/icon.png` |
 | Edge 方形 logo | 300×300 PNG | — | 推荐 | `store/assets/logo-edge-300x300.png` |
 | 截图 1 仪表盘 | 1280×800 PNG | 必填（≥1 张） | 必填（≤6 张） | `store/en/screenshot-1-dashboard-1280x800.png`（英文）/ `store/assets/screenshot-1-dashboard-1280x800.png`（中文） |
 | 截图 2 控件库 | 1280×800 PNG | 推荐 | 推荐 | `store/en/screenshot-2-library-1280x800.png`（英文）/ `store/assets/screenshot-2-library-1280x800.png`（中文） |

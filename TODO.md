@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-23。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-25。当前 `manifest.json` 为 `1.3.4`（稳定 `v1.3.4`，2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -13,6 +13,11 @@
 ## 待办（兼容性回归）
 
 - Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，8/8）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，10/10）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-25，统一 Edge 风格品牌图标）
+
+- 扩展运行时图标统一为商店 Edge logo 的蓝色渐变品牌：`icons/icon_16.png`（四根白柱）、`icon_32.png`/`icon_48.png`（CF + 四柱）、`icon_96.png`/`icons/icon.png`（完整 CF Analytics Next 版式，96/128）；`manifest.json` 的 `icons` 与 `action.default_icon` 补 32/96 两档。此前 `icons/` 自初始 fork 后未更新，导致 Firefox/Edge 运行时仍是旧彩色柱状图，与商店 logo 不一致。
+- README 与 EDGE-STORE 的失效引用 `icons/icon128.png` 改为 `icons/icon.png`；`tests/release.test.mjs` 增加图标存在性/尺寸回归；全量 212/212，Chrome/Edge gallery 10/10、Firefox gallery 8/8，`web-ext lint` 0/0/19。实际已安装的 1.3.4 需随下个版本发布后才会更新图标。
 
 ## 已完成（2026-12-23，浏览器回归补齐）
 

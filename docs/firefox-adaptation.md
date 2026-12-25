@@ -70,7 +70,7 @@ Firefox 适配已完成，不是重写：补齐 Gecko manifest 字段、`popup.j
 
 ### 3.7 图标
 
-- 现有 16/48/128 图标 Firefox 可接受；可额外补 32/96 以改善高分屏显示，但非适配必需。
+- 现有 16/32/48/96/128 图标 Firefox 可接受；16/32/48 使用简化的品牌稿，96/128 使用与商店 `logo-edge-300x300.png` 相同的完整版式（见 11.46）。
 
 ### 3.8 html2canvas 在 Firefox content script 中的 SecurityError（本项目特有问题）
 
@@ -639,6 +639,14 @@ npx --yes web-ext build --source-dir . --artifacts-dir web-ext-artifacts --overw
 - `scripts/e2e-gallery.mjs` 增加第 10 项检查（layout editing reorders, resizes, hides, and resets widgets）：进入编辑、7 个按钮、首卡上移禁用/末卡下移禁用、下移交换并写入 `settings.widgetLayout`、宽度预设持久化、隐藏卡片、重置恢复 `defaultWidgetLayout`、退出后清除编辑条并恢复 33 张卡。Chrome headless 10/10，Edge（`CHROME_PATH` 指向 `msedge.exe`）10/10。
 - 新增 `scripts/e2e-firefox.mjs`：零 npm 依赖，headless Firefox 162 通过 WebDriver BiDi 直连（`session.new`、`script.addPreloadScript` 收集页面错误、`browsingContext.navigate`），跑 8 项检查：33 控件与 canvas、设置弹窗保存、布局编辑、控件库焦点陷阱与 Escape、系列 chips、导出预览与 Escape、无 console/运行时错误。下载类检查不做（Firefox 不支持 `browsingContext.setDownloadBehavior`）。结果 8/8 PASS（约 11 秒），支持 `--json`、`FIREFOX_PATH`，未安装 Firefox 时退出码 2。
 - 其余：Firefox 本次为 headless 离线 gallery，真实 `codeforces.com` profile 页面与 `about:addons` 权限面板仍待手工复核；Edge 离线 gallery 通过且 1.3.4 已上架，真实页面仍待人工回归。
+
+### 11.46 统一为 Edge 品牌图标（2026-12-25，main 未发布）
+
+- 问题：扩展运行时图标（`icons/`）从初始 fork 起一直是旧彩色柱状图；商店 listing 的蓝色 `CF Analytics Next` logo（`store/assets/logo-edge-300x300.png`）没有同步进扩展，Firefox/Edge 工具栏与 `about:addons` 仍显示旧图标。
+- 统一为蓝色渐变品牌（与 Edge logo 同源）：`icons/icon_96.png`、`icons/icon.png`（128）用完整版式缩小（CF / Analytics Next / 四根白色柱）；`icons/icon_32.png`、`icons/icon_48.png` 简化为 `CF` + 四根白色柱；`icons/icon_16.png` 只保留四根白色柱。
+- `manifest.json` 的 `icons` 与 `action.default_icon` 补 32/96 两档；README 与 EDGE-STORE 中失效的 `icons/icon128.png` 引用改为 `icons/icon.png`。
+- 验证：`tests/release.test.mjs` 新增 manifest 图标检查（每个尺寸都有独立 PNG 且宽高匹配），全量 212/212；Chrome/Edge gallery 10/10、Firefox gallery 8/8；`web-ext lint` 0 errors / 0 notices / 19 warnings。
+- 注意：已安装的 1.3.4 与商店现有 listing 需要随下一个版本重新打包提交后才会显示新图标。
 
 ## 12. 后续手动验收步骤（建议）
 
