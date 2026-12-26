@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-27。当前 `manifest.json` 为 `1.4.0`，稳定版 `v1.4.0` 于 2026-12-27 发布；AMO 与 Edge 上架版本暂为 `1.3.4`（AMO 版本 `6906227`，Edge 2026-12-22 审核通过），1.4.0 分别通过稳定 tag 自动提交与 Edge 更新工作流同步；Chrome Web Store 首次提交仍需在后台手工创建。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-27。当前 `manifest.json` 为 `1.4.0`，稳定版 `v1.4.0` 于 2026-12-27 发布；AMO 已提交 listed 1.4.0（版本 `6930346`，待审核），Edge 已于 2026-12-27 通过 `edge-upload` 提交 1.4.0 待认证，两家商店公开页暂仍为 `1.3.4`；Chrome Web Store 首次提交仍需在后台手工创建（上传 `cf-analytics-next-1.4.0.zip`）。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -12,7 +12,7 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，12/12）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，14/14）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，12/12）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，14/14）覆盖；`scripts/e2e-profile.mjs` 已加载未打包扩展在 `codeforces.com/profile/tourist` 上用本地页面壳调用真实公开 API（6/6）验证仪表盘注入、KPI、canvas 与无错误；真实线上页面（Cloudflare 挑战）与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
 
 ## 已完成（2026-12-26，拖动时保持卡片静止并显示原位占位快照）
 
