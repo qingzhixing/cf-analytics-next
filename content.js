@@ -393,10 +393,84 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (grid.opts) grid.opts.mode = mode;
     }
 
-    function handleGridDragStart() {
+    let gridDragCollisionSnapshot = null;
+
+    function suspendGridCollisions(grid) {
+        if (!grid || !grid.engine || gridDragCollisionSnapshot || typeof grid.engine.collideAll !== 'function') return;
+        gridDragCollisionSnapshot = { engine: grid.engine, collideAll: grid.engine.collideAll };
+        grid.engine.collideAll = function () { return []; };
+    }
+
+    function restoreGridCollisions() {
+        const snapshot = gridDragCollisionSnapshot;
+        gridDragCollisionSnapshot = null;
+        if (!snapshot || !snapshot.engine) return;
+        snapshot.engine.collideAll = snapshot.collideAll;
+    }
+
+    function copyGhostCanvases(source, clone) {
+        const from = source.querySelectorAll('canvas');
+        const to = clone.querySelectorAll('canvas');
+        for (let i = 0; i < from.length && i < to.length; i += 1) {
+            try {
+                to[i].width = from[i].width;
+                to[i].height = from[i].height;
+                const ctx = to[i].getContext('2d');
+                if (ctx) ctx.drawImage(from[i], 0, 0);
+            } catch (err) {
+                // A canvas snapshot is cosmetic; dragging must keep working without it.
+            }
+        }
+    }
+
+    function clearDragOriginGhost() {
+        const dashboard = getDashboardEl();
+        if (!dashboard) return;
+        dashboard.querySelectorAll('.cf-drag-origin').forEach(function (node) { node.remove(); });
+    }
+
+    function createDragOriginGhost(grid, item) {
+        clearDragOriginGhost();
+        if (!grid || !grid.el || !item || !grid.el.contains(item)) return null;
+        const rect = item.getBoundingClientRect();
+        const gridRect = grid.el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        let ghost;
+        try {
+            ghost = item.cloneNode(true);
+        } catch (err) {
+            return null;
+        }
+        ghost.classList.remove('ui-draggable', 'ui-draggable-dragging', 'ui-resizable');
+        ghost.classList.add('cf-drag-origin');
+        ghost.removeAttribute('id');
+        ghost.removeAttribute('data-cf-widget-id');
+        ghost.querySelectorAll('[id]').forEach(function (node) { node.removeAttribute('id'); });
+        ghost.querySelectorAll('[data-cf-widget-id]').forEach(function (node) { node.removeAttribute('data-cf-widget-id'); });
+        ghost.style.position = 'absolute';
+        ghost.style.margin = '0';
+        ghost.style.transform = 'none';
+        ghost.style.left = Math.round(rect.left - gridRect.left - (grid.el.clientLeft || 0)) + 'px';
+        ghost.style.top = Math.round(rect.top - gridRect.top - (grid.el.clientTop || 0)) + 'px';
+        ghost.style.width = Math.round(rect.width) + 'px';
+        ghost.style.height = Math.round(rect.height) + 'px';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.zIndex = '1';
+        copyGhostCanvases(item, ghost);
+        grid.el.appendChild(ghost);
+        return ghost;
+    }
+
+    function handleGridDragStart(event, el) {
         hideLayoutSplitters();
-        // List mode reorders packed cards without leaving a growing gap below the dragged item.
-        setGridPackingMode(getDashboardGrid(getDashboardEl()), 'list');
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        // Keep other cards still while dragging; the layout packs once on drop.
+        setGridPackingMode(grid, 'float');
+        suspendGridCollisions(grid);
+        const eventTarget = event && event.target && event.target.closest ? event.target.closest('.grid-stack-item') : null;
+        const item = (el && el.closest ? el.closest('.grid-stack-item') : null) || eventTarget || (dashboard ? dashboard.querySelector('.ui-draggable-dragging') : null);
+        if (grid && item) createDragOriginGhost(grid, item);
     }
 
     let liveResizeFrame = null;
@@ -492,8 +566,18 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function handleGridCommit(event, el) {
-        setGridPackingMode(getDashboardGrid(getDashboardEl()), 'float');
+        const grid = getDashboardGrid(getDashboardEl());
         const fixedId = gridWidgetIdFromEvent(event, el);
+        if (event && event.type === 'dragstop') {
+            clearDragOriginGhost();
+            restoreGridCollisions();
+            if (grid && typeof grid.mode === 'function') {
+                // Pack once on drop so cards do not reflow on every drag step.
+                grid.mode('list');
+                grid.mode('float');
+            }
+        }
+        setGridPackingMode(grid, 'float');
         commitGridLayout(fixedId ? [fixedId] : []);
     }
 
@@ -615,6 +699,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             '#cf-analytics-wrapper .cf-card-edit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px; }',
             '#cf-analytics-wrapper .cf-drag-handle { cursor: move; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 0; user-select: none; line-height: 1.2; }',
             '#cf-analytics-wrapper .cf-card-dragging { opacity: 0.55; outline: 1px dashed var(--cf-accent); }',
+            '#cf-analytics-wrapper .cf-drag-origin { position: absolute; opacity: 0.45; outline: 1px dashed var(--cf-accent); outline-offset: -1px; pointer-events: none; z-index: 1; }',
+            '#cf-analytics-wrapper .cf-drag-origin .cf-card-edit-bar, #cf-analytics-wrapper .cf-drag-origin .ui-resizable-handle { visibility: hidden; }',
             '#cf-analytics-wrapper .cf-layout-editing [data-cf-widget-id] { outline: 1px dashed var(--cf-border); outline-offset: -1px; }',
             '#cf-analytics-wrapper .cf-dashboard-notices { margin: 0 0 10px; }',
             '#cf-analytics-wrapper .cf-dashboard-notices:empty, #cf-analytics-wrapper .cf-dashboard-drawers:empty { display: none; }',

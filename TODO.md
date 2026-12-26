@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.6`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.7`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -13,6 +13,14 @@
 ## 待办（兼容性回归）
 
 - Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，12/12）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，14/14）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，拖动时保持卡片静止并显示原位占位快照）
+
+- 按 rc.6 用户反馈修复编辑布局拖动时卡片重叠、占位块跳动与闪烁：GridStack 最终仍保持 `mode: 'float'` 与保序重力；`handleGridDragStart()` 在 `dragstart` 时为 GridStack 引擎临时暂停碰撞检测（保存并覆盖 `engine.collideAll` 返回空数组），拖动期间只移动被拖卡片，其余卡片保持静止，不再触发列表模式的全量重排。
+- `content.js` 新增 `createDragOriginGhost(grid, item)` / `clearDragOriginGhost()` / `copyGhostCanvases()`：拖动开始时在原槽位克隆一张半透明 `.cf-drag-origin` 卡片快照并复制 canvas 画布，避免原位置空出与卡片等高的空白；克隆移除 `id` 与 `data-cf-widget-id`，并隐藏编辑条与缩放手柄。`dragstop` 时先清除占位快照并恢复碰撞检测，再通过 `grid.mode('list'); grid.mode('float');` 一次性打包，随后固定被拖卡片执行保序重力与布局回写。
+- 不恢复 `mode: 'top'`，不调用 `grid.batchUpdate()` 或 `grid.compact()`；共享边界分组联动缩放与缩小不自动补齐保持不变。
+- 单测 232/232（`theme` 新增碰撞暂停/恢复与占位快照接线断言）；Chrome e2e 14/14、Firefox e2e 12/12（拖动过程中断言其他卡片几何不变、原位置 `.cf-drag-origin` 存在且宽高>0/不接收指针事件/含 canvas，松手后清除；结果仍要求网格高度不增加、无重叠、确认前不落盘、取消恢复）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过。
+- 本批改动以 `v1.4.0-rc.7` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，拖动时保持布局紧凑）
 

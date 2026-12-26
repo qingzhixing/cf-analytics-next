@@ -352,7 +352,29 @@ async function waitForWeaknessState(session, predicate, label, timeoutMs = 8000)
   throw new Error('timed out waiting for ' + label + (lastError ? ': ' + lastError.message : '') + (last ? '; last state ' + JSON.stringify(last) : ''));
 }
 
-async function mouseDrag(session, from, to, steps = 12) {
+async function mouseDrag(session, from, to, steps = 12, onStep) {
+  if (onStep) {
+    const dispatch = (actions) => session.send('input.performActions', {
+      context: session.context,
+      actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions }],
+    });
+    await dispatch([
+      { type: 'pointerMove', x: Math.round(from.x), y: Math.round(from.y), duration: 0 },
+      { type: 'pointerDown', button: 0 },
+    ]);
+    for (let step = 1; step <= steps; step += 1) {
+      await dispatch([{
+        type: 'pointerMove',
+        x: Math.round(from.x + ((to.x - from.x) * step) / steps),
+        y: Math.round(from.y + ((to.y - from.y) * step) / steps),
+        duration: 20,
+      }]);
+      await onStep(step);
+    }
+    await dispatch([{ type: 'pointerUp', button: 0 }]);
+    await session.send('input.releaseActions', { context: session.context }).catch(() => {});
+    return;
+  }
   const actions = [
     { type: 'pointerMove', x: Math.round(from.x), y: Math.round(from.y), duration: 0 },
     { type: 'pointerDown', button: 0 },
@@ -697,8 +719,29 @@ checks.push({ name: 'dragging a full-width widget downward keeps the layout pack
   await delay(150);
   const handle = await session.evaluate('(() => { const card = document.querySelector("[data-cf-widget-id=growthRatingChart]"); const node = card && card.querySelector(".cf-drag-handle"); if (!node) return null; const rect = node.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }; })()');
   assert(handle, 'missing drag handle for growth rating chart');
-  await mouseDrag(session, handle, { x: handle.x, y: handle.y + 450 }, 40);
+  const reflowed = [];
+  let ghostDuringDrag = null;
+  await mouseDrag(session, handle, { x: handle.x, y: handle.y + 450 }, 40, async (step) => {
+    if (step < 4) return;
+    const nodes = await session.evaluate(GRID_NODES_EXPRESSION);
+    ['growthAcRateChart', 'growthContestsChart'].forEach((id) => {
+      const before = initial[id];
+      const during = nodes[id];
+      if (!during || during.x !== before.x || during.y !== before.y || during.w !== before.w || during.h !== before.h) {
+        reflowed.push({ step, id, expected: before, actual: during });
+      }
+    });
+    if (step === 8) {
+      ghostDuringDrag = await session.evaluate('(() => { const ghost = document.querySelector(".cf-drag-origin"); if (!ghost) return null; const rect = ghost.getBoundingClientRect(); return { w: Math.round(rect.width), h: Math.round(rect.height), pointerEvents: getComputedStyle(ghost).pointerEvents, canvases: ghost.querySelectorAll("canvas").length }; })()');
+    }
+  });
+  assert(reflowed.length === 0, 'other widgets reflowed while dragging: ' + JSON.stringify(reflowed[0]));
+  assert(ghostDuringDrag && ghostDuringDrag.w > 0 && ghostDuringDrag.h > 0, 'drag origin ghost missing during drag');
+  assert(ghostDuringDrag.pointerEvents === 'none', 'drag origin ghost intercepts pointers');
+  assert(ghostDuringDrag.canvases > 0, 'drag origin ghost lost chart canvases');
   const moved = await waitForGridNodes(session, (nodes) => nodes.growthRatingChart && nodes.growthRatingChart.y > initial.growthRatingChart.y, 'dragging growth rating moves it down');
+  const ghostAfterDrop = await session.evaluate('document.querySelectorAll(".cf-drag-origin").length');
+  assert(ghostAfterDrop === 0, 'drag origin ghost remained after drop');
   const afterHeight = await session.evaluate('document.querySelector("#cf-analytics-dashboard").getBoundingClientRect().height');
   assert(afterHeight <= initialHeight + 1, 'dragging left a growing gap: grid height ' + initialHeight + ' -> ' + afterHeight);
   const overlap = await session.evaluate('(() => { const nodes = Array.from(document.querySelectorAll("#cf-analytics-dashboard .grid-stack-item")).map((item) => item.gridstackNode).filter(Boolean); for (let i = 0; i < nodes.length; i += 1) for (let j = i + 1; j < nodes.length; j += 1) { const a = nodes[i]; const b = nodes[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return [String(a.id), String(b.id)]; } return null; })()');
