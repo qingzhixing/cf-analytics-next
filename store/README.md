@@ -31,7 +31,7 @@ node scripts/store-shots/chrome-store.mjs --keep
 # 终端 2：用上面打印的 port 截图
 PORT=1234 node scripts/store-shots/capture.mjs              # 写 store/assets（中文界面）
 PORT=1234 SHOT_LANG=en node scripts/store-shots/capture.mjs  # 写 store/en（英文界面）
-PORT=1234 node scripts/store-shots/promo.mjs                # 写三张宣传图（默认 v1.3.4 徽章）
+PORT=1234 node scripts/store-shots/promo.mjs                # 写三张宣传图（默认 v1.4.0 徽章）
 PORT=1234 PROMO_VERSION=v1.4.0 node scripts/store-shots/promo.mjs
 ```
 

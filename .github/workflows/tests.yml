@@ -48,19 +48,56 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install a headless browser
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v google-chrome >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends chromium || sudo apt-get install -y --no-install-recommends chromium-browser
-          fi
-          command -v google-chrome || command -v chromium || command -v chromium-browser
+      # Branded Chrome ignores --load-extension, so use Chrome for Testing.
+      - name: Set up Chrome for Testing
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+          install-dependencies: true
 
       - name: Run the offline gallery end-to-end checks
         shell: bash
         env:
           # 无沙箱容器里 Chrome 需要 --no-sandbox；本机跑不需要。
           E2E_CHROME_ARGS: '--no-sandbox'
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: node scripts/e2e-gallery.mjs
+
+      - name: Run the loaded-extension profile smoke test
+        shell: bash
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          PROFILE_SMOKE_SCREENSHOT: artifacts/profile-smoke.png
+        run: node scripts/e2e-profile.mjs --json
+
+      - name: Upload the profile smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-smoke
+          path: artifacts/profile-smoke.png
+          if-no-files-found: ignore
+
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Firefox
+        id: setup-firefox
+        uses: browser-actions/setup-firefox@v1
+        with:
+          firefox-version: latest
+
+      - name: Run the Firefox end-to-end checks
+        shell: bash
+        env:
+          FIREFOX_PATH: ${{ steps.setup-firefox.outputs.firefox-path }}
+        run: node scripts/e2e-firefox.mjs

@@ -33,7 +33,7 @@
 ### 功能
 
 - **单页仪表盘 + KPI 顶栏**：8 张分色 KPI 卡片（总提交、已解决、参赛场次、最高 Rating、平均难度、AC 率、最长连续天数、所得分数）下方是一块可自定义的控件仪表盘，默认显示 9 个常用控件，全部控件共 33 个。改动某张卡片的选项只重绘该卡片，页面滚动位置不变。
-- **控件库与布局编辑**：页头「编辑布局」进入 6 列自由网格：拖动卡片实时换位，拖动任意边缘或四角调整宽高（各控件有最小尺寸），拖动时宽度会自动吸附到 1/3·1/2·2/3·整宽，高度会自动吸附到 160–640px 的 40px 档位（编辑条不显示预设按钮），隐藏控件、从控件库弹窗添加（33 个控件都有实时例图预览）、一键恢复默认。布局采用上收重力，松手后自动消除空行；初始高度与吸附档位对齐，缩放过程中图表实时重排，未解决题目列表在卡片内滚动；图表标签列宽会随卡片宽度收缩，窄卡片自动减少可见条数；标签与弱点的横向条形图按整数行滚动（滚轮时可见条数保持不变），拖动滚动条手柄可改变可见条数；编辑条只保留拖拽把手与右上角隐藏按钮，不再共用一个外框；布局随设置持久化。
+- **控件库与布局编辑**：页头「编辑布局」进入 6 列自由网格：拖动卡片换位，拖动任意边缘或四角调整宽高（各控件有最小尺寸），拖动时宽度会自动吸附到 1/3·1/2·2/3·整宽，高度会自动吸附到 160–640px 的 40px 档位（编辑条不显示预设按钮）；共享边界上的分隔条会按组联动同一侧的所有接触卡片（例如上方两张半宽卡片与下方一张整宽卡片一起缩放），而不是单张小卡对一张大卡。拖动期间其他卡片保持静止、原位置显示半透明占位快照，松手后一次性打包并按保序重力只上移可上移的卡片，不越过原本位于上方的大卡片；初始高度与吸附档位对齐，缩放过程中图表实时重排，未解决题目列表在卡片内滚动；图表标签列宽会随卡片宽度收缩，窄卡片自动减少可见条数；标签与弱点的横向条形图按整数行滚动（滚轮时可见条数保持不变），拖动滚动条手柄可改变可见条数；编辑条只保留拖拽把手与右上角隐藏按钮；布局随设置持久化。
 - **按指标拆分的图表**：四个周期趋势控件（解题与提交、题目难度、AC 率、参赛场次，支持 14 天 / 月 / 季度粒度），难度分布、标签、弱点分析、判定、解题速度、每题尝试次数、参赛类型、错误诊断、用时与内存散点图、活跃时段、累计解题、语言与平均难度双轴图；适用之处提供条形 / 饼图 / 横向条形视图。饼图保留前 8 片，只把最小的尾部并入 Other（不超过总量 5%），图例里缩进列出被合并的切片。
 - **Rating 轨迹与表现分**：官方 Rating（实线）、模拟 VP Rating（虚线）与表现分标记同轴显示；按 MLE 模型估算表现分（至少 3 道计分题），悬停时间轴任意位置查看最近一场比赛的排名、解题时间与模拟 Rating，包括仅模拟 Rating 的 VP 点。点击比赛打开复盘抽屉，列出赛中通过、赛后补题与未解错题。
 - **时间切片与下钻**：点击某个周期查看当期题目抽屉，框选多个周期对全部分布做切片，KPI 与趋势控件保持全局口径。
@@ -55,7 +55,7 @@ Microsoft Edge Add-ons 已上架：[安装 Codeforces Analytics Next](https://mi
 
 **离线体验全部控件**：直接在浏览器中打开 [`dev/widget-gallery.html`](dev/widget-gallery.html)，无需服务器、安装扩展或联网，内置合成数据一次渲染全部 33 个控件。
 
-Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；从源码加载的方式见上。
+Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；从源码加载的方式见上。最新稳定包见 GitHub Release [v1.4.0](https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.4.0)。
 
 ### 支持平台
 
@@ -70,13 +70,14 @@ Firefox 也可从 AMO 永久安装（当前 v1.3.4），或使用签名构建；
 ### 验证与开发
 
 ```bash
-node --test tests/*.test.mjs          # 单元测试（当前 225 项）
+node --test tests/*.test.mjs          # 单元测试（当前 233 项）
 node scripts/e2e-gallery.mjs          # 浏览器回归：无头 Chrome/Edge 打开离线控件页，驱动真实 DOM
 node scripts/e2e-firefox.mjs          # Firefox 回归：headless Firefox 经 WebDriver BiDi 跑离线控件页
+node scripts/e2e-profile.mjs          # 真实个人主页冒烟：加载扩展并读取真实 Codeforces 公开 API
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ```
 
-`scripts/e2e-gallery.mjs` 需要本机安装 Chrome/Edge（可用 `CHROME_PATH` 指定，容器里加 `E2E_CHROME_ARGS=--no-sandbox`，未安装浏览器时退出码 2）；`scripts/e2e-firefox.mjs` 需要 Firefox 162+（`FIREFOX_PATH` 指定，未安装时退出码 2）。其余检查：`node --check content.js popup.js src/*.js`；商店素材用 `scripts/store-shots/` 重新截取，见 [store/README.md](store/README.md)。
+`scripts/e2e-gallery.mjs` 需要本机安装 Chrome/Edge（可用 `CHROME_PATH` 指定，容器里加 `E2E_CHROME_ARGS=--no-sandbox`，未安装浏览器时退出码 2）；`scripts/e2e-firefox.mjs` 需要 Firefox 162+（`FIREFOX_PATH` 指定，未安装时退出码 2）；`scripts/e2e-profile.mjs` 需要能加载未打包扩展的 Chrome for Testing / Chromium / Edge（branded Chrome 137+ 会忽略 `--load-extension`），默认在 `https://codeforces.com/profile/tourist` 上用本地页面壳拦截真实页面、调用真实公开 API；设置 `PROFILE_SMOKE_LIVE=1` 才会请求真实页面（当前可能被 Cloudflare 拦截）。其余检查：`node --check content.js popup.js src/*.js`；商店素材用 `scripts/store-shots/` 重新截取，见 [store/README.md](store/README.md)。
 
 ---
 
@@ -85,7 +86,7 @@ npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ### Features
 
 - **One dashboard, KPI header first**: eight color-coded KPI cards (total submissions, solved, contests, highest rating, average difficulty, AC rate, longest streak, points) above a single customizable widget dashboard. Nine common widgets are shown by default out of 33. Changing a card control redraws only that card and keeps the page scroll position.
-- **Widget library and layout editor**: Edit layout in the header opens a six-column free grid: drag cards to swap positions, drag any edge or corner to resize (each widget enforces a minimum size; while dragging, width snaps to 1/3, 1/2, 2/3 or full and height snaps to 160–640px in 40px steps, with no preset buttons in the edit bar), hide cards, add any widget from a library dialog with live previews for all 33, and reset to the default. Top gravity compacts empty rows after each drop; initial heights line up with the snap presets, charts reflow live during resize, unsolved problem lists scroll inside the card, chart label columns shrink with the card width, narrow cards show fewer rows; tags and weakness horizontal bars scroll by whole rows (the visible row count stays steady under the wheel) and their slider handles resize the visible rows; the edit bar keeps only the drag handle and a top-right hide button without a shared frame; and the layout persists.
+- **Widget library and layout editor**: Edit layout in the header opens a six-column free grid: drag cards to swap positions, drag any edge or corner to resize (each widget enforces a minimum size; while dragging, width snaps to 1/3, 1/2, 2/3 or full and height snaps to 160–640px in 40px steps, with no preset buttons in the edit bar). A shared boundary resizes every touching card on that side as a group (for example two half-width cards above one full-width card move together) instead of pairing one small card with one large card. While dragging, other cards stay still and a translucent snapshot marks the original slot; on drop the layout packs once and ordered gravity moves eligible cards upward without crossing a card that was originally above them. Initial heights line up with the snap presets, charts reflow live during resize, unsolved problem lists scroll inside the card, chart label columns shrink with the card width, narrow cards show fewer rows; tags and weakness horizontal bars scroll by whole rows (the visible row count stays steady under the wheel) and their slider handles resize the visible rows; the edit bar keeps only the drag handle and a top-right hide button; and the layout persists.
 - **Widgets split by metric**: four trend widgets (solved & submissions, problem rating, AC rate, contest activity; 14-day, monthly or quarterly granularity), rating distribution, tags, weakness analysis, verdicts, solve speed, attempts per solved problem, participant types, error diagnosis, solve-time and memory scatters, time of day, cumulative solved, and language usage with average difficulty; bar, pie and horizontal variants where they make sense. Pie charts keep the top 8 slices and merge only the smallest tail into Other (at most 5% of the total), with indented breakdown rows in the legend.
 - **Rating trajectory and performance**: official rating (solid), simulated VP rating (dashed) and performance markers share one axis; performance is estimated with the MLE model (at least three rated problems). Hovering anywhere along the timeline shows the nearest contest's rank, solve time and simulated rating, including simulated-only VP points. Click a contest for a replay drawer of live solves, upsolves and wrong attempts.
 - **Time slicing and drill-downs**: click a period for its problem drawer, or brush several periods to slice every distribution while KPIs and trends stay global.
@@ -107,7 +108,7 @@ Available on Microsoft Edge Add-ons: [install Codeforces Analytics Next](https:/
 
 **Try every widget offline**: open [`dev/widget-gallery.html`](dev/widget-gallery.html) directly — no server, install or network — to render all 33 widgets from bundled synthetic data.
 
-A permanent Firefox install is available from AMO (v1.3.4), or from a signed build; loading from source is described above.
+A permanent Firefox install is available from AMO (v1.3.4), or from a signed build; loading from source is described above. The latest stable package is GitHub Release [v1.4.0](https://github.com/qingzhixing/cf-analytics-next/releases/tag/v1.4.0).
 
 ### Supported platforms
 
@@ -122,13 +123,14 @@ Not supported: team pages, problem pages, contest pages, and pages that would ne
 ### Checks and development
 
 ```bash
-node --test tests/*.test.mjs          # unit suite (215 tests today)
+node --test tests/*.test.mjs          # unit suite (233 tests today)
 node scripts/e2e-gallery.mjs          # browser regression on the offline gallery (Chrome/Edge headless)
 node scripts/e2e-firefox.mjs          # Firefox regression via WebDriver BiDi on the offline gallery
+node scripts/e2e-profile.mjs          # profile smoke: load the extension and fetch the real public Codeforces API
 npx --yes web-ext lint --source-dir . # 0 errors / 0 notices / 19 warnings
 ```
 
-`scripts/e2e-gallery.mjs` needs a local Chrome/Edge (`CHROME_PATH` if it lives elsewhere, `E2E_CHROME_ARGS=--no-sandbox` in containers, exit code 2 when no browser is installed); `scripts/e2e-firefox.mjs` needs Firefox 162+ (`FIREFOX_PATH` if it lives elsewhere, exit code 2 when Firefox is unavailable). Also run `node --check content.js popup.js src/*.js`. Store screenshots are regenerated by `scripts/store-shots/`; see [store/README.md](store/README.md).
+`scripts/e2e-gallery.mjs` needs a local Chrome/Edge (`CHROME_PATH` if it lives elsewhere, `E2E_CHROME_ARGS=--no-sandbox` in containers, exit code 2 when no browser is installed); `scripts/e2e-firefox.mjs` needs Firefox 162+ (`FIREFOX_PATH` if it lives elsewhere, exit code 2 when Firefox is unavailable); `scripts/e2e-profile.mjs` needs a browser that loads unpacked extensions (Chrome for Testing, Chromium or Edge; branded Chrome 137+ ignores `--load-extension`). It loads `https://codeforces.com/profile/tourist` against a local page shell by default and fetches the real public API; `PROFILE_SMOKE_LIVE=1` requests the real page instead (currently often blocked by Cloudflare). Also run `node --check content.js popup.js src/*.js`. Store screenshots are regenerated by `scripts/store-shots/`; see [store/README.md](store/README.md).
 
 ---
 
@@ -147,6 +149,7 @@ cf-analytics-next/
 ├── store/                 # 商店文案（listing-en.md / listing-zh.md）与素材（assets/ 中文界面、en/ 英文界面）
 ├── docs/                  # 发布指南、设计与计划、踩坑笔记、各版本发布说明
 ├── EDGE-STORE.md          # Chrome / Edge 提交操作手册
+├── SUPPORT.md             # 反馈入口与问题排查说明
 └── privacy-policy.md      # 隐私政策（三个商店共用）
 ```
 
@@ -159,6 +162,7 @@ cf-analytics-next/
 - [商店文案与素材](store/README.md) — 中英文 listing 与截图生成脚本。
 - [各版本发布说明](docs/releases/) — 由发布流程直接使用。
 - [待办与已完成记录](TODO.md)。
+- [支持与反馈](SUPPORT.md) — 问题统一提交到 [GitHub Issues](https://github.com/qingzhixing/cf-analytics-next/issues)，模板与排查说明见支持文档。
 
 ## 许可
 

@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.7`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-27。当前 `manifest.json` 为 `1.4.0`，稳定版 `v1.4.0` 于 2026-12-27 发布；AMO 与 Edge 上架版本暂为 `1.3.4`（AMO 版本 `6906227`，Edge 2026-12-22 审核通过），1.4.0 分别通过稳定 tag 自动提交与 Edge 更新工作流同步；Chrome Web Store 首次提交仍需在后台手工创建。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 

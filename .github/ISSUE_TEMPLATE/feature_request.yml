@@ -1,0 +1,34 @@
+name: Feature request / 功能建议
+description: Suggest a new widget, interaction or workflow. / 建议新控件、交互或工作流。
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请说明使用场景与期望结果；若能描述当前的不便之处会更容易判断优先级。
+        Describe the use case and desired result so priority can be judged.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case / 问题或使用场景
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / 建议方案
+      description: What should the extension do instead?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 已考虑的替代方案
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context / 补充信息
+      description: Mockups, examples from other tools, or related widgets.

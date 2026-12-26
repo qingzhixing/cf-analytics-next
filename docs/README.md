@@ -31,7 +31,7 @@
 
 ## 发布说明（`releases/`）
 
-`vX.Y.Z.md`（稳定版，发布工作流直接用作 Release 正文）与 `vX.Y.Z-rc.N.md`（预发布候选）。最新稳定版见 [releases/v1.3.4.md](releases/v1.3.4.md)，当前候选见 [releases/v1.4.0-rc.7.md](releases/v1.4.0-rc.7.md)。
+`vX.Y.Z.md`（稳定版，发布工作流直接用作 Release 正文）与 `vX.Y.Z-rc.N.md`（预发布候选）。最新稳定版见 [releases/v1.4.0.md](releases/v1.4.0.md)，上一稳定版见 [releases/v1.3.4.md](releases/v1.3.4.md)，历史候选见 [releases/v1.4.0-rc.7.md](releases/v1.4.0-rc.7.md)。
 
 ## 其余
 

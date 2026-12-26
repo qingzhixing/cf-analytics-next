@@ -1,0 +1,38 @@
+name: Question
+description: Ask about installation, data interpretation, privacy, or how a feature works.
+title: "[Question] "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For installation and troubleshooting steps, see the [support guide](https://github.com/qingzhixing/cf-analytics-next/blob/main/docs/SUPPORT.md).
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: 1.4.0
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Microsoft Edge
+        - Firefox
+        - Another Chromium browser
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Include the profile URL or handle if the question is about displayed data.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional screenshots or error messages.

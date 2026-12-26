@@ -28,6 +28,21 @@ jobs:
         with:
           node-version: '24'
 
+
+      # Branded Chrome ignores --load-extension, so use Chrome for Testing.
+      - name: Set up Chrome for Testing
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Set up Firefox
+        id: setup-firefox
+        uses: browser-actions/setup-firefox@v1
+        with:
+          firefox-version: latest
+
       - name: Validate tag and manifest version
         id: meta
         env:
@@ -76,7 +91,20 @@ jobs:
         shell: bash
         env:
           E2E_CHROME_ARGS: '--no-sandbox'
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: node scripts/e2e-gallery.mjs
+
+      - name: Run the Firefox end-to-end checks
+        shell: bash
+        env:
+          FIREFOX_PATH: ${{ steps.setup-firefox.outputs.firefox-path }}
+        run: node scripts/e2e-firefox.mjs
+
+      - name: Run the loaded-extension profile smoke test
+        shell: bash
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: node scripts/e2e-profile.mjs --json
 
       - name: Stage extension files and build release archives
         shell: bash

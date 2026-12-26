@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Support guide / 支持说明
+    url: https://github.com/qingzhixing/cf-analytics-next/blob/main/SUPPORT.md
+    about: Read this first for troubleshooting and how to report an issue. / 提交问题前先看排查与反馈说明。

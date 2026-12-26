@@ -16,7 +16,7 @@ const ROOT = resolve(decodeURIComponent(new URL('../..', import.meta.url).pathna
 const PORT = Number(process.env.PORT);
 const OUT_DIR = join(ROOT, 'store', 'assets');
 const DASHBOARD = join(OUT_DIR, 'screenshot-1-dashboard-1280x800.png');
-const VERSION = process.env.PROMO_VERSION || 'v1.3.3';
+const VERSION = process.env.PROMO_VERSION || 'v1.4.0';
 
 const TILES = [
   { id: 'tile-large', name: 'promo-large-1400x560.png', width: 1400, height: 560 },

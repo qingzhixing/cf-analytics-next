@@ -28,17 +28,25 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(manifest.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   assert.equal(manifest.version, '1.4.0');
   assert.equal(manifest.browser_specific_settings.gecko.id, 'cf-analytics-next@qingzhixing.dev');
-  const notes = read('docs/releases/v1.3.4.md');
-  assert.match(notes, /v1\.3\.4/);
-  const candidate = read('docs/releases/v' + manifest.version + '-rc.7.md');
-  assert.match(candidate, /v1\.4\.0-rc\.7/);
-  assert.match(candidate, /prerelease/i);
-  assert.match(candidate, /suspendGridCollisions/);
-  assert.match(candidate, /restoreGridCollisions/);
-  assert.match(candidate, /collideAll/);
-  assert.match(candidate, /ghost|占位快照/i);
-  assert.match(candidate, /cf-drag-origin/);
-  assert.match(candidate, /拖动|drag/i);
+  const notes = read('docs/releases/v1.4.0.md');
+  assert.match(notes, /v1\.4\.0/);
+  assert.match(notes, /GridStack/);
+  assert.match(notes, /保序重力|ordered gravity/i);
+  assert.match(notes, /共享边界|shared boundary/i);
+  assert.match(notes, /占位快照|ghost/i);
+  assert.match(notes, /Firefox e2e|profile smoke|个人主页冒烟/i);
+  assert.match(notes, /GitHub Issues/);
+  const previousNotes = read('docs/releases/v1.3.4.md');
+  assert.match(previousNotes, /v1\.3\.4/);
+  const previousCandidateRc7 = read('docs/releases/v' + manifest.version + '-rc.7.md');
+  assert.match(previousCandidateRc7, /v1\.4\.0-rc\.7/);
+  assert.match(previousCandidateRc7, /prerelease/i);
+  assert.match(previousCandidateRc7, /suspendGridCollisions/);
+  assert.match(previousCandidateRc7, /restoreGridCollisions/);
+  assert.match(previousCandidateRc7, /collideAll/);
+  assert.match(previousCandidateRc7, /ghost|占位快照/i);
+  assert.match(previousCandidateRc7, /cf-drag-origin/);
+  assert.match(previousCandidateRc7, /拖动|drag/i);
   const previousCandidateRc6 = read('docs/releases/v' + manifest.version + '-rc.6.md');
   assert.match(previousCandidateRc6, /v1\.4\.0-rc\.6/);
   assert.match(previousCandidateRc6, /prerelease/i);
@@ -76,22 +84,22 @@ test('manifest version is valid SemVer and has release notes', () => {
   assert.match(previousCandidate, /bar-zoom/);
   assert.match(previousCandidate, /整行滚动|整数行/);
   assert.match(previousCandidate, /编辑条/);
-  assert.match(notes, /IndexedDB|local cache/i);
-  assert.match(notes, /pageContent|布局|卡片/i);
-  assert.match(notes, /v1\.3\.0/);
-  assert.match(notes, /SKIP_AMO_SUBMIT=true/);
-  assert.match(notes, /散点图|scatter/i);
-  assert.match(notes, /自适应单位|ms\/s|B\/KB\/MiB/);
+  assert.match(previousNotes, /IndexedDB|local cache/i);
+  assert.match(previousNotes, /pageContent|布局|卡片/i);
+  assert.match(previousNotes, /v1\.3\.0/);
+  assert.match(previousNotes, /SKIP_AMO_SUBMIT=true/);
+  assert.match(previousNotes, /散点图|scatter/i);
+  assert.match(previousNotes, /自适应单位|ms\/s|B\/KB\/MiB/);
   assert.match(read('docs/releases/v1.3.0.md'), /v1\.3\.0-rc\.1/);
-  assert.match(notes, /v1\.3\.0-rc\.2/);
-  assert.match(notes, /v1\.3\.0-rc\.3/);
-  assert.match(notes, /v1\.3\.0-rc\.4/);
-  assert.match(notes, /等距刻度/);
+  assert.match(previousNotes, /v1\.3\.0-rc\.2/);
+  assert.match(previousNotes, /v1\.3\.0-rc\.3/);
+  assert.match(previousNotes, /v1\.3\.0-rc\.4/);
+  assert.match(previousNotes, /等距刻度/);
   assert.match(read('docs/releases/v1.3.2.md'), /等距刻度/);
   assert.match(read('docs/releases/v1.3.1.md'), /v1\.3\.1/);
-  assert.match(notes, /学习数据导出|Study Data Export/);
-  assert.match(notes, /SKIP_AMO_SUBMIT=true/);
-  assert.match(notes, /正式 GitHub Release/);
+  assert.match(previousNotes, /学习数据导出|Study Data Export/);
+  assert.match(previousNotes, /SKIP_AMO_SUBMIT=true/);
+  assert.match(previousNotes, /正式 GitHub Release/);
   const previous = read('docs/releases/v1.2.0.md');
   assert.match(previous, /v1\.2\.0-rc\.1/);
   assert.match(previous, /v1\.2\.0-rc\.2/);
@@ -141,7 +149,8 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.equal(metadata.version.license, 'MIT');
   for (const locale of ['en-US', 'zh-CN']) {
     assert.match(metadata.version.release_notes[locale], /Codeforces Analytics Next/);
-    assert.match(metadata.version.release_notes[locale], /1\.3\.4/);
+    assert.match(metadata.version.release_notes[locale], /1\.4\.0/);
+    assert.match(metadata.version.release_notes[locale], /GridStack|布局/i);
   }
   const notes = metadata.version.approval_notes;
   assert.ok(notes.length <= 3000, `approval_notes is ${notes.length} chars; AMO allows at most 3000`);
@@ -153,8 +162,10 @@ test('AMO metadata has listing fields and complete reviewer notes', () => {
   assert.match(notes, /verify-html2canvas-patch\.mjs/);
   assert.match(notes, /cf_analytics_settings/);
   assert.match(notes, /not executed at runtime/);
-  assert.match(notes, /cf-analytics-next-1\.3\.4-source\.zip/);
+  assert.match(notes, /cf-analytics-next-1\.4\.0-source\.zip/);
   assert.match(notes, /cf-analytics-next-cache/);
+  assert.match(notes, /233 unit tests/);
+  assert.match(notes, /Firefox/);
 });
 
 test('privacy policy matches actual permissions, storage, and contact', () => {
@@ -179,6 +190,15 @@ test('CI workflow runs unit tests and the offline gallery e2e on every push', ()
   assert.match(workflow, /node scripts\/e2e-gallery\.mjs/);
   assert.match(workflow, /E2E_CHROME_ARGS: '--no-sandbox'/);
   assert.match(workflow, /node --check "\$file"/);
+  assert.match(workflow, /browser-actions\/setup-chrome@v2/);
+  assert.match(workflow, /chrome-version: stable/);
+  assert.match(workflow, /browser-actions\/setup-firefox@v1/);
+  assert.match(workflow, /firefox-version: latest/);
+  assert.match(workflow, /node scripts\/e2e-firefox\.mjs/);
+  assert.match(workflow, /node scripts\/e2e-profile\.mjs --json/);
+  assert.match(workflow, /FIREFOX_PATH: \$\{\{ steps\.setup-firefox\.outputs\.firefox-path \}\}/);
+  assert.match(workflow, /CHROME_PATH: \$\{\{ steps\.setup-chrome\.outputs\.chrome-path \}\}/);
+  assert.match(workflow, /PROFILE_SMOKE_SCREENSHOT: artifacts\/profile-smoke\.png/);
   const gallery = read('scripts/e2e-gallery.mjs');
   assert.match(gallery, /process\.env\.E2E_CHROME_ARGS/);
   assert.match(gallery, /process\.env\.CHROME_PATH/);
@@ -191,6 +211,10 @@ test('release workflow validates version, submits stable releases to AMO unless 
   assert.match(workflow, /secrets\.AMO_API_SECRET/);
   assert.match(workflow, /node --test tests\/\*\.test\.mjs/);
   assert.match(workflow, /node scripts\/e2e-gallery\.mjs/, 'release build must run the offline gallery e2e before publishing');
+  assert.match(workflow, /browser-actions\/setup-chrome@v2/, 'release build must use Chrome for Testing that loads unpacked extensions');
+  assert.match(workflow, /browser-actions\/setup-firefox@v1/);
+  assert.match(workflow, /node scripts\/e2e-firefox\.mjs/);
+  assert.match(workflow, /node scripts\/e2e-profile\.mjs --json/);
   assert.match(workflow, /cp -R manifest\.json content\.js popup\.html popup\.js src lib icons _locales dist\/extension\//);
   assert.match(workflow, /web-ext@10\.10\.0 lint --source-dir dist\/extension/);
   assert.match(workflow, /web-ext@10\.10\.0 sign/);
@@ -358,7 +382,7 @@ test('branding is renamed across runtime files and export filenames', () => {
     'content.js', 'popup.js', 'src/analytics.js', 'src/cache.js', 'src/settings.js', 'src/periods.js', 'src/mle.js', 'src/contest.js', 'src/chart-catalog.js', 'src/theme.js', 'src/download.js',
     'src/i18n.js', 'src/format.js', 'src/chart-axis.js', 'src/growth-rating-series.js', 'src/chart-entries.js', 'src/widget-previews.js', 'src/data-export.js', 'src/settings-modal.js', 'src/data-export-modal.js', 'src/library-modal.js', 'src/chart-lifecycle.js',
     'src/export-stage.js', 'src/layout-grid.js', 'src/layout-editor.js', 'src/bar-zoom.js',
-    'scripts/amo-sync-policy.mjs', 'scripts/e2e-firefox.mjs', 'privacy-policy.md',
+    'scripts/amo-sync-policy.mjs', 'scripts/e2e-firefox.mjs', 'scripts/e2e-profile.mjs', 'SUPPORT.md', 'privacy-policy.md',
   ];
   for (const file of currentFiles) {
     assert.doesNotMatch(
@@ -367,6 +391,28 @@ test('branding is renamed across runtime files and export filenames', () => {
       file,
     );
   }
+});
+
+test('feedback channel is documented with issue forms and support guidance', () => {
+  const readme = read('README.md');
+  assert.match(readme, /SUPPORT\.md/);
+  assert.match(readme, /github\.com\/qingzhixing\/cf-analytics-next\/issues/);
+  const support = read('SUPPORT.md');
+  assert.match(support, /github\.com\/qingzhixing\/cf-analytics-next\/issues/);
+  assert.match(support, /bug_report\.yml/);
+  assert.match(support, /feature_request\.yml/);
+  assert.match(support, /Report a vulnerability/);
+  assert.doesNotMatch(support, /password is required/i);
+  const bug = read('.github/ISSUE_TEMPLATE/bug_report.yml');
+  assert.match(bug, /name: Bug report/);
+  assert.match(bug, /labels:\s*\n\s+- bug/);
+  assert.match(bug, /id: browser/);
+  assert.match(bug, /id: steps/);
+  const feature = read('.github/ISSUE_TEMPLATE/feature_request.yml');
+  assert.match(feature, /name: Feature request/);
+  assert.match(feature, /labels:\s*\n\s+- enhancement/);
+  const config = read('.github/ISSUE_TEMPLATE/config.yml');
+  assert.match(config, /SUPPORT\.md/);
 });
 
 test('fork attribution and multi-store release materials are documented', () => {
