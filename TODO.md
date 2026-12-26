@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.4`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.5`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -12,7 +12,14 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，10/10）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，12/12）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，11/11）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，13/13）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，共享边界分组联动缩放）
+
+- 按 rc.4 用户反馈把共享分隔条从“逐对调整”改为“同一共享边界成组调整”：`layoutSplitterGroups()` 按轴向与边界坐标分组，左右/上下相邻且重叠 ≥24px 的卡片构成相邻边，用邻接表求连通分量；同组左侧/上侧卡片与右侧/下侧卡片一起移动边界，`data-cf-split-first` / `data-cf-split-second` 以空格分隔多个 id（单卡仍与旧值一致）。
+- 组内偏移由 `src/layout-grid.js` 新增的 `snapSplitWidthOffset()` / `snapSplitHeightOffset()` 吸附：按组内所有卡片的最小尺寸计算允许偏移范围，在范围内取最近的宽度/高度预设（平局取较小档），无预设时钳制取整；拖动时先缩小一侧再扩大另一侧，松手通过 `commitGridLayout(ids)` 固定整组并执行保序重力、延迟重绘组内卡片与重算分隔条。
+- 单测 232/232（新组偏移吸附用例 + `theme` 分组接线断言）；Chrome e2e 13/13、Firefox e2e 11/11（新增“上二下一布局拖动共享纵向边界，上方两张同步增高、下方整宽缩小、其他卡片不变、取消恢复、确认前不落盘”）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过；Chrome headless 打开 `dev/widget-gallery.html` 目视确认分组纵向分隔条横跨上方两张卡片与下方整宽卡片之间。
+- 本批改动以 `v1.4.0-rc.5` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，保序重力）
 

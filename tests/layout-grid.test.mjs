@@ -179,6 +179,17 @@ test('shared split height keeps both sides above minimum and snaps to height pre
   assert.equal(grid.snapSplitHeight(12, 20, 12, 12), null, 'no split can satisfy both minimums');
 });
 
+test('shared split offsets snap a group delta within every card minimum', () => {
+  assert.equal(typeof grid.snapSplitWidthOffset, 'function');
+  assert.equal(typeof grid.snapSplitHeightOffset, 'function');
+  assert.equal(grid.snapSplitWidthOffset(0.6, 3, -1, 1), 1, 'width offset snaps to the next column preset');
+  assert.equal(grid.snapSplitWidthOffset(-0.6, 3, -1, 1), -1);
+  assert.equal(grid.snapSplitWidthOffset(3, 3, -1, 1), 1, 'width offset clamps to the group limit');
+  assert.equal(grid.snapSplitHeightOffset(1, 21, -2, 5), 0, 'Height ties prefer the smaller preset');
+  assert.equal(grid.snapSplitHeightOffset(3, 21, -2, 5), 2);
+  assert.equal(grid.snapSplitHeightOffset(0, 21, 4, 2), null, 'an empty group range cannot be split');
+  assert.equal(grid.snapSplitHeightOffset(0, 12, 0, 0), 0, 'fallback stays inside a range with no preset');
+});
 test('ordered gravity packs nodes upward without crossing cards above them', () => {
   assert.equal(typeof grid.settleOrderedNodes, 'function');
   const nodes = [

@@ -92,7 +92,8 @@
     window.CFGalleryTest = {
         mount: mountAll,
         showAll: function () { return globalThis.CFWidgetGallery.showAll(); },
-        resetLayout: function () { return globalThis.CFWidgetGallery.resetLayout(); }
+        resetLayout: function () { return globalThis.CFWidgetGallery.resetLayout(); },
+        applyLayout: function (layout) { return globalThis.CFWidgetGallery.applyLayout(layout); }
     };
 
     if (document.readyState === 'loading') {

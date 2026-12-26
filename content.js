@@ -914,9 +914,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         return null;
     }
 
-    function layoutSplitterPairs(dashboard) {
+    function layoutSplitterGroups(dashboard) {
         const entries = collectGridCardEntries(dashboard);
-        const pairs = [];
+        const buckets = new Map();
         for (let i = 0; i < entries.length; i += 1) {
             for (let j = i + 1; j < entries.length; j += 1) {
                 const a = entries[i];
@@ -929,9 +929,10 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                     const top = Math.max(left.rect.top, right.rect.top);
                     const bottom = Math.min(left.rect.bottom, right.rect.bottom);
                     if (bottom - top < 24) continue;
-                    const total = left.node.w + right.node.w;
-                    if (layoutGrid.snapSplitWidth(left.node.w, total, left.min.w, right.min.w) === null) continue;
-                    pairs.push({ axis: 'x', first: left, second: right });
+                    const boundary = left.node.x + left.node.w;
+                    const key = 'x:' + boundary;
+                    if (!buckets.has(key)) buckets.set(key, { axis: 'x', boundary: boundary, edges: [] });
+                    buckets.get(key).edges.push({ first: left, second: right });
                     continue;
                 }
                 let topEntry = null;
@@ -942,13 +943,103 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                     const leftEdge = Math.max(topEntry.rect.left, bottomEntry.rect.left);
                     const rightEdge = Math.min(topEntry.rect.right, bottomEntry.rect.right);
                     if (rightEdge - leftEdge < 24) continue;
-                    const total = topEntry.node.h + bottomEntry.node.h;
-                    if (layoutGrid.snapSplitHeight(topEntry.node.h, total, topEntry.min.h, bottomEntry.min.h) === null) continue;
-                    pairs.push({ axis: 'y', first: topEntry, second: bottomEntry });
+                    const boundary = topEntry.node.y + topEntry.node.h;
+                    const key = 'y:' + boundary;
+                    if (!buckets.has(key)) buckets.set(key, { axis: 'y', boundary: boundary, edges: [] });
+                    buckets.get(key).edges.push({ first: topEntry, second: bottomEntry });
                 }
             }
         }
-        return pairs;
+        const groups = [];
+        buckets.forEach(function (bucket) {
+            const adjacency = new Map();
+            bucket.edges.forEach(function (edge) {
+                [edge.first.id, edge.second.id].forEach(function (id) {
+                    if (!adjacency.has(id)) adjacency.set(id, []);
+                    adjacency.get(id).push(edge);
+                });
+            });
+            const seen = new Set();
+            bucket.edges.forEach(function (startEdge) {
+                if (seen.has(startEdge)) return;
+                const queue = [startEdge];
+                seen.add(startEdge);
+                const firstMap = new Map();
+                const secondMap = new Map();
+                while (queue.length) {
+                    const edge = queue.shift();
+                    firstMap.set(edge.first.id, edge.first);
+                    secondMap.set(edge.second.id, edge.second);
+                    [edge.first.id, edge.second.id].forEach(function (id) {
+                        (adjacency.get(id) || []).forEach(function (next) {
+                            if (seen.has(next)) return;
+                            seen.add(next);
+                            queue.push(next);
+                        });
+                    });
+                }
+                const sortEntries = function (map) {
+                    return Array.from(map.values()).sort(function (a, b) {
+                        return a.node.y - b.node.y || a.node.x - b.node.x || a.id.localeCompare(b.id);
+                    });
+                };
+                const first = sortEntries(firstMap);
+                const second = sortEntries(secondMap);
+                let minDelta = 0;
+                let maxDelta = 0;
+                if (bucket.axis === 'x') {
+                    let initialized = false;
+                    first.forEach(function (entry) {
+                        const low = entry.min.w - entry.node.w;
+                        minDelta = initialized ? Math.max(minDelta, low) : low;
+                        initialized = true;
+                    });
+                    second.forEach(function (entry, index) {
+                        const high = entry.node.w - entry.min.w;
+                        maxDelta = index === 0 ? high : Math.min(maxDelta, high);
+                    });
+                } else {
+                    let initialized = false;
+                    first.forEach(function (entry) {
+                        const low = entry.min.h - entry.node.h;
+                        minDelta = initialized ? Math.max(minDelta, low) : low;
+                        initialized = true;
+                    });
+                    second.forEach(function (entry, index) {
+                        const high = entry.node.h - entry.min.h;
+                        maxDelta = index === 0 ? high : Math.min(maxDelta, high);
+                    });
+                }
+                if (maxDelta < minDelta) return;
+                groups.push({
+                    axis: bucket.axis,
+                    first: first,
+                    second: second,
+                    firstIds: first.map(function (entry) { return entry.id; }),
+                    secondIds: second.map(function (entry) { return entry.id; }),
+                    minDelta: minDelta,
+                    maxDelta: maxDelta
+                });
+            });
+        });
+        return groups;
+    }
+
+    function unionEntryRects(entries) {
+        if (!entries || !entries.length) return null;
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (let i = 0; i < entries.length; i += 1) {
+            const rect = entries[i] && entries[i].rect;
+            if (!rect) return null;
+            if (rect.left < left) left = rect.left;
+            if (rect.top < top) top = rect.top;
+            if (rect.right > right) right = rect.right;
+            if (rect.bottom > bottom) bottom = rect.bottom;
+        }
+        return { left: left, top: top, right: right, bottom: bottom };
     }
 
     function positionLayoutSplitter(el, axis, firstRect, secondRect, dashboardRect) {
@@ -1018,55 +1109,75 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const outLayer = layer || getSplitLayer(dashboard, true);
         outLayer.innerHTML = '';
         outLayer.classList.remove('cf-split-dragging');
-        const pairs = layoutSplitterPairs(dashboard);
+        const groups = layoutSplitterGroups(dashboard);
         const dashboardRect = dashboard.getBoundingClientRect();
-        for (let i = 0; i < pairs.length; i += 1) {
-            const pair = pairs[i];
+        for (let i = 0; i < groups.length; i += 1) {
+            const group = groups[i];
             const el = document.createElement('div');
-            el.className = 'cf-splitter cf-splitter-' + pair.axis;
-            el.setAttribute('data-cf-split-axis', pair.axis);
-            el.setAttribute('data-cf-split-first', pair.first.id);
-            el.setAttribute('data-cf-split-second', pair.second.id);
-            el.addEventListener('pointerdown', (function (p) {
-                return function (event) { beginLayoutSplitterDrag(event, p.axis, p.first.id, p.second.id); };
-            })(pair));
-            positionLayoutSplitter(el, pair.axis, pair.first.rect, pair.second.rect, dashboardRect);
+            el.className = 'cf-splitter cf-splitter-' + group.axis;
+            el.setAttribute('data-cf-split-axis', group.axis);
+            el.setAttribute('data-cf-split-first', group.firstIds.join(' '));
+            el.setAttribute('data-cf-split-second', group.secondIds.join(' '));
+            el.addEventListener('pointerdown', (function (g) {
+                return function (event) { beginLayoutSplitterDrag(event, g.axis, g.firstIds, g.secondIds); };
+            })(group));
+            positionLayoutSplitter(el, group.axis, unionEntryRects(group.first), unionEntryRects(group.second), dashboardRect);
             outLayer.appendChild(el);
         }
     }
 
-    function beginLayoutSplitterDrag(event, axis, firstId, secondId) {
+    function beginLayoutSplitterDrag(event, axis, firstIds, secondIds) {
         if (!layoutEditing || renderStage || progressActive) return;
         if (event.button !== undefined && event.button !== 0) return;
         const dashboard = getDashboardEl();
         const grid = getDashboardGrid(dashboard);
         if (!dashboard || !grid) return;
-        const first = findGridCardEntry(dashboard, firstId);
-        const second = findGridCardEntry(dashboard, secondId);
-        if (!first || !second) return;
+        const firstKeyIds = (Array.isArray(firstIds) ? firstIds : [firstIds]).map(String);
+        const secondKeyIds = (Array.isArray(secondIds) ? secondIds : [secondIds]).map(String);
+        const firstEntries = firstKeyIds.map(function (id) { return findGridCardEntry(dashboard, id); });
+        const secondEntries = secondKeyIds.map(function (id) { return findGridCardEntry(dashboard, id); });
+        if (!firstEntries.length || !secondEntries.length) return;
+        if (firstEntries.some(function (entry) { return !entry; }) || secondEntries.some(function (entry) { return !entry; })) return;
+        const firstRef = firstEntries[0];
+        const secondRef = secondEntries[0];
         let pitch = 0;
         if (axis === 'x') {
-            const columns = second.node.x - first.node.x;
-            if (columns > 0) pitch = (second.rect.left - first.rect.left) / columns;
+            const columns = secondRef.node.x - firstRef.node.x;
+            if (columns > 0) pitch = (secondRef.rect.left - firstRef.rect.left) / columns;
         } else {
-            const rows = second.node.y - first.node.y;
-            if (rows > 0) pitch = (second.rect.top - first.rect.top) / rows;
+            const rows = secondRef.node.y - firstRef.node.y;
+            if (rows > 0) pitch = (secondRef.rect.top - firstRef.rect.top) / rows;
         }
         if (!(pitch > 0)) return;
+        let minDelta = -Infinity;
+        firstEntries.forEach(function (entry) {
+            const low = axis === 'x' ? entry.min.w - entry.node.w : entry.min.h - entry.node.h;
+            if (low > minDelta) minDelta = low;
+        });
+        let maxDelta = Infinity;
+        secondEntries.forEach(function (entry) {
+            const high = axis === 'x' ? entry.node.w - entry.min.w : entry.node.h - entry.min.h;
+            if (high < maxDelta) maxDelta = high;
+        });
+        if (!Number.isFinite(minDelta)) minDelta = 0;
+        if (!Number.isFinite(maxDelta)) maxDelta = 0;
+        if (maxDelta < minDelta) return;
+        const toOrig = function (entry) {
+            return { id: entry.id, x: entry.node.x, y: entry.node.y, w: entry.node.w, h: entry.node.h };
+        };
         event.preventDefault();
         event.stopPropagation();
         const splitEl = event.currentTarget || (event.target && event.target.closest ? event.target.closest('.cf-splitter') : null);
         const layer = getSplitLayer(dashboard, false);
-        const total = axis === 'x' ? first.node.w + second.node.w : first.node.h + second.node.h;
         layoutSplitterDrag = {
             axis: axis,
-            firstId: first.id,
-            secondId: second.id,
-            firstMin: first.min,
-            secondMin: second.min,
-            firstOrig: { x: first.node.x, y: first.node.y, w: first.node.w, h: first.node.h },
-            secondOrig: { x: second.node.x, y: second.node.y, w: second.node.w, h: second.node.h },
-            total: total,
+            firstIds: firstKeyIds,
+            secondIds: secondKeyIds,
+            firstOrig: firstEntries.map(toOrig),
+            secondOrig: secondEntries.map(toOrig),
+            minDelta: minDelta,
+            maxDelta: maxDelta,
+            baseSize: axis === 'x' ? firstRef.node.w : firstRef.node.h,
             startX: event.clientX,
             startY: event.clientY,
             pitch: pitch,
@@ -1091,50 +1202,60 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const dashboard = getDashboardEl();
         const grid = getDashboardGrid(dashboard);
         if (!dashboard || !grid) return;
-        const first = findGridCardEntry(dashboard, drag.firstId);
-        const second = findGridCardEntry(dashboard, drag.secondId);
-        if (!first || !second) return;
-        let changed = false;
-        if (drag.axis === 'x') {
-            const rawLeft = drag.firstOrig.w + (event.clientX - drag.startX) / drag.pitch;
-            const nextLeftW = layoutGrid.snapSplitWidth(rawLeft, drag.total, drag.firstMin.w, drag.secondMin.w);
-            if (nextLeftW === null) return;
-            const nextSecond = { x: drag.firstOrig.x + nextLeftW, w: drag.total - nextLeftW };
-            if (nextLeftW !== first.node.w || nextSecond.x !== second.node.x || nextSecond.w !== second.node.w) {
-                if (nextLeftW < first.node.w) {
-                    grid.update(first.item, { w: nextLeftW });
-                    grid.update(second.item, nextSecond);
-                } else {
-                    grid.update(second.item, nextSecond);
-                    grid.update(first.item, { w: nextLeftW });
-                }
-                changed = true;
+        const rawDelta = drag.axis === 'x'
+            ? (event.clientX - drag.startX) / drag.pitch
+            : (event.clientY - drag.startY) / drag.pitch;
+        const delta = drag.axis === 'x'
+            ? layoutGrid.snapSplitWidthOffset(rawDelta, drag.baseSize, drag.minDelta, drag.maxDelta)
+            : layoutGrid.snapSplitHeightOffset(rawDelta, drag.baseSize, drag.minDelta, drag.maxDelta);
+        if (delta === null) return;
+        const resolveTargets = function (origList, buildTarget) {
+            const list = [];
+            for (let i = 0; i < origList.length; i += 1) {
+                const entry = findGridCardEntry(dashboard, origList[i].id);
+                if (!entry) return null;
+                list.push({ entry: entry, target: buildTarget(origList[i]) });
             }
+            return list;
+        };
+        const firstTargets = resolveTargets(drag.firstOrig, function (orig) {
+            return drag.axis === 'x' ? { w: orig.w + delta } : { h: orig.h + delta };
+        });
+        const secondTargets = resolveTargets(drag.secondOrig, function (orig) {
+            return drag.axis === 'x' ? { x: orig.x + delta, w: orig.w - delta } : { y: orig.y + delta, h: orig.h - delta };
+        });
+        if (!firstTargets || !secondTargets) return;
+        const targetDiffers = function (item) {
+            const keys = Object.keys(item.target);
+            for (let i = 0; i < keys.length; i += 1) {
+                if (item.entry.node[keys[i]] !== item.target[keys[i]]) return true;
+            }
+            return false;
+        };
+        if (!firstTargets.some(targetDiffers) && !secondTargets.some(targetDiffers)) return;
+        const applyTargets = function (items) {
+            items.forEach(function (item) {
+                const entry = item.entry;
+                const target = item.target;
+                grid.update(entry.item, target);
+            });
+        };
+        if (delta < 0) {
+            applyTargets(firstTargets);
+            applyTargets(secondTargets);
         } else {
-            const rawTop = drag.firstOrig.h + (event.clientY - drag.startY) / drag.pitch;
-            const nextTopH = layoutGrid.snapSplitHeight(rawTop, drag.total, drag.firstMin.h, drag.secondMin.h);
-            if (nextTopH === null) return;
-            const nextSecond = { y: drag.firstOrig.y + nextTopH, h: drag.total - nextTopH };
-            if (nextTopH !== first.node.h || nextSecond.y !== second.node.y || nextSecond.h !== second.node.h) {
-                if (nextTopH < first.node.h) {
-                    grid.update(first.item, { h: nextTopH });
-                    grid.update(second.item, nextSecond);
-                } else {
-                    grid.update(second.item, nextSecond);
-                    grid.update(first.item, { h: nextTopH });
-                }
-                changed = true;
-            }
+            applyTargets(secondTargets);
+            applyTargets(firstTargets);
         }
-        if (!changed) return;
         drag.changed = true;
-        const firstAfter = findGridCardEntry(dashboard, drag.firstId);
-        const secondAfter = findGridCardEntry(dashboard, drag.secondId);
-        if (firstAfter && secondAfter) {
-            positionLayoutSplitter(drag.splitEl, drag.axis, firstAfter.rect, secondAfter.rect, dashboard.getBoundingClientRect());
+        const firstAfter = drag.firstIds.map(function (id) { return findGridCardEntry(dashboard, id); });
+        const secondAfter = drag.secondIds.map(function (id) { return findGridCardEntry(dashboard, id); });
+        if (firstAfter.every(Boolean) && secondAfter.every(Boolean)) {
+            positionLayoutSplitter(drag.splitEl, drag.axis, unionEntryRects(firstAfter), unionEntryRects(secondAfter), dashboard.getBoundingClientRect());
+            firstAfter.concat(secondAfter).forEach(function (entry) {
+                scheduleLiveChartResize(entry.item);
+            });
         }
-        scheduleLiveChartResize(first.item);
-        scheduleLiveChartResize(second.item);
     }
 
     function handleLayoutSplitterEnd(event) {
@@ -1158,9 +1279,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (layer) layer.classList.remove('cf-split-dragging');
         const grid = getDashboardGrid(dashboard);
         if (drag.changed && grid) {
-            commitGridLayout([drag.firstId, drag.secondId]);
-            const ids = [drag.firstId, drag.secondId];
-            // GridStack 在指针事件回调返回后还会清理拖拽样式，推迟重绘两张卡。
+            const ids = drag.firstIds.concat(drag.secondIds);
+            commitGridLayout(ids);
+            // GridStack 在指针事件回调返回后还会清理拖拽样式，推迟重绘组内卡片。
             setTimeout(function () {
                 if (!currentAnalytics || !currentSubmissions || progressActive) return;
                 const currentDashboard = getDashboardEl();
@@ -4279,6 +4400,11 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             },
             resetLayout: async function () {
                 widgetLayout = buildDefaultWidgetLayout();
+                persistWidgetLayout();
+                await redrawCurrent();
+            },
+            applyLayout: async function (entries) {
+                widgetLayout = (Array.isArray(entries) ? entries : []).map(function (entry) { return Object.assign({}, entry); });
                 persistWidgetLayout();
                 await redrawCurrent();
             }

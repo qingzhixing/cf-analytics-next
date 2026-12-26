@@ -686,6 +686,50 @@ checks.push({ name: 'shrinking a full-width widget packs lower widgets upward in
   const cancelled = await readSettings(session);
   assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after gravity packing changed settings');
 }});
+checks.push({ name: 'shared boundary resizes a grouped set of touching cards together', fn: async (session) => {
+  const groupedLayout = [
+    { id: 'tagsChartBar', width: 'half', x: 0, y: 0, w: 3, h: 21 },
+    { id: 'weaknessChartBar', width: 'half', x: 3, y: 0, w: 3, h: 21 },
+    { id: 'speedChartHBar', width: 'full', x: 0, y: 21, w: 6, h: 21 },
+    { id: 'speedChartVBar', width: 'full', x: 0, y: 42, w: 6, h: 21 },
+  ];
+  await session.evaluate('window.CFGalleryTest.applyLayout(' + JSON.stringify(groupedLayout) + ')');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === 4', 'grouped splitter layout applied');
+  const initial = await waitForGridNodes(session, (nodes) => nodes.tagsChartBar && nodes.tagsChartBar.h === 21 && nodes.weaknessChartBar && nodes.weaknessChartBar.h === 21 && nodes.speedChartHBar && nodes.speedChartHBar.y === 21, 'grouped splitter layout geometry');
+  await waitForExpression(session, 'JSON.parse(window.localStorage.getItem("cf_analytics_settings")).widgetLayout.length === 4', 'grouped splitter settings saved');
+  const baseline = await readSettings(session);
+  const baselineJson = JSON.stringify(baseline.widgetLayout);
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 4', 'edit mode for grouped splitter');
+  const groupedSelector = '.cf-splitter-y[data-cf-split-first="tagsChartBar weaknessChartBar"][data-cf-split-second="speedChartHBar"]';
+  await waitForExpression(session, '!!document.querySelector(' + JSON.stringify(groupedSelector) + ')', 'single grouped y splitter rendered');
+  const yCount = await session.evaluate('document.querySelectorAll(".cf-splitter-y").length');
+  assert(yCount === 2, 'expected one grouped y splitter plus the lower pair, got ' + yCount);
+  await session.evaluate('document.querySelector(' + JSON.stringify(groupedSelector) + ').scrollIntoView({ block: "center" })');
+  await delay(150);
+  const center = await session.evaluate('(() => { const el = document.querySelector(' + JSON.stringify(groupedSelector) + '); if (!el) return null; const rect = el.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }; })()');
+  assert(center, 'missing grouped y splitter');
+  await mouseDrag(session, center, { x: center.x, y: center.y + 60 });
+  const split = await waitForGridNodes(session, (nodes) => nodes.tagsChartBar && nodes.weaknessChartBar && nodes.speedChartHBar && nodes.tagsChartBar.h > initial.tagsChartBar.h && nodes.weaknessChartBar.h === nodes.tagsChartBar.h && nodes.speedChartHBar.y === nodes.tagsChartBar.y + nodes.tagsChartBar.h && nodes.speedChartHBar.h < initial.speedChartHBar.h, 'grouped y splitter grows both top cards and shrinks bottom');
+  const delta = split.tagsChartBar.h - initial.tagsChartBar.h;
+  assert(delta > 0, 'grouped y splitter did not move');
+  assert(split.weaknessChartBar.h === initial.weaknessChartBar.h + delta, 'top right widget did not share the height delta');
+  assert(split.speedChartHBar.h === initial.speedChartHBar.h - delta, 'bottom widget did not give up the same delta');
+  assert(split.speedChartHBar.y + split.speedChartHBar.h === initial.speedChartHBar.y + initial.speedChartHBar.h, 'grouped splitter changed the bottom edge');
+  assert(split.tagsChartBar.x === initial.tagsChartBar.x && split.tagsChartBar.w === initial.tagsChartBar.w && split.weaknessChartBar.x === initial.weaknessChartBar.x && split.weaknessChartBar.w === initial.weaknessChartBar.w, 'grouped y splitter changed columns');
+  assertNodesUnchanged(initial, split, ['tagsChartBar', 'weaknessChartBar', 'speedChartHBar'], 'grouped y splitter moved other widgets');
+  const pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'grouped splitter leaked to settings before Done');
+  await session.evaluate(sel('#cf-layout-cancel') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after grouped cancel');
+  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard static after grouped cancel');
+  const restored = await waitForGridNodes(session, (nodes) => nodes.tagsChartBar && nodes.tagsChartBar.h === initial.tagsChartBar.h && nodes.weaknessChartBar && nodes.weaknessChartBar.h === initial.weaknessChartBar.h && nodes.speedChartHBar && nodes.speedChartHBar.y === initial.speedChartHBar.y, 'cancel restores grouped splitter geometry');
+  assertNodesUnchanged(initial, restored, [], 'cancel did not restore grouped splitter geometry');
+  const cancelled = await readSettings(session);
+  assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'grouped cancel changed settings');
+  await session.evaluate('window.CFGalleryTest.showAll()');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + WIDGET_COUNT, 'all widgets restored after grouped splitter');
+}});
 checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
   await session.evaluate(sel('#cf-edit-btn') + '.click()');
   await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');

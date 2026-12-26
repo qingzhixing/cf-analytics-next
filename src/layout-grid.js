@@ -101,6 +101,34 @@
         );
     }
 
+    // 分组共享边界按“相对原边界的偏移”调整：所有同侧卡片同步加/减同一偏移。
+    function snapSplitOffset(rawOffset, baseSize, minimumOffset, maximumOffset, presets) {
+        const base = Number(baseSize);
+        const lowOffset = Math.ceil(Number(minimumOffset));
+        const highOffset = Math.floor(Number(maximumOffset));
+        if (!Number.isFinite(base) || !Number.isFinite(lowOffset) || !Number.isFinite(highOffset)) return null;
+        const low = base + lowOffset;
+        const high = base + highOffset;
+        if (low < 1 || high < low) return null;
+        const raw = Number.isFinite(Number(rawOffset)) ? base + Number(rawOffset) : low;
+        let best = null;
+        for (let i = 0; i < presets.length; i += 1) {
+            const candidate = presets[i];
+            if (candidate < low || candidate > high) continue;
+            if (best === null || Math.abs(raw - candidate) < Math.abs(raw - best)) best = candidate;
+        }
+        if (best === null) best = clamp(Math.round(raw), low, high);
+        return best - base;
+    }
+
+    function snapSplitWidthOffset(rawOffset, baseWidth, minimumOffset, maximumOffset) {
+        return snapSplitOffset(rawOffset, baseWidth, minimumOffset, maximumOffset, WIDTH_PRESETS);
+    }
+
+    function snapSplitHeightOffset(rawOffset, baseHeight, minimumOffset, maximumOffset) {
+        return snapSplitOffset(rawOffset, baseHeight, minimumOffset, maximumOffset, HEIGHT_PRESET_ROWS);
+    }
+
     function clamp(value, min, max) {
         return Math.min(Math.max(value, min), max);
     }
@@ -297,6 +325,8 @@
         snapHeightRows: snapHeightRows,
         snapSplitWidth: snapSplitWidth,
         snapSplitHeight: snapSplitHeight,
+        snapSplitWidthOffset: snapSplitWidthOffset,
+        snapSplitHeightOffset: snapSplitHeightOffset,
         minSizeFor: minSizeFor,
         materialize: materialize,
         settleOrderedNodes: settleOrderedNodes,
