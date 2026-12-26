@@ -639,6 +639,43 @@ checks.push({ name: 'shrinking a widget keeps neighbors in place and shared spli
   assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after splitter drag changed settings');
 }});
 
+checks.push({ name: 'shrinking a full-width widget packs lower widgets upward in order', fn: async (session) => {
+  const baseline = await readSettings(session);
+  const baselineJson = JSON.stringify(baseline.widgetLayout);
+  const initial = await session.evaluate(GRID_NODES_EXPRESSION);
+  assert(initial.speedChartHBar && initial.speedChartVBar && initial.speedChartHBar.w === 6 && initial.speedChartHBar.x === 0, 'gravity test widgets missing');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit mode for gravity check');
+  await session.evaluate('document.querySelector("[data-cf-widget-id=speedChartHBar]").scrollIntoView({ block: "start" })');
+  await delay(150);
+  const south = await session.evaluate(handleCenterExpression('speedChartHBar', 's'));
+  assert(south, 'missing south handle for gravity check');
+  await mouseDrag(session, south, { x: south.x, y: south.y - 110 });
+  const settled = await waitForGridNodes(session, (nodes) => nodes.speedChartHBar && nodes.speedChartVBar && nodes.speedChartHBar.h < initial.speedChartHBar.h && nodes.speedChartVBar.y === nodes.speedChartHBar.y + nodes.speedChartHBar.h, 'shrink packs lower widgets upward');
+  const delta = initial.speedChartHBar.h - settled.speedChartHBar.h;
+  assert(delta > 0, 'gravity check height did not shrink');
+  assert(settled.speedChartHBar.w === initial.speedChartHBar.w && settled.speedChartHBar.y === initial.speedChartHBar.y, 'fixed widget changed geometry while packing');
+  const topEdge = initial.speedChartHBar.y + initial.speedChartHBar.h;
+  Object.keys(initial).forEach((id) => {
+    const before = initial[id];
+    const after = settled[id];
+    if (id === 'speedChartHBar' || !before || !after) return;
+    if (before.y >= topEdge) {
+      assert(after.y === before.y - delta, id + ' did not pack upward by ' + delta + ': ' + after.y);
+      assert(after.x === before.x && after.w === before.w && after.h === before.h, id + ' changed size or column while packing: ' + JSON.stringify(after));
+    } else {
+      assert(after.x === before.x && after.y === before.y && after.w === before.w && after.h === before.h, id + ' above the shrunk widget moved: ' + JSON.stringify(after));
+    }
+  });
+  const pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'gravity packing leaked to settings before Done');
+  await session.evaluate(sel('#cf-layout-cancel') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after gravity cancel');
+  const restored = await waitForGridNodes(session, (nodes) => nodes.speedChartHBar && nodes.speedChartHBar.h === initial.speedChartHBar.h && nodes.speedChartVBar && nodes.speedChartVBar.y === initial.speedChartVBar.y, 'cancel restores gravity geometry');
+  assertNodesUnchanged(initial, restored, [], 'cancel did not restore geometry after gravity packing');
+  const cancelled = await readSettings(session);
+  assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after gravity packing changed settings');
+}});
 checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
   await session.evaluate(sel('#cf-edit-btn') + '.click()');
   await waitForExpression(session, '!!' + sel('#cf-library-btn'), 'edit toolbar');

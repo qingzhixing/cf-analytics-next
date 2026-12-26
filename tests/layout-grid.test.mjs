@@ -178,3 +178,57 @@ test('shared split height keeps both sides above minimum and snaps to height pre
   assert.equal(grid.snapSplitHeight(12, 24, 12, 12), 12, 'fallback stays within minimums when no preset fits');
   assert.equal(grid.snapSplitHeight(12, 20, 12, 12), null, 'no split can satisfy both minimums');
 });
+
+test('ordered gravity packs nodes upward without crossing cards above them', () => {
+  assert.equal(typeof grid.settleOrderedNodes, 'function');
+  const nodes = [
+    { id: 'top', x: 0, y: 4, w: 2, h: 4 },
+    { id: 'middle', x: 3, y: 16, w: 3, h: 4 },
+    { id: 'bottom', x: 0, y: 30, w: 2, h: 4 },
+  ];
+  assert.deepEqual(grid.settleOrderedNodes(nodes), [
+    { id: 'top', y: 0 },
+    { id: 'middle', y: 4 },
+    { id: 'bottom', y: 8 },
+  ]);
+});
+
+test('ordered gravity does not let a small card leap over a wide card above it', () => {
+  const nodes = [
+    { id: 'wide', x: 2, y: 0, w: 4, h: 6 },
+    { id: 'small', x: 0, y: 12, w: 2, h: 4 },
+  ];
+  assert.deepEqual(grid.settleOrderedNodes(nodes), [
+    { id: 'wide', y: 0 },
+    { id: 'small', y: 6 },
+  ]);
+});
+
+test('ordered gravity keeps side-by-side staggered cards free to rise while fixed cards stay put', () => {
+  const nodes = [
+    { id: 'left', x: 0, y: 0, w: 2, h: 10 },
+    { id: 'right', x: 3, y: 5, w: 3, h: 4 },
+    { id: 'pinned', x: 0, y: 20, w: 2, h: 4 },
+  ];
+  assert.deepEqual(grid.settleOrderedNodes(nodes, { fixedIds: ['pinned'] }), [
+    { id: 'left', y: 0 },
+    { id: 'right', y: 0 },
+    { id: 'pinned', y: 20 },
+  ]);
+  assert.deepEqual(grid.settleOrderedNodes(nodes), [
+    { id: 'left', y: 0 },
+    { id: 'right', y: 0 },
+    { id: 'pinned', y: 10 },
+  ]);
+});
+
+test('ordered gravity ignores entries without full coordinates and leaves fixed rows unchanged', () => {
+  assert.deepEqual(grid.settleOrderedNodes([
+    { id: 'new-widget', width: 'half' },
+    { id: 'a', x: 0, y: 9, w: 3, h: 4 },
+    { id: 'b', x: 3, y: 20, w: 3, h: 4 },
+  ], { fixedIds: ['a'] }), [
+    { id: 'a', y: 9 },
+    { id: 'b', y: 13 },
+  ]);
+});

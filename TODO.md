@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.3`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.4`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -12,7 +12,14 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，9/9）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，11/11）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，10/10）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，12/12）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，保序重力）
+
+- 按 rc.3 用户反馈保留向上补齐、但禁止小卡片越过上方大卡片填洞：GridStack 仍为 `mode: 'float'` 且不调用 `grid.compact()`，在 `src/layout-grid.js` 新增/导出纯函数 `settleOrderedNodes(nodes, options)`。它按 `y` / `x` / 输入顺序处理有效节点；`fixedIds` 中的节点保持 `y`；非固定节点的 `floor` 取所有 `origBottom <= item.y` 的已放置节点 `newBottom` 最大值，`nextY = Math.max(0, Math.min(item.y, floor))`，只上移不下移；横向不重叠也受原本在上的卡片阻挡，并排交错卡片可各自上浮。
+- `content.js` 新增 `settleGridLayout(grid, fixedIds)` / `commitGridLayout(fixedIds)` / `settleStoredLayout(fixedIds)`：`dragstop` / `resizestop` 通过 `gridWidgetIdFromEvent(event, el)` 固定被操作卡片后执行保序重力并回写布局；共享分隔条松手固定两侧卡片；`removeWidget()` 先整理内存布局再持久化。编辑仍走完成/取消事务，确认前不写 settings。
+- 单测 231/231（`layout-grid` 新增 4 个保序重力用例，`theme` 增加纯函数与接线断言）；Chrome e2e 12/12、Firefox e2e 10/10（新增“缩小整宽控件后下方卡片按原顺序向上补齐、取消恢复、确认前不落盘”用例）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过。
+- 本批改动以 `v1.4.0-rc.4` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，关闭自动补齐与共享分隔条联动缩放）
 

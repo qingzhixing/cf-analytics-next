@@ -733,6 +733,14 @@ test('widgets use a GridStack 6-column float layout with explicit x/y/w/h', () =
   assert.ok(gridSource.includes('function snapSplitWidth(rawLeftWidth, totalWidth, minimumLeft, minimumRight) {'));
   assert.ok(gridSource.includes('function snapSplitHeight(rawTopHeight, totalHeight, minimumTop, minimumBottom) {'));
   assert.ok(!content.includes('grid.compact('));
+  assert.ok(gridSource.includes('function settleOrderedNodes(nodes, options) {'));
+  assert.ok(gridSource.includes('settleOrderedNodes: settleOrderedNodes,'));
+  assert.ok(content.includes('function settleGridLayout(grid, fixedIds) {'));
+  assert.ok(content.includes('layoutGrid.settleOrderedNodes(grid.engine.nodes, { fixedIds: fixedIds || [] });'));
+  assert.ok(content.includes('commitGridLayout([drag.firstId, drag.secondId]);'));
+  assert.ok(content.includes('function settleStoredLayout(fixedIds) {'));
+  assert.ok(content.includes('settleStoredLayout();'));
+  assert.ok(content.includes('handleGridCommit(event, el);'));
   assert.ok(content.includes('function layoutSplitterPairs(dashboard) {'));
   assert.ok(content.includes('layoutGrid.snapSplitWidth(left.node.w, total, left.min.w, right.min.w)'));
   assert.ok(content.includes('layoutGrid.snapSplitHeight(topEntry.node.h, total, topEntry.min.h, bottomEntry.min.h)'));

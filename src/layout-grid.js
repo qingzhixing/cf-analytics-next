@@ -202,6 +202,50 @@
         return items;
     }
 
+    // 保序重力：卡片可向上补空格，但不能越过原本完全位于它上方的卡片。
+    // 仅当 A 原本在 B 上方（A.y + A.h <= B.y）时，B 的新位置不得高于 A 的新底边。
+    // 返回按新 y 从小到大排好的 { id, y }，方便调用方依次应用。
+    function settleOrderedNodes(nodes, options) {
+        const opts = options || {};
+        const fixedIds = new Set(Array.isArray(opts.fixedIds) ? opts.fixedIds.map(String) : []);
+        const items = [];
+        (Array.isArray(nodes) ? nodes : []).forEach(function (node, index) {
+            if (!node || node.id === undefined || node.id === null) return;
+            const x = readInt(node.x);
+            const y = readInt(node.y);
+            const w = readInt(node.w);
+            const h = readInt(node.h);
+            if (x === null || y === null || w === null || h === null || w < 1 || h < 1) return;
+            items.push({ id: String(node.id), x: x, y: y, w: w, h: h, index: index });
+        });
+        const order = items.slice().sort(function (a, b) {
+            return a.y - b.y || a.x - b.x || a.index - b.index;
+        });
+        const placed = [];
+        const settled = new Map();
+        order.forEach(function (item) {
+            let nextY = item.y;
+            if (!fixedIds.has(item.id)) {
+                let floor = 0;
+                for (let i = 0; i < placed.length; i += 1) {
+                    if (placed[i].origBottom <= item.y && placed[i].newBottom > floor) {
+                        floor = placed[i].newBottom;
+                    }
+                }
+                nextY = Math.max(0, Math.min(item.y, floor));
+            }
+            settled.set(item.id, nextY);
+            placed.push({ origBottom: item.y + item.h, newBottom: nextY + item.h });
+        });
+        return items.map(function (item) {
+            return { id: item.id, y: settled.get(item.id), x: item.x, index: item.index };
+        }).sort(function (a, b) {
+            return a.y - b.y || a.x - b.x || a.index - b.index;
+        }).map(function (item) {
+            return { id: item.id, y: item.y };
+        });
+    }
+
     // 网格读回的节点转成持久化布局条目；只保存明确存在的字段。
     function layoutFromNodes(nodes) {
         return (Array.isArray(nodes) ? nodes : []).map(function (node) {
@@ -255,6 +299,7 @@
         snapSplitHeight: snapSplitHeight,
         minSizeFor: minSizeFor,
         materialize: materialize,
+        settleOrderedNodes: settleOrderedNodes,
         layoutFromNodes: layoutFromNodes,
         buildGridOptions: buildGridOptions
     };

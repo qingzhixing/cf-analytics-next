@@ -295,6 +295,21 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         saveUserSettings();
     }
 
+    // 保序重力：把内存里的布局条目向上补齐，但保留原本在上的卡片对下方卡片的阻挡。
+    function settleStoredLayout(fixedIds) {
+        if (!layoutGrid.settleOrderedNodes) return;
+        const settled = layoutGrid.settleOrderedNodes(widgetLayout, { fixedIds: fixedIds || [] });
+        if (!settled.length) return;
+        const nextYById = new Map();
+        settled.forEach(function (item) { nextYById.set(item.id, item.y); });
+        widgetLayout = widgetLayout.map(function (entry) {
+            if (!nextYById.has(entry.id)) return entry;
+            const nextY = nextYById.get(entry.id);
+            if (entry.y === nextY) return entry;
+            return Object.assign({}, entry, { y: nextY });
+        });
+    }
+
     function getLayoutSpecs() {
         const entries = widgetLayout.map(function (entry) {
             const spec = chartCatalog.byId[entry.id];
@@ -434,13 +449,39 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         grid.update(node.el || el, next);
     }
 
-    function handleGridCommit() {
+    function settleGridLayout(grid, fixedIds) {
+        if (!grid || !grid.engine || !Array.isArray(grid.engine.nodes) || !layoutGrid.settleOrderedNodes) return;
+        const nodesById = new Map();
+        grid.engine.nodes.forEach(function (node) {
+            if (node && node.id) nodesById.set(String(node.id), node);
+        });
+        const settled = layoutGrid.settleOrderedNodes(grid.engine.nodes, { fixedIds: fixedIds || [] });
+        settled.forEach(function (item) {
+            const node = nodesById.get(item.id);
+            if (!node || node.y === item.y || typeof grid.update !== 'function') return;
+            grid.update(node.el || node, { y: item.y });
+        });
+    }
+
+    function commitGridLayout(fixedIds) {
         const dashboard = getDashboardEl();
         const grid = getDashboardGrid(dashboard);
         if (!grid) return;
+        settleGridLayout(grid, fixedIds || []);
         persistLayoutFromGrid(grid);
         chartRegistry.resizeAll();
         renderLayoutSplitters();
+    }
+
+    function gridWidgetIdFromEvent(event, el) {
+        let node = el && el.gridstackNode ? el.gridstackNode : null;
+        if (!node && event && event.target && event.target.gridstackNode) node = event.target.gridstackNode;
+        return node && node.id !== undefined && node.id !== null ? String(node.id) : '';
+    }
+
+    function handleGridCommit(event, el) {
+        const fixedId = gridWidgetIdFromEvent(event, el);
+        commitGridLayout(fixedId ? [fixedId] : []);
     }
 
     function handleGridResizeStop(event, el) {
@@ -449,7 +490,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             liveResizeFrame = null;
         }
         liveResizeTargets = [];
-        handleGridCommit();
+        handleGridCommit(event, el);
         const node = el && el.gridstackNode ? el.gridstackNode : null;
         if (!node || !node.id) return;
         const widgetId = String(node.id);
@@ -822,6 +863,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const index = layoutEntryIndex(id);
         if (index === -1) return;
         widgetLayout.splice(index, 1);
+        settleStoredLayout();
         persistWidgetLayout();
         refreshLayoutAfterChange();
     }
@@ -1116,7 +1158,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (layer) layer.classList.remove('cf-split-dragging');
         const grid = getDashboardGrid(dashboard);
         if (drag.changed && grid) {
-            handleGridCommit();
+            commitGridLayout([drag.firstId, drag.secondId]);
             const ids = [drag.firstId, drag.secondId];
             // GridStack 在指针事件回调返回后还会清理拖拽样式，推迟重绘两张卡。
             setTimeout(function () {
