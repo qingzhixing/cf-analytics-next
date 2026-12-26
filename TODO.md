@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.2`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.3`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -12,7 +12,14 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，8/8）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，10/10）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，9/9）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，11/11）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，关闭自动补齐与共享分隔条联动缩放）
+
+- 按 rc.2 用户反馈：GridStack 改为 `mode: 'float'`，删除 `redrawChartCard()` / `renderDashboard()` 的 `grid.compact()`，缩小或移走控件时其他卡片保持原位（仅实际重叠时推开）。
+- 编辑态新增相邻卡片共享分隔条（`.cf-splitter-x` / `.cf-splitter-y`，约 10px 间隙透明层，accent 线，非编辑/进度/导出隐藏）：左右共同边界且垂直重叠 ≥24px，或上下共同边界且水平重叠 ≥24px，且两侧均可满足最小尺寸时出现；拖动按 `snapSplitWidth()` / `snapSplitHeight()` 吸附列/行预设，两侧总尺寸不变且互补缩放（左侧/上方缩小则右侧/下方扩大），先缩小后扩大避免中态碰撞；松手走事务式布局（完成才落盘、取消恢复）并延迟重绘两侧、重算分隔条。
+- 单测 227/227（`snapSplitWidth` / `snapSplitHeight`、`mode: 'float'`、无 `compact()`、分隔条接线）；Chrome e2e 11/11、Firefox e2e 9/9（新增缩小不挪动相邻卡片、横向/纵向分隔条互补缩放与取消恢复）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过。
+- 本批改动以 `v1.4.0-rc.3` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，横向条形图固定卡片滚动与布局编辑确认/取消）
 

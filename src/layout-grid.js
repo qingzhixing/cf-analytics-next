@@ -64,6 +64,43 @@
         return snapToNearest(rows, HEIGHT_PRESET_ROWS, minimum === undefined ? MIN_HEIGHT : minimum);
     }
 
+    // 两个相邻控件共享边界时，需要在“两边都不低于最小尺寸”的区间里选吸附值。
+    function snapSplitValue(rawValue, presets, total, minimumFirst, minimumSecond) {
+        const totalSize = Math.round(Number(total));
+        const low = Math.round(Number(minimumFirst));
+        const high = totalSize - Math.round(Number(minimumSecond));
+        if (!Number.isFinite(totalSize) || !Number.isFinite(low) || !Number.isFinite(high) || low < 1 || high < low) return null;
+        const raw = Number.isFinite(Number(rawValue)) ? Number(rawValue) : low;
+        let best = null;
+        for (let i = 0; i < presets.length; i += 1) {
+            const candidate = presets[i];
+            if (candidate < low || candidate > high) continue;
+            if (best === null || Math.abs(raw - candidate) < Math.abs(raw - best)) best = candidate;
+        }
+        if (best !== null) return best;
+        return clamp(Math.round(raw), low, high);
+    }
+
+    function snapSplitWidth(rawLeftWidth, totalWidth, minimumLeft, minimumRight) {
+        return snapSplitValue(
+            rawLeftWidth,
+            WIDTH_PRESETS,
+            totalWidth,
+            minimumLeft === undefined ? MIN_WIDTH : minimumLeft,
+            minimumRight === undefined ? MIN_WIDTH : minimumRight
+        );
+    }
+
+    function snapSplitHeight(rawTopHeight, totalHeight, minimumTop, minimumBottom) {
+        return snapSplitValue(
+            rawTopHeight,
+            HEIGHT_PRESET_ROWS,
+            totalHeight,
+            minimumTop === undefined ? MIN_HEIGHT : minimumTop,
+            minimumBottom === undefined ? MIN_HEIGHT : minimumBottom
+        );
+    }
+
     function clamp(value, min, max) {
         return Math.min(Math.max(value, min), max);
     }
@@ -186,9 +223,8 @@
             cellHeight: CELL_HEIGHT,
             margin: MARGIN,
             minRow: 1,
-            mode: 'top',
+            mode: 'float',
             auto: false,
-            float: false,
             staticGrid: !editing,
             alwaysShowResizeHandle: true,
             animate: false,
@@ -215,6 +251,8 @@
         rowsForHeight: rowsForHeight,
         snapWidthColumns: snapWidthColumns,
         snapHeightRows: snapHeightRows,
+        snapSplitWidth: snapSplitWidth,
+        snapSplitHeight: snapSplitHeight,
         minSizeFor: minSizeFor,
         materialize: materialize,
         layoutFromNodes: layoutFromNodes,

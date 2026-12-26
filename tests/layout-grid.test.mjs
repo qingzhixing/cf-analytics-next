@@ -146,14 +146,35 @@ test('minSizeFor protects axes and legends and clamps materialized sizes', () =>
   ]);
 });
 
-test('grid options use top gravity and toggle static mode', () => {
+test('grid options use float mode and toggle static mode', () => {
   const editing = grid.buildGridOptions(true);
   const view = grid.buildGridOptions(false);
   assert.equal(editing.column, 6);
-  assert.equal(editing.mode, 'top');
+  assert.equal(editing.mode, 'float');
+  assert.equal(editing.float, undefined);
   assert.equal(editing.staticGrid, false);
   assert.equal(view.staticGrid, true);
   assert.equal(editing.resizable.handles, 'all');
   assert.equal(editing.alwaysShowResizeHandle, true);
   assert.equal(editing.handle, '.grid-stack-item-content');
+});
+
+test('shared split width keeps both sides above minimum and snaps to width presets', () => {
+  assert.equal(typeof grid.snapSplitWidth, 'function');
+  assert.equal(grid.snapSplitWidth(5, 6, 2, 2), 4);
+  assert.equal(grid.snapSplitWidth(1, 6, 2, 2), 2);
+  assert.equal(grid.snapSplitWidth(2.4, 6, 2, 2), 2, 'ties prefer the narrower left side');
+  assert.equal(grid.snapSplitWidth(5, 5, 2, 2), 3);
+  assert.equal(grid.snapSplitWidth(6, 4, 2, 2), 2);
+  assert.equal(grid.snapSplitWidth(2, 3, 2, 2), null, 'no split can satisfy both minimums');
+  assert.equal(grid.snapSplitWidth(4, 6, 3, 2), 4);
+});
+test('shared split height keeps both sides above minimum and snaps to height presets', () => {
+  assert.equal(typeof grid.snapSplitHeight, 'function');
+  assert.equal(grid.snapSplitHeight(23, 50, 12, 12), 23);
+  assert.equal(grid.snapSplitHeight(16, 30, 14, 12), 15, 'ties prefer the shorter top side');
+  assert.equal(grid.snapSplitHeight(4, 30, 12, 12), 13);
+  assert.equal(grid.snapSplitHeight(30, 30, 12, 12), 17);
+  assert.equal(grid.snapSplitHeight(12, 24, 12, 12), 12, 'fallback stays within minimums when no preset fits');
+  assert.equal(grid.snapSplitHeight(12, 20, 12, 12), null, 'no split can satisfy both minimums');
 });

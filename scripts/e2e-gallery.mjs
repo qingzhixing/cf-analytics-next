@@ -255,6 +255,47 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+const GRID_NODES_EXPRESSION = [
+  '(() => {',
+  '  const nodes = {};',
+  '  document.querySelectorAll("#cf-analytics-dashboard .grid-stack-item").forEach((item) => {',
+  '    const node = item.gridstackNode;',
+  '    if (node && node.id) nodes[String(node.id)] = { x: node.x, y: node.y, w: node.w, h: node.h };',
+  '  });',
+  '  return nodes;',
+  '})()',
+].join('\n');
+
+function assertNodesUnchanged(before, after, allowedIds, label) {
+  const allowed = new Set(allowedIds);
+  const changed = [];
+  Object.keys(before).forEach((id) => {
+    if (allowed.has(id)) return;
+    const a = before[id];
+    const b = after[id];
+    if (!b || a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h) {
+      changed.push(id + ' ' + JSON.stringify(a) + ' -> ' + JSON.stringify(b));
+    }
+  });
+  assert(changed.length === 0, label + ': ' + changed.slice(0, 4).join('; '));
+}
+
+async function waitForGridNodes(session, predicate, label, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      last = await session.evaluate(GRID_NODES_EXPRESSION);
+      if (last && predicate(last)) return last;
+    } catch (err) {
+      lastError = err;
+    }
+    await delay(100);
+  }
+  throw new Error('timed out waiting for ' + label + (lastError ? ': ' + lastError.message : '') + (last ? '; last nodes ' + JSON.stringify(last) : ''));
+}
+
 const WEAKNESS_SNAPSHOT_EXPRESSION = [
   '(() => {',
   '  const card = document.querySelector("[data-cf-widget-id=weaknessChartBar]");',
@@ -549,6 +590,64 @@ checks.push({ name: 'layout editing uses GridStack, snaps edges, and stages hide
   assert(visibleAfterExit === 0, 'resize handles remain visible after leaving edit mode: ' + visibleAfterExit);
   await session.evaluate('window.CFGalleryTest.showAll()');
   await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + WIDGET_COUNT, 'all widgets restored');
+}});
+checks.push({ name: 'shrinking a widget keeps neighbors in place and shared splitters resize both sides', fn: async (session) => {
+  const baseline = await readSettings(session);
+  const baselineJson = JSON.stringify(baseline.widgetLayout);
+  const initial = await session.evaluate(GRID_NODES_EXPRESSION);
+  assert(initial.weaknessChartBar && initial.weaknessChartPie && initial.tagsChartBar, 'splitter test widgets missing');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit mode for splitter check');
+  await waitForExpression(session, '!!document.querySelector(".cf-splitter-x[data-cf-split-first=weaknessChartBar][data-cf-split-second=weaknessChartPie]")', 'weakness splitter rendered');
+
+  await session.evaluate('document.querySelector("[data-cf-widget-id=weaknessChartBar]").scrollIntoView({ block: "start" })');
+  await delay(150);
+  const southHandle = await session.evaluate(handleCenterExpression('weaknessChartBar', 's'));
+  assert(southHandle, 'missing south resize handle on weakness chart');
+  await mouseDrag(session, southHandle, { x: southHandle.x, y: southHandle.y - 110 });
+  const shrunk = await waitForGridNodes(session, (nodes) => nodes.weaknessChartBar && nodes.weaknessChartBar.h < initial.weaknessChartBar.h && nodes.weaknessChartBar.w === initial.weaknessChartBar.w, 'south handle shrinks weakness without width change');
+  assertNodesUnchanged(initial, shrunk, ['weaknessChartBar'], 'shrinking a widget reflowed its neighbors');
+  let pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'resize leaked to settings before Done');
+
+  const splitterCenter = async (axis, first, second) => {
+    const selector = '.cf-splitter-' + axis + '[data-cf-split-first="' + first + '"][data-cf-split-second="' + second + '"]';
+    await session.evaluate('document.querySelector(' + JSON.stringify(selector) + ').scrollIntoView({ block: "center" })');
+    await delay(150);
+    return session.evaluate('(() => { const el = document.querySelector(' + JSON.stringify(selector) + '); if (!el) return null; const rect = el.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }; })()');
+  };
+
+  await waitForExpression(session, '!!document.querySelector(".cf-splitter-y[data-cf-split-first=speedChartHBar][data-cf-split-second=speedChartVBar]")', 'vertical splitter between speed charts');
+  const yCenter = await splitterCenter('y', 'speedChartHBar', 'speedChartVBar');
+  assert(yCenter, 'missing shared y splitter');
+  const beforeY = await session.evaluate(GRID_NODES_EXPRESSION);
+  await mouseDrag(session, yCenter, { x: yCenter.x, y: yCenter.y + 60 });
+  const splitY = await waitForGridNodes(session, (nodes) => nodes.speedChartHBar && nodes.speedChartVBar && nodes.speedChartHBar.h > beforeY.speedChartHBar.h && nodes.speedChartVBar.y === nodes.speedChartHBar.y + nodes.speedChartHBar.h && nodes.speedChartHBar.h + nodes.speedChartVBar.h === beforeY.speedChartHBar.h + beforeY.speedChartVBar.h, 'shared y splitter grows top and shrinks bottom');
+  assert(splitY.speedChartVBar.h < beforeY.speedChartVBar.h, 'shared y splitter did not shrink the lower widget');
+  assert(splitY.speedChartVBar.y > beforeY.speedChartVBar.y, 'shared y splitter did not move the lower widget edge');
+  assertNodesUnchanged(beforeY, splitY, ['speedChartHBar', 'speedChartVBar'], 'shared y splitter moved other widgets');
+  pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'shared y split leaked to settings before Done');
+
+  await waitForExpression(session, '!!document.querySelector(".cf-splitter-x[data-cf-split-first=weaknessChartBar][data-cf-split-second=weaknessChartPie]")', 'weakness splitter after resize');
+  const xCenter = await splitterCenter('x', 'weaknessChartBar', 'weaknessChartPie');
+  assert(xCenter, 'missing shared x splitter');
+  const beforeX = await session.evaluate(GRID_NODES_EXPRESSION);
+  await mouseDrag(session, xCenter, { x: xCenter.x - 150, y: xCenter.y });
+  const split = await waitForGridNodes(session, (nodes) => nodes.weaknessChartBar && nodes.weaknessChartPie && nodes.weaknessChartBar.w === 2 && nodes.weaknessChartPie.x === nodes.weaknessChartBar.x + nodes.weaknessChartBar.w && nodes.weaknessChartPie.w === 4, 'shared x splitter shrinks left and widens right');
+  assert(split.weaknessChartBar.w + split.weaknessChartPie.w === beforeX.weaknessChartBar.w + beforeX.weaknessChartPie.w, 'shared x splitter changed the combined width');
+  assert(split.weaknessChartBar.h === beforeX.weaknessChartBar.h && split.weaknessChartPie.h === beforeX.weaknessChartPie.h, 'shared x splitter changed card heights');
+  assertNodesUnchanged(beforeX, split, ['weaknessChartBar', 'weaknessChartPie'], 'shared x splitter moved other widgets');
+  pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'shared x split leaked to settings before Done');
+
+  await session.evaluate(sel('#cf-layout-cancel') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after splitter cancel');
+  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard static after splitter cancel');
+  const restored = await waitForGridNodes(session, (nodes) => nodes.weaknessChartBar && nodes.weaknessChartBar.w === initial.weaknessChartBar.w && nodes.weaknessChartBar.h === initial.weaknessChartBar.h && nodes.weaknessChartBar.y === initial.weaknessChartBar.y && nodes.tagsChartBar && nodes.tagsChartBar.h === initial.tagsChartBar.h, 'cancel restores splitter geometry');
+  assertNodesUnchanged(initial, restored, [], 'cancel did not restore all widget geometry');
+  const cancelled = await readSettings(session);
+  assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after splitter drag changed settings');
 }});
 checks.push({ name: 'library modal lists every widget, traps focus, and closes on Escape or its close button', fn: async (session) => {
   await session.evaluate(sel('#cf-edit-btn') + '.click()');

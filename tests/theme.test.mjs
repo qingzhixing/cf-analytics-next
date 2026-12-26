@@ -710,7 +710,7 @@ test('charts initialized directly on cards use a dedicated flex host', () => {
   assert.match(content, /function createCardChartHost\(card\) \{\s*return chartLifecycle\.createChartHost\(card\);\s*\}/);
 });
 
-test('widgets use a GridStack 6-column top layout with explicit x/y/w/h', () => {
+test('widgets use a GridStack 6-column float layout with explicit x/y/w/h', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   const gridSource = readFileSync(new URL('../src/layout-grid.js', import.meta.url), 'utf8');
   assert.match(content, /const layoutGrid = globalThis\.CFLayoutGrid;/);
@@ -721,13 +721,26 @@ test('widgets use a GridStack 6-column top layout with explicit x/y/w/h', () => 
   assert.ok(content.includes('layoutGrid.buildGridOptions(editing)'));
   assert.ok(gridSource.includes('const COLUMNS = 6;'));
   assert.ok(gridSource.includes('const CELL_HEIGHT = 20;'));
-  assert.ok(gridSource.includes("mode: 'top'"));
+  assert.ok(gridSource.includes("mode: 'float'"));
+  assert.ok(!gridSource.includes("mode: 'top'"));
+  assert.ok(!gridSource.includes('float: false'));
   assert.ok(gridSource.includes('staticGrid: !editing'));
   assert.ok(gridSource.includes('alwaysShowResizeHandle: true'));
   assert.ok(gridSource.includes("handles: 'all'"));
   assert.ok(gridSource.includes('function minSizeFor(spec) {'));
   assert.ok(content.includes('const minimum = layoutGrid.minSizeFor(spec);'));
   assert.ok(gridSource.includes('const WIDTH_COLUMNS = { third: 2, half: 3, twoThirds: 4, full: 6 };'));
+  assert.ok(gridSource.includes('function snapSplitWidth(rawLeftWidth, totalWidth, minimumLeft, minimumRight) {'));
+  assert.ok(gridSource.includes('function snapSplitHeight(rawTopHeight, totalHeight, minimumTop, minimumBottom) {'));
+  assert.ok(!content.includes('grid.compact('));
+  assert.ok(content.includes('function layoutSplitterPairs(dashboard) {'));
+  assert.ok(content.includes('layoutGrid.snapSplitWidth(left.node.w, total, left.min.w, right.min.w)'));
+  assert.ok(content.includes('layoutGrid.snapSplitHeight(topEntry.node.h, total, topEntry.min.h, bottomEntry.min.h)'));
+  assert.ok(content.includes('function beginLayoutSplitterDrag(event, axis, firstId, secondId) {'));
+  assert.ok(content.includes('function handleLayoutSplitterMove(event) {'));
+  assert.ok(content.includes('grid.update(first.item, { w: nextLeftW });'));
+  assert.ok(content.includes('grid.update(second.item, nextSecond);'));
+  assert.ok(content.includes("el.className = 'cf-splitter cf-splitter-' + pair.axis;"));
   assert.ok(!content.includes('applyPendingWidgetHeights'));
   assert.ok(!content.includes('rowHeights'));
   assert.ok(!content.includes('equalizeWidgetRowHeights'));

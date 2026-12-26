@@ -363,7 +363,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         dashboard.removeAttribute('style');
         const grid = globalThis.GridStack.init(layoutGrid.buildGridOptions(editing), dashboard);
         if (grid && typeof grid.on === 'function') {
+            grid.on('dragstart', hideLayoutSplitters);
             grid.on('dragstop', handleGridCommit);
+            grid.on('resizestart', hideLayoutSplitters);
             grid.on('resize', handleGridResize);
             grid.on('resizestop', handleGridResizeStop);
         }
@@ -371,18 +373,23 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     let liveResizeFrame = null;
-    let liveResizeTarget = null;
+    let liveResizeTargets = [];
+    let layoutSplitterDrag = null;
+    let layoutSplitterResizeBound = false;
 
     // 拖动中只重算当前卡片里的图表，避免整页几十张图每帧一起 resize。
     function scheduleLiveChartResize(target) {
-        if (target) liveResizeTarget = target;
+        if (target && liveResizeTargets.indexOf(target) === -1) liveResizeTargets.push(target);
         if (liveResizeFrame !== null) return;
         liveResizeFrame = requestAnimationFrame(function () {
             liveResizeFrame = null;
-            const scope = liveResizeTarget;
-            liveResizeTarget = null;
-            if (scope && typeof chartRegistry.resizeScope === 'function') chartRegistry.resizeScope(scope);
-            else chartRegistry.resizeAll();
+            const targets = liveResizeTargets;
+            liveResizeTargets = [];
+            if (targets.length && typeof chartRegistry.resizeScope === 'function') {
+                targets.forEach(function (scope) { chartRegistry.resizeScope(scope); });
+            } else {
+                chartRegistry.resizeAll();
+            }
         });
     }
 
@@ -433,6 +440,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (!grid) return;
         persistLayoutFromGrid(grid);
         chartRegistry.resizeAll();
+        renderLayoutSplitters();
     }
 
     function handleGridResizeStop(event, el) {
@@ -440,7 +448,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             cancelAnimationFrame(liveResizeFrame);
             liveResizeFrame = null;
         }
-        liveResizeTarget = null;
+        liveResizeTargets = [];
         handleGridCommit();
         const node = el && el.gridstackNode ? el.gridstackNode : null;
         if (!node || !node.id) return;
@@ -548,7 +556,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     function buildStyles() {
         return [
             '#cf-analytics-wrapper .cf-widget-grid:not(.grid-stack) { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; width: 100%; }',
-            '#cf-analytics-wrapper .cf-widget-grid.grid-stack { display: block; width: 100%; }',
+            '#cf-analytics-wrapper .cf-widget-grid.grid-stack { display: block; width: 100%; position: relative; }',
             '#cf-analytics-wrapper .cf-layout-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }',
             '#cf-analytics-wrapper .cf-card-edit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px; }',
             '#cf-analytics-wrapper .cf-drag-handle { cursor: move; padding: 2px 6px; border: 1px solid var(--cf-border); border-radius: 0; user-select: none; line-height: 1.2; }',
@@ -573,9 +581,18 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-ne::after { right: 4px; top: 4px; border-right-width: 2px; border-top-width: 2px; }',
             '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-sw::after { left: 4px; bottom: 4px; border-left-width: 2px; border-bottom-width: 2px; }',
             '#cf-analytics-wrapper .grid-stack-item > .ui-resizable-se::after { right: 4px; bottom: 4px; border-right-width: 2px; border-bottom-width: 2px; }',
+            '#cf-analytics-wrapper .cf-split-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }',
+            '#cf-analytics-wrapper .cf-splitter { position: absolute; pointer-events: auto; touch-action: none; background: transparent; }',
+            '#cf-analytics-wrapper .cf-splitter::after { content: ""; position: absolute; background: var(--cf-accent); opacity: 0.22; transition: opacity 0.12s; }',
+            '#cf-analytics-wrapper .cf-splitter-x { cursor: col-resize; }',
+            '#cf-analytics-wrapper .cf-splitter-x::after { left: 50%; top: 6px; bottom: 6px; width: 2px; transform: translateX(-50%); }',
+            '#cf-analytics-wrapper .cf-splitter-y { cursor: row-resize; }',
+            '#cf-analytics-wrapper .cf-splitter-y::after { top: 50%; left: 6px; right: 6px; height: 2px; transform: translateY(-50%); }',
+            '#cf-analytics-wrapper .cf-splitter:hover::after, #cf-analytics-wrapper .cf-splitter.cf-splitter-active::after { opacity: 0.9; }',
+            '#cf-analytics-wrapper .cf-split-layer.cf-split-dragging .cf-splitter:not(.cf-splitter-active) { visibility: hidden; }',
             '#cf-analytics-wrapper .grid-stack-placeholder > .placeholder-content { background: var(--cf-accent-soft); border: 1px dashed var(--cf-accent); opacity: 1; }',
             '#cf-analytics-wrapper .grid-stack > .grid-stack-item[data-cf-placeholder="true"] > .grid-stack-item-content { border-style: dashed; }',
-            '#cf-analytics-wrapper.cf-export-mode .cf-layout-toolbar, #cf-analytics-wrapper.cf-export-mode .cf-card-edit-bar, #cf-analytics-wrapper.cf-export-mode .cf-filter-banner, #cf-analytics-wrapper.cf-export-mode .cf-controls-row { display: none !important; }',
+            '#cf-analytics-wrapper.cf-export-mode .cf-layout-toolbar, #cf-analytics-wrapper.cf-export-mode .cf-card-edit-bar, #cf-analytics-wrapper.cf-export-mode .cf-filter-banner, #cf-analytics-wrapper.cf-export-mode .cf-controls-row, #cf-analytics-wrapper.cf-export-mode .cf-split-layer { display: none !important; }',
             '@keyframes cf-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }',
             '#cf-analytics-wrapper .cf-header-btn:not(:disabled):hover { border-color: var(--cf-accent) !important; background: var(--cf-accent-soft) !important; color: var(--cf-accent) !important; }',
             '#cf-analytics-wrapper .cf-header-btn:focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 1px; }',
@@ -821,6 +838,298 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
 
     function syncCardEditBars() {
         layoutEditor.syncCardEditBars();
+        renderLayoutSplitters();
+    }
+
+    function collectGridCardEntries(dashboard) {
+        const entries = [];
+        if (!dashboard || typeof dashboard.querySelectorAll !== 'function') return entries;
+        const items = dashboard.querySelectorAll('.grid-stack-item');
+        for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            const node = item && item.gridstackNode ? item.gridstackNode : null;
+            if (!node || !node.id) continue;
+            if (item.classList && item.classList.contains('grid-stack-placeholder')) continue;
+            const card = item.querySelector('.grid-stack-item-content[data-cf-widget-id]');
+            if (!card) continue;
+            if (card.getAttribute('data-cf-placeholder') === 'true') continue;
+            const spec = chartCatalog.byId[String(node.id)];
+            if (!spec) continue;
+            if (!Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.w) || !Number.isFinite(node.h)) continue;
+            const rect = card.getBoundingClientRect ? card.getBoundingClientRect() : null;
+            if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+            entries.push({ id: String(node.id), node: node, card: card, item: item, spec: spec, rect: rect, min: layoutGrid.minSizeFor(spec) });
+        }
+        return entries;
+    }
+
+    function findGridCardEntry(dashboard, id) {
+        const entries = collectGridCardEntries(dashboard);
+        const target = String(id);
+        for (let i = 0; i < entries.length; i += 1) {
+            if (entries[i].id === target) return entries[i];
+        }
+        return null;
+    }
+
+    function layoutSplitterPairs(dashboard) {
+        const entries = collectGridCardEntries(dashboard);
+        const pairs = [];
+        for (let i = 0; i < entries.length; i += 1) {
+            for (let j = i + 1; j < entries.length; j += 1) {
+                const a = entries[i];
+                const b = entries[j];
+                let left = null;
+                let right = null;
+                if (a.node.x + a.node.w === b.node.x) { left = a; right = b; }
+                else if (b.node.x + b.node.w === a.node.x) { left = b; right = a; }
+                if (left && right) {
+                    const top = Math.max(left.rect.top, right.rect.top);
+                    const bottom = Math.min(left.rect.bottom, right.rect.bottom);
+                    if (bottom - top < 24) continue;
+                    const total = left.node.w + right.node.w;
+                    if (layoutGrid.snapSplitWidth(left.node.w, total, left.min.w, right.min.w) === null) continue;
+                    pairs.push({ axis: 'x', first: left, second: right });
+                    continue;
+                }
+                let topEntry = null;
+                let bottomEntry = null;
+                if (a.node.y + a.node.h === b.node.y) { topEntry = a; bottomEntry = b; }
+                else if (b.node.y + b.node.h === a.node.y) { topEntry = b; bottomEntry = a; }
+                if (topEntry && bottomEntry) {
+                    const leftEdge = Math.max(topEntry.rect.left, bottomEntry.rect.left);
+                    const rightEdge = Math.min(topEntry.rect.right, bottomEntry.rect.right);
+                    if (rightEdge - leftEdge < 24) continue;
+                    const total = topEntry.node.h + bottomEntry.node.h;
+                    if (layoutGrid.snapSplitHeight(topEntry.node.h, total, topEntry.min.h, bottomEntry.min.h) === null) continue;
+                    pairs.push({ axis: 'y', first: topEntry, second: bottomEntry });
+                }
+            }
+        }
+        return pairs;
+    }
+
+    function positionLayoutSplitter(el, axis, firstRect, secondRect, dashboardRect) {
+        if (!el || !firstRect || !secondRect || !dashboardRect) return;
+        if (axis === 'x') {
+            const gap = Math.max(0, secondRect.left - firstRect.right);
+            const width = gap > 0 ? Math.max(6, Math.min(10, gap)) : 10;
+            const centerX = (firstRect.right + secondRect.left) / 2;
+            const top = Math.max(firstRect.top, secondRect.top);
+            const bottom = Math.min(firstRect.bottom, secondRect.bottom);
+            el.style.left = (centerX - dashboardRect.left - width / 2) + 'px';
+            el.style.top = (top - dashboardRect.top) + 'px';
+            el.style.width = width + 'px';
+            el.style.height = Math.max(24, bottom - top) + 'px';
+        } else {
+            const gap = Math.max(0, secondRect.top - firstRect.bottom);
+            const height = gap > 0 ? Math.max(6, Math.min(10, gap)) : 10;
+            const centerY = (firstRect.bottom + secondRect.top) / 2;
+            const left = Math.max(firstRect.left, secondRect.left);
+            const right = Math.min(firstRect.right, secondRect.right);
+            el.style.left = (left - dashboardRect.left) + 'px';
+            el.style.top = (centerY - dashboardRect.top - height / 2) + 'px';
+            el.style.width = Math.max(24, right - left) + 'px';
+            el.style.height = height + 'px';
+        }
+    }
+
+    function getSplitLayer(dashboard, create) {
+        if (!dashboard) return null;
+        let layer = null;
+        for (let i = 0; i < dashboard.children.length; i += 1) {
+            const child = dashboard.children[i];
+            if (child && child.classList && child.classList.contains('cf-split-layer')) { layer = child; break; }
+        }
+        if (!layer && create) {
+            layer = document.createElement('div');
+            layer.className = 'cf-split-layer';
+            layer.setAttribute('aria-hidden', 'true');
+            dashboard.appendChild(layer);
+        }
+        return layer;
+    }
+
+    function hideLayoutSplitters() {
+        const layer = getSplitLayer(getDashboardEl(), false);
+        if (!layer) return;
+        layer.classList.remove('cf-split-dragging');
+        layer.innerHTML = '';
+    }
+
+    function renderLayoutSplitters() {
+        if (!layoutSplitterResizeBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            layoutSplitterResizeBound = true;
+            window.addEventListener('resize', function () { if (layoutEditing) renderLayoutSplitters(); });
+        }
+        const dashboard = getDashboardEl();
+        if (!dashboard) return;
+        const layer = getSplitLayer(dashboard, false);
+        const grid = getDashboardGrid(dashboard);
+        if (!layoutEditing || renderStage || progressActive || !grid) {
+            if (layer) {
+                layer.classList.remove('cf-split-dragging');
+                layer.innerHTML = '';
+            }
+            return;
+        }
+        const outLayer = layer || getSplitLayer(dashboard, true);
+        outLayer.innerHTML = '';
+        outLayer.classList.remove('cf-split-dragging');
+        const pairs = layoutSplitterPairs(dashboard);
+        const dashboardRect = dashboard.getBoundingClientRect();
+        for (let i = 0; i < pairs.length; i += 1) {
+            const pair = pairs[i];
+            const el = document.createElement('div');
+            el.className = 'cf-splitter cf-splitter-' + pair.axis;
+            el.setAttribute('data-cf-split-axis', pair.axis);
+            el.setAttribute('data-cf-split-first', pair.first.id);
+            el.setAttribute('data-cf-split-second', pair.second.id);
+            el.addEventListener('pointerdown', (function (p) {
+                return function (event) { beginLayoutSplitterDrag(event, p.axis, p.first.id, p.second.id); };
+            })(pair));
+            positionLayoutSplitter(el, pair.axis, pair.first.rect, pair.second.rect, dashboardRect);
+            outLayer.appendChild(el);
+        }
+    }
+
+    function beginLayoutSplitterDrag(event, axis, firstId, secondId) {
+        if (!layoutEditing || renderStage || progressActive) return;
+        if (event.button !== undefined && event.button !== 0) return;
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        if (!dashboard || !grid) return;
+        const first = findGridCardEntry(dashboard, firstId);
+        const second = findGridCardEntry(dashboard, secondId);
+        if (!first || !second) return;
+        let pitch = 0;
+        if (axis === 'x') {
+            const columns = second.node.x - first.node.x;
+            if (columns > 0) pitch = (second.rect.left - first.rect.left) / columns;
+        } else {
+            const rows = second.node.y - first.node.y;
+            if (rows > 0) pitch = (second.rect.top - first.rect.top) / rows;
+        }
+        if (!(pitch > 0)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const splitEl = event.currentTarget || (event.target && event.target.closest ? event.target.closest('.cf-splitter') : null);
+        const layer = getSplitLayer(dashboard, false);
+        const total = axis === 'x' ? first.node.w + second.node.w : first.node.h + second.node.h;
+        layoutSplitterDrag = {
+            axis: axis,
+            firstId: first.id,
+            secondId: second.id,
+            firstMin: first.min,
+            secondMin: second.min,
+            firstOrig: { x: first.node.x, y: first.node.y, w: first.node.w, h: first.node.h },
+            secondOrig: { x: second.node.x, y: second.node.y, w: second.node.w, h: second.node.h },
+            total: total,
+            startX: event.clientX,
+            startY: event.clientY,
+            pitch: pitch,
+            pointerId: event.pointerId,
+            splitEl: splitEl,
+            changed: false
+        };
+        if (layer) layer.classList.add('cf-split-dragging');
+        if (splitEl) {
+            splitEl.classList.add('cf-splitter-active');
+            try { if (typeof splitEl.setPointerCapture === 'function') splitEl.setPointerCapture(event.pointerId); } catch (err) {}
+        }
+        window.addEventListener('pointermove', handleLayoutSplitterMove, true);
+        window.addEventListener('pointerup', handleLayoutSplitterEnd, true);
+        window.addEventListener('pointercancel', handleLayoutSplitterEnd, true);
+    }
+
+    function handleLayoutSplitterMove(event) {
+        const drag = layoutSplitterDrag;
+        if (!drag) return;
+        event.preventDefault();
+        const dashboard = getDashboardEl();
+        const grid = getDashboardGrid(dashboard);
+        if (!dashboard || !grid) return;
+        const first = findGridCardEntry(dashboard, drag.firstId);
+        const second = findGridCardEntry(dashboard, drag.secondId);
+        if (!first || !second) return;
+        let changed = false;
+        if (drag.axis === 'x') {
+            const rawLeft = drag.firstOrig.w + (event.clientX - drag.startX) / drag.pitch;
+            const nextLeftW = layoutGrid.snapSplitWidth(rawLeft, drag.total, drag.firstMin.w, drag.secondMin.w);
+            if (nextLeftW === null) return;
+            const nextSecond = { x: drag.firstOrig.x + nextLeftW, w: drag.total - nextLeftW };
+            if (nextLeftW !== first.node.w || nextSecond.x !== second.node.x || nextSecond.w !== second.node.w) {
+                if (nextLeftW < first.node.w) {
+                    grid.update(first.item, { w: nextLeftW });
+                    grid.update(second.item, nextSecond);
+                } else {
+                    grid.update(second.item, nextSecond);
+                    grid.update(first.item, { w: nextLeftW });
+                }
+                changed = true;
+            }
+        } else {
+            const rawTop = drag.firstOrig.h + (event.clientY - drag.startY) / drag.pitch;
+            const nextTopH = layoutGrid.snapSplitHeight(rawTop, drag.total, drag.firstMin.h, drag.secondMin.h);
+            if (nextTopH === null) return;
+            const nextSecond = { y: drag.firstOrig.y + nextTopH, h: drag.total - nextTopH };
+            if (nextTopH !== first.node.h || nextSecond.y !== second.node.y || nextSecond.h !== second.node.h) {
+                if (nextTopH < first.node.h) {
+                    grid.update(first.item, { h: nextTopH });
+                    grid.update(second.item, nextSecond);
+                } else {
+                    grid.update(second.item, nextSecond);
+                    grid.update(first.item, { h: nextTopH });
+                }
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        drag.changed = true;
+        const firstAfter = findGridCardEntry(dashboard, drag.firstId);
+        const secondAfter = findGridCardEntry(dashboard, drag.secondId);
+        if (firstAfter && secondAfter) {
+            positionLayoutSplitter(drag.splitEl, drag.axis, firstAfter.rect, secondAfter.rect, dashboard.getBoundingClientRect());
+        }
+        scheduleLiveChartResize(first.item);
+        scheduleLiveChartResize(second.item);
+    }
+
+    function handleLayoutSplitterEnd(event) {
+        const drag = layoutSplitterDrag;
+        if (!drag) return;
+        layoutSplitterDrag = null;
+        window.removeEventListener('pointermove', handleLayoutSplitterMove, true);
+        window.removeEventListener('pointerup', handleLayoutSplitterEnd, true);
+        window.removeEventListener('pointercancel', handleLayoutSplitterEnd, true);
+        const splitEl = drag.splitEl;
+        if (splitEl) {
+            splitEl.classList.remove('cf-splitter-active');
+            try {
+                if (typeof splitEl.releasePointerCapture === 'function' && typeof splitEl.hasPointerCapture === 'function' && splitEl.hasPointerCapture(drag.pointerId)) {
+                    splitEl.releasePointerCapture(drag.pointerId);
+                }
+            } catch (err) {}
+        }
+        const dashboard = getDashboardEl();
+        const layer = getSplitLayer(dashboard, false);
+        if (layer) layer.classList.remove('cf-split-dragging');
+        const grid = getDashboardGrid(dashboard);
+        if (drag.changed && grid) {
+            handleGridCommit();
+            const ids = [drag.firstId, drag.secondId];
+            // GridStack 在指针事件回调返回后还会清理拖拽样式，推迟重绘两张卡。
+            setTimeout(function () {
+                if (!currentAnalytics || !currentSubmissions || progressActive) return;
+                const currentDashboard = getDashboardEl();
+                if (!currentDashboard) return;
+                ids.forEach(function (id) {
+                    if (findGridCardEntry(currentDashboard, id)) redrawChartCard(id);
+                });
+                renderLayoutSplitters();
+            }, 0);
+        }
+        renderLayoutSplitters();
     }
 
     function makeHeaderButton(id, label, handler) {
@@ -1174,9 +1483,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const newCard = dashboard.querySelector('[data-cf-widget-id="' + safeId + '"]');
         if (newCard) {
             if (layoutEditing) syncCardEditBars();
-            if (grid && typeof grid.compact === 'function') grid.compact();
             if (grid) persistLayoutFromGrid(grid);
             chartRegistry.resizeAll();
+            renderLayoutSplitters();
         }
         restoreScrollPosition(scrollY);
         return !!newCard;
@@ -3551,13 +3860,11 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                 if (opts.progress) updateProgress(t('loadingDraw'), 1);
                 if (opts.progress || opts.exporting) await yieldToUI();
             }
-            if (opts.progress) {
-                cleanupPlaceholders(dashboard);
-                if (grid) grid.compact();
-            }
+            if (opts.progress) cleanupPlaceholders(dashboard);
             if (grid && !opts.exporting) persistLayoutFromGrid(grid);
             if (layoutEditing && !opts.exporting && !opts.progress) syncCardEditBars();
             if (grid) chartRegistry.resizeAll();
+            if (!opts.exporting) renderLayoutSplitters();
             if (!opts.exporting && selectedPeriodKey) renderGrowthDrawer(getDrawersEl());
             if (!opts.exporting && selectedSessionId) renderSessionDrawer(getDrawersEl());
         } catch (err) {
