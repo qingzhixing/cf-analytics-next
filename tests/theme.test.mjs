@@ -719,6 +719,13 @@ test('widgets use a GridStack 6-column float layout with explicit x/y/w/h', () =
   assert.ok(content.includes("grid.on('resizestop', handleGridResizeStop);"));
   assert.ok(content.includes('function handleGridResize(event, el) {'));
   assert.ok(content.includes('layoutGrid.buildGridOptions(editing)'));
+  assert.ok(content.includes("grid.on('dragstart', handleGridDragStart);"));
+  assert.ok(content.includes('function setGridPackingMode(grid, mode) {'));
+  assert.ok(content.includes('grid.engine._mode = mode;'));
+  assert.ok(content.includes('if (grid.opts) grid.opts.mode = mode;'));
+  assert.ok(content.includes('function handleGridDragStart() {'));
+  assert.ok(content.includes("setGridPackingMode(getDashboardGrid(getDashboardEl()), 'list');"));
+  assert.ok(content.includes("setGridPackingMode(getDashboardGrid(getDashboardEl()), 'float');"));
   assert.ok(gridSource.includes('const COLUMNS = 6;'));
   assert.ok(gridSource.includes('const CELL_HEIGHT = 20;'));
   assert.ok(gridSource.includes("mode: 'float'"));

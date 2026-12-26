@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.5`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.6`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -12,7 +12,13 @@
 
 ## 待办（兼容性回归）
 
-- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，11/11）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，13/13）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+- Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，12/12）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，14/14）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，拖动时保持布局紧凑）
+
+- 按 rc.5 用户反馈修复编辑布局中向下拖动控件会在原位置留下并逐渐扩大的空白：`src/layout-grid.js` 保持 `mode: 'float'` 与保序重力；`content.js` 新增 `setGridPackingMode(grid, mode)` 与 `handleGridDragStart()`，`dragstart` 时把 GridStack 运行时切到 `mode: 'list'`（同步 `grid.engine._mode` 与 `grid.opts.mode`），拖动期间由 GridStack 重新打包其余卡片，不再留下随拖动增高的空洞；`dragstop` 在 `handleGridCommit()` 开头切回 `'float'`，再按固定卡片执行保序重力与布局回写。列表模式让被拖卡片每次越过下方卡片时重排，未跨过时回到原位；不恢复 `mode: 'top'`、不调用 `grid.batchUpdate()` 或 `grid.compact()`。
+- 单测 232/232（`theme` 新增拖动模式切换接线断言）；Chrome e2e 14/14、Firefox e2e 12/12（新增三张整宽卡片中慢速下拖 450px 后网格高度不增长、节点不重叠、确认前不落盘、取消恢复）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过。
+- 本批改动以 `v1.4.0-rc.6` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，共享边界分组联动缩放）
 

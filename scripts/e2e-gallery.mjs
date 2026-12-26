@@ -686,6 +686,43 @@ checks.push({ name: 'shrinking a full-width widget packs lower widgets upward in
   const cancelled = await readSettings(session);
   assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after gravity packing changed settings');
 }});
+checks.push({ name: 'dragging a full-width widget downward keeps the layout packed', fn: async (session) => {
+  const compactLayout = [
+    { id: 'growthRatingChart', width: 'full', x: 0, y: 0, w: 6, h: 15 },
+    { id: 'growthAcRateChart', width: 'full', x: 0, y: 15, w: 6, h: 15 },
+    { id: 'growthContestsChart', width: 'full', x: 0, y: 30, w: 6, h: 15 },
+  ];
+  await session.evaluate('window.CFGalleryTest.applyLayout(' + JSON.stringify(compactLayout) + ')');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === 3', 'compact drag layout applied');
+  await waitForGridNodes(session, (nodes) => nodes.growthRatingChart && nodes.growthRatingChart.h === 15 && nodes.growthAcRateChart && nodes.growthAcRateChart.y === 15 && nodes.growthContestsChart && nodes.growthContestsChart.y === 30, 'compact drag layout geometry');
+  await waitForExpression(session, 'JSON.parse(window.localStorage.getItem("cf_analytics_settings")).widgetLayout.length === 3', 'compact drag settings saved');
+  const baseline = await readSettings(session);
+  const baselineJson = JSON.stringify(baseline.widgetLayout);
+  const initial = await session.evaluate(GRID_NODES_EXPRESSION);
+  const initialHeight = await session.evaluate('document.querySelector("#cf-analytics-dashboard").getBoundingClientRect().height');
+  assert(initial.growthRatingChart && initial.growthRatingChart.w === 6, 'drag blank test widget missing');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 3', 'edit mode for drag blank check');
+  await session.evaluate('document.querySelector("[data-cf-widget-id=growthRatingChart]").scrollIntoView({ block: "start" })');
+  await delay(150);
+  const handle = await session.evaluate('(() => { const card = document.querySelector("[data-cf-widget-id=growthRatingChart]"); const node = card && card.querySelector(".cf-drag-handle"); if (!node) return null; const rect = node.getBoundingClientRect(); return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }; })()');
+  assert(handle, 'missing drag handle for growth rating chart');
+  await mouseDrag(session, handle, { x: handle.x, y: handle.y + 450 }, 40);
+  const moved = await waitForGridNodes(session, (nodes) => nodes.growthRatingChart && nodes.growthRatingChart.y > initial.growthRatingChart.y, 'dragging growth rating moves it down');
+  const afterHeight = await session.evaluate('document.querySelector("#cf-analytics-dashboard").getBoundingClientRect().height');
+  assert(afterHeight <= initialHeight + 1, 'dragging left a growing gap: grid height ' + initialHeight + ' -> ' + afterHeight);
+  const overlap = await session.evaluate('(() => { const nodes = Array.from(document.querySelectorAll("#cf-analytics-dashboard .grid-stack-item")).map((item) => item.gridstackNode).filter(Boolean); for (let i = 0; i < nodes.length; i += 1) for (let j = i + 1; j < nodes.length; j += 1) { const a = nodes[i]; const b = nodes[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return [String(a.id), String(b.id)]; } return null; })()');
+  assert(!overlap, 'drag produced overlapping widgets: ' + JSON.stringify(overlap));
+  assert(moved.growthRatingChart.y > initial.growthRatingChart.y, 'growth rating did not move down');
+  const pending = await readSettings(session);
+  assert(JSON.stringify(pending.widgetLayout) === baselineJson, 'drag leaked to settings before Done');
+  await session.evaluate(sel('#cf-layout-cancel') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after drag cancel');
+  const restored = await waitForGridNodes(session, (nodes) => nodes.growthRatingChart && nodes.growthRatingChart.y === initial.growthRatingChart.y, 'cancel restores dragged widget');
+  assertNodesUnchanged(initial, restored, [], 'cancel did not restore geometry after drag');
+  const cancelled = await readSettings(session);
+  assert(JSON.stringify(cancelled.widgetLayout) === baselineJson, 'cancel after drag changed settings');
+}});
 checks.push({ name: 'shared boundary resizes a grouped set of touching cards together', fn: async (session) => {
   const groupedLayout = [
     { id: 'tagsChartBar', width: 'half', x: 0, y: 0, w: 3, h: 21 },

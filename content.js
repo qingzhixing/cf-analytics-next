@@ -378,13 +378,25 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         dashboard.removeAttribute('style');
         const grid = globalThis.GridStack.init(layoutGrid.buildGridOptions(editing), dashboard);
         if (grid && typeof grid.on === 'function') {
-            grid.on('dragstart', hideLayoutSplitters);
+            grid.on('dragstart', handleGridDragStart);
             grid.on('dragstop', handleGridCommit);
             grid.on('resizestart', hideLayoutSplitters);
             grid.on('resize', handleGridResize);
             grid.on('resizestop', handleGridResizeStop);
         }
         return grid;
+    }
+
+    function setGridPackingMode(grid, mode) {
+        if (!grid || !grid.engine) return;
+        grid.engine._mode = mode;
+        if (grid.opts) grid.opts.mode = mode;
+    }
+
+    function handleGridDragStart() {
+        hideLayoutSplitters();
+        // List mode reorders packed cards without leaving a growing gap below the dragged item.
+        setGridPackingMode(getDashboardGrid(getDashboardEl()), 'list');
     }
 
     let liveResizeFrame = null;
@@ -480,6 +492,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     }
 
     function handleGridCommit(event, el) {
+        setGridPackingMode(getDashboardGrid(getDashboardEl()), 'float');
         const fixedId = gridWidgetIdFromEvent(event, el);
         commitGridLayout(fixedId ? [fixedId] : []);
     }
