@@ -2,7 +2,7 @@
 
 > 记录已确认但暂缓的功能与改进，以及已讨论、待拍板的设计。完成一项后更新对应文档与测试，或从本文件删除（发布过的条目以 `docs/releases/` 为准）。
 >
-> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.1`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
+> 最近更新：2026-12-26。当前 `manifest.json` 为 `1.4.0`（候选 `v1.4.0-rc.2`，只发 GitHub prerelease）；最新稳定 `v1.3.4`（2026-12-22 发布，修复商店包校验的 `short_name` 长度）；AMO 已上架 `1.3.4`（AMO 版本 `6906227`，2026-12-22 审核通过并公开，[商店页](https://addons.mozilla.org/en-US/firefox/addon/codeforces-analytics-next/)）；Microsoft Edge 已上架 `1.3.4`（2026-12-22 审核通过，[商店页](https://microsoftedge.microsoft.com/addons/detail/kblliidhgjobfhaaojhkbfhmdinllcnj)）；Chrome Web Store 未上架。文档入口见 [AGENTS.md](AGENTS.md) 与 [docs/README.md](docs/README.md)，版本规则见 [docs/versioning.md](docs/versioning.md)。
 
 当前没有暂缓或待确认事项。
 
@@ -13,6 +13,13 @@
 ## 待办（兼容性回归）
 
 - Firefox / Edge 实机回归：离线控件页已由 `scripts/e2e-firefox.mjs`（Firefox 162 headless，8/8）与 `scripts/e2e-gallery.mjs`（Chrome/Edge headless，10/10）覆盖；真实 `codeforces.com/profile/*` 页面与 `about:addons` 权限面板仍待人工复核（见 `docs/firefox-adaptation.md` 第 6、12 节）。
+
+## 已完成（2026-12-26，横向条形图固定卡片滚动与布局编辑确认/取消）
+
+- 按 rc.1 用户反馈处理两点：① 删除标签/弱点横向条形图的“全部展开”与卡片自动撑高（`tagsChartShowAll` / `weaknessChartShowAll`、`expandedCardHeight`、`appendShowAllButton`、`setWidgetHeight` / `queueWidgetHeight` / `applyPendingWidgetHeights`、`getLayoutSpecs()` 的 `preserveHeight` 均移除），标签/弱点条形图固定 480px、分类横向条形图固定 400px；三者的横向条形图共用 `buildBarRowDataZoom()` 生成纵向 `slider` + `inside`（整数 `startValue` / `endValue`、`zoomLock: false`、鼠标拖手柄改变可见条数、滚轮保持窗口），分类 hBar 也补上滚动条并加宽右侧留白（窄卡 44 / 宽卡 78），标签/弱点条形最小高度由 16 行降为 12 行。
+- ② 布局编辑改为事务式：进入编辑时把 `widgetLayout` 复制到 `layoutEditSnapshot`，编辑期间的拖动/缩放/隐藏/重置/增删只改内存布局（`persistWidgetLayout()` 在 `layoutEditing` 时直接返回，`applySettings()` 也不再覆盖内存布局）；工具栏新增 `#cf-layout-cancel`（`layoutCancel`：取消编辑 / Cancel editing）；点击“完成编辑”才一次性 `persistWidgetLayout(true)` 落盘，点击“取消编辑”恢复快照并重绘，未确认或取消前一直保持编辑态。
+- 单测 225/225（更新条形图固定高度/共享 dataZoom/无 Show All、编辑事务快照与取消、最小高度断言）；Chrome e2e 10/10、Firefox e2e 8/8（拖动/缩放/隐藏/重置在确认前不写 settings，取消恢复顺序与几何，完成才落盘）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`node --check` 与 `git diff --check` 通过。视觉确认（Chrome headless 打开 `dev/widget-gallery.html`）：tags/weakness 固定 480px 卡内显示 13 行并带右侧滑条，verdict hBar 固定 400px 显示 10 行并带右侧滑条，编辑态工具栏出现 Cancel editing。
+- 本批改动以 `v1.4.0-rc.2` 作为 GitHub prerelease 发布；不提交任何商店。
 
 ## 已完成（2026-12-26，条形图整数窗口滚动与编辑条布局）
 

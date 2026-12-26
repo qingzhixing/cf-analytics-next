@@ -141,8 +141,7 @@ test('weakness chart ranks weakest tags on a 1-based scale with sample counts', 
   assert.ok(content.includes('function drawTagWeaknessChart(id, titleText, tagData, width, view) {'));
   assert.ok(content.includes('const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);'));
   assert.ok(content.includes('eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries)'));
-  assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
-  assert.ok(content.includes("const chartDom = createChartContainer(id, width, height);"));
+  assert.ok(content.includes("const chartDom = createChartContainer(id, width, '480px');"));
   assert.ok(content.includes('min: 1,'));
   assert.ok(content.includes('inverse: true,'));
   assert.ok(content.includes('weaknessSubtitle'));
@@ -236,6 +235,7 @@ test('content.js persists language, widget layout, and dashboard interaction set
     ['otherSlices', 'Other', '其他'],
     ['btnEditLayout', 'Edit layout', '编辑布局'],
     ['btnDoneEditing', 'Done editing', '完成编辑'],
+    ['layoutCancel', 'Cancel editing', '取消编辑'],
     ['layoutLibrary', 'Widget library', '控件库'],
     ['layoutReset', 'Reset layout', '重置布局'],
     ['widgetMoveUp', 'Move up', '上移'],
@@ -271,11 +271,11 @@ test('content.js persists language, widget layout, and dashboard interaction set
   assert.match(content, /source\.widgetLayout = normalizedLayout/);
   assert.match(content, /chartCatalog\.defaultWidgetLayout\.filter\(function \(entry\) \{/);
   assert.match(content, /const LEGACY_WIDGET_FLAGS = \{/);
-  assert.match(content, /widgetLayout = userSettings\.widgetLayout\.map\(copyLayoutEntry\);/);
-  assert.match(content, /let tagsChartShowAll = false;/);
-  assert.match(content, /let weaknessChartShowAll = false;/);
-  assert.match(content, /tagsChartShowAll = userSettings\.tagsChartShowAll;/);
-  assert.match(content, /weaknessChartShowAll = userSettings\.weaknessChartShowAll;/);
+  assert.match(content, /if \(!layoutEditing\) widgetLayout = userSettings\.widgetLayout\.map\(copyLayoutEntry\);/);
+  assert.match(content, /let layoutEditSnapshot = null;/);
+  assert.match(content, /if \(layoutEditing && !force\) return;/);
+  assert.match(content, /layoutEditSnapshot = widgetLayout\.map\(copyLayoutEntry\);/);
+  assert.doesNotMatch(content, /tagsChartShowAll|weaknessChartShowAll/);
   assert.match(content, /settingsApi\.update\(patch\)/);
 
   assert.doesNotMatch(content, /const CHART_VIEW_DEFAULTS/);
@@ -318,43 +318,36 @@ test('horizontal bar grids keep axis labels visible and shrink label width with 
   assert.match(content, /function visibleBarRows\(host, maxRows, topPx\)/);
   assert.ok(content.includes("grid: { left: labelWidth + 12, right: narrow ? 44 : 78, top: 54, bottom: 36, containLabel: false },"));
   assert.ok(content.includes("grid: { left: labelWidth + 12, right: narrow ? 76 : 132, top: 52, bottom: 36, containLabel: false },"));
-  assert.ok(content.includes("grid: { left: labelWidth + 12, right: 16, top: 54, bottom: 36, containLabel: false },"));
+  assert.ok(content.includes("grid: { left: labelWidth + 12, right: compact ? 44 : 78, top: 54, bottom: 36, containLabel: false },"));
   assert.doesNotMatch(content, /bottom: '3%', containLabel: false/);
   assert.ok(content.includes("axisLabel: { color: tokens.axis, width: labelWidth, overflow: 'truncate' }"));
-  assert.ok(content.includes('const rowLimit = tagsChartShowAll ? allEntries.length : visibleBarRows(host, visibleCount, 54);'));
-  assert.ok(content.includes('const rowLimit = weaknessChartShowAll ? shown.length : visibleBarRows(host, visibleCount, 52);'));
+  assert.ok(content.includes('const rowLimit = visibleBarRows(host, allEntries.length, 54);'));
+  assert.ok(content.includes('const rowLimit = visibleBarRows(host, shown.length, 52);'));
+  assert.ok(content.includes('const rowLimit = visibleBarRows(host, entries.length, 54);'));
   assert.ok(content.includes('hideOverlap: true'));
-  assert.ok(content.includes('function expandedCardHeight(rows) {'));
-  assert.ok(content.includes("return Math.max(480, 96 + rows * 26) + 'px';"));
-  assert.ok(content.includes('function appendShowAllButton(row, showAll, onToggle) {'));
-  assert.ok(content.includes("btn.setAttribute('aria-pressed', showAll ? 'true' : 'false');"));
-  assert.ok(content.includes("btn.textContent = t(showAll ? 'collapse' : 'showAll');"));
+  assert.ok(content.includes('function buildBarRowDataZoom(rowLimit, tokens, options) {'));
+  assert.ok(content.includes('const dataZoom = allEntries.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: narrow }) : [];'));
+  assert.ok(content.includes('const dataZoom = shown.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: narrow }) : [];'));
+  assert.ok(content.includes('const dataZoom = entries.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: compact }) : [];'));
   assert.match(content, /function drawTagBarChart\(id, titleText, tagsData, width, view\)/);
   assert.match(content, /function drawTagWeaknessChart\(id, titleText, tagData, width, view\)/);
-  assert.ok(content.includes("if (view !== 'pie' && allEntries.length > visibleCount) {"));
-  assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {"));
-  assert.ok(content.includes("const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';"));
-  assert.ok(content.includes("const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';"));
-  assert.ok(content.includes("const dataZoom = !tagsChartShowAll && allEntries.length > rowLimit ? ["));
-  assert.ok(content.includes("const dataZoom = !weaknessChartShowAll && shown.length > rowLimit ? ["));
+  assert.ok(!content.includes('expandedCardHeight'));
+  assert.ok(!content.includes('appendShowAllButton'));
+  assert.ok(!content.includes('tagsChartShowAll'));
+  assert.ok(!content.includes('weaknessChartShowAll'));
+  assert.ok(!content.includes('queueWidgetHeight'));
   assert.ok(content.includes('function bindBarZoomWheel(chart, totalRows) {'));
   assert.ok(content.includes("chart.getZr().on('mousewheel', function (event) {"));
   assert.ok(content.includes('const zoom = option && option.dataZoom && option.dataZoom[0];'));
   assert.ok(content.includes('if (dataZoom.length > 0) bindBarZoomWheel(myChart, allEntries.length);'));
   assert.ok(content.includes('if (dataZoom.length > 0) bindBarZoomWheel(myChart, shown.length);'));
-  assert.equal((content.match(/startValue: 0,\n\s+endValue: rowLimit - 1,/g) || []).length, 4, 'slider and inside must share an inclusive integer row window in both bar charts');
-  assert.equal((content.match(/zoomLock: false,/g) || []).length, 4, 'both slider handles must resize the visible window');
+  assert.ok(content.includes('if (dataZoom.length > 0) bindBarZoomWheel(myChart, entries.length);'));
+  assert.equal((content.match(/startValue: 0,\n\s+endValue: rowLimit - 1,/g) || []).length, 2, 'slider and inside share an inclusive integer row window in the shared helper');
+  assert.equal((content.match(/zoomLock: false,/g) || []).length, 2, 'slider handles resize the visible window');
   assert.ok(content.includes('moveOnMouseWheel: false,'));
   assert.ok(!content.includes('end: zoomEnd'));
   assert.ok(content.includes('if (total <= 0 || raw.ctrlKey) return;'));
   assert.ok(content.includes("if (raw.preventDefault) raw.preventDefault();"));
-  assert.ok(content.includes('const showAllRow = buildControlsRow();'));
-  assert.ok(content.includes("if (view !== 'pie' && allEntries.length > visibleCount) {\n            appendShowAllButton(showAllRow, tagsChartShowAll, function () {"));
-  assert.ok(content.includes("if (view !== 'pie' && shown.length > visibleCount) {\n            appendShowAllButton(showAllRow, weaknessChartShowAll, function () {"));
-  assert.ok(content.includes('userSettings.tagsChartShowAll = tagsChartShowAll;'));
-  assert.ok(content.includes('userSettings.weaknessChartShowAll = weaknessChartShowAll;'));
-  assert.ok(content.includes("redrawChartCard('tagsChartBar');"));
-  assert.ok(content.includes("redrawChartCard('weaknessChartBar');"));
   assert.ok(content.includes("if (spec.kind === 'weakness' || spec.kind === 'tagsBar') return '480px';"));
 });
 
@@ -381,7 +374,8 @@ test('split view widgets render independent modes and old in-card view controls 
   assert.ok(content.includes("if (pieEntries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');"));
   assert.ok(content.includes("if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');"));
   assert.match(content, /if \(!isSpeed\) entries = entries\.filter\(function \(entry\) \{ return entry\.value > 0; \}\);/);
-  assert.match(content, /const height = view === 'hBar' \? Math\.max\(400, 96 \+ entries\.length \* 26\) \+ 'px' : '400px';/);
+  assert.ok(content.includes("const chartDom = createChartContainer(spec.id, width, '400px');"));
+  assert.ok(!content.includes('96 + entries.length * 26'));
   assert.doesNotMatch(content, /function drawPairSubchart/);
   assert.doesNotMatch(content, /function drawCategoricalPairChart/);
   assert.doesNotMatch(content, /attemptsParticipantChart/);
@@ -460,7 +454,11 @@ test('dashboard uses one GridStack widget grid with edit mode, a widget library,
   assert.match(content, /function getWidgetWidth\(spec\) \{/);
   assert.match(content, /function createPlaceholder\(spec\)/);
   assert.match(content, /function renderDashboard\(options\)/);
-  assert.match(content, /function setLayoutEditing\(enabled\)/);
+  assert.match(content, /function setLayoutEditing\(enabled, options\)/);
+  assert.ok(content.includes("cancelBtn.id = 'cf-layout-cancel';"));
+  assert.ok(content.includes("cancelBtn.addEventListener('click', function () { setLayoutEditing(false, { cancel: true }); });"));
+  assert.ok(content.includes('if (opts.cancel) {'));
+  assert.ok(content.includes('persistWidgetLayout(true);'));
   assert.match(content, /function renderLayoutToolbar\(\)/);
   assert.match(content, /function appendCardEditBar\(card, spec\)/);
   assert.match(content, /function syncCardEditBars\(\)/);
@@ -655,11 +653,11 @@ test('loading uses an SVG ring, unsolved list scrolls, resize previews live, and
   assert.ok(content.includes("grid: { left: '3%', right: hasAcRate ? 64 : 32, top: 72, bottom: '3%', containLabel: true },"));
 });
 
-test('initial widget heights align with resize presets except temporary Show All heights', () => {
+test('initial widget heights align with resize presets', () => {
   const content = readFileSync(new URL('../content.js', import.meta.url), 'utf8');
   assert.ok(content.includes("if (spec.kind === 'contestTrajectory') return '520px';"));
   assert.ok(content.includes("if (spec.kind === 'contestAbility') return '560px';"));
-  assert.ok(content.includes("const preserveHeight = (entry.id === 'tagsChartBar' && tagsChartShowAll) || (entry.id === 'weaknessChartBar' && weaknessChartShowAll);"));
+  assert.ok(!content.includes('preserveHeight'));
   assert.ok(content.includes('height = Math.max(minimum.h, layoutGrid.snapHeightRows(Number(height), minimum.h));'));
 });
 
@@ -729,9 +727,8 @@ test('widgets use a GridStack 6-column top layout with explicit x/y/w/h', () => 
   assert.ok(gridSource.includes("handles: 'all'"));
   assert.ok(gridSource.includes('function minSizeFor(spec) {'));
   assert.ok(content.includes('const minimum = layoutGrid.minSizeFor(spec);'));
-  assert.ok(content.includes('const rows = Math.max(minimum.h, layoutGrid.rowsForHeight(heightStr));'));
   assert.ok(gridSource.includes('const WIDTH_COLUMNS = { third: 2, half: 3, twoThirds: 4, full: 6 };'));
-  assert.ok(content.includes('applyPendingWidgetHeights(grid);'));
+  assert.ok(!content.includes('applyPendingWidgetHeights'));
   assert.ok(!content.includes('rowHeights'));
   assert.ok(!content.includes('equalizeWidgetRowHeights'));
   assert.ok(!content.includes('data-cf-intrinsic-height'));

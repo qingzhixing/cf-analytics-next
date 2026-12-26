@@ -397,9 +397,13 @@ checks.push({ name: 'settings modal saves theme and language through the setting
   await waitForExpression(session, '!' + sel('#cf-settings-modal'), 'settings modal closed after reset');
 }});
 
-checks.push({ name: 'layout editing uses GridStack, snaps every edge to hidden width/height presets, hides, and resets widgets', fn: async (session) => {
+checks.push({ name: 'layout editing uses GridStack, snaps edges, and stages hide, reset, and cancel until confirmed', fn: async (session) => {
   const orderExpression = 'Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id"))';
   assert(await session.evaluate('document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")'), 'dashboard is not static before editing');
+  const layoutBefore = await readSettings(session);
+  const baselineLayoutJson = JSON.stringify(layoutBefore.widgetLayout);
+  const baselineOrder = layoutBefore.widgetLayout.map((entry) => entry.id);
+  assert(baselineOrder.length === WIDGET_COUNT, 'baseline layout has ' + baselineOrder.length + ' widgets');
   await session.evaluate(sel('#cf-edit-btn') + '.click()');
   await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit bar on every widget');
   const barShape = await session.evaluate([
@@ -466,50 +470,81 @@ checks.push({ name: 'layout editing uses GridStack, snaps every edge to hidden w
   };
 
   await dragHandle('w', 220, 0);
-  const narrowed = await waitForWeaknessState(session, (state) => !!state.node && state.node.w === 2 && state.node.h === initial.node.h && !!state.entry && state.entry.w === state.node.w && state.entry.x === state.node.x && state.entry.y === state.node.y && state.gridLeft < initial.gridLeft, 'west edge snaps to a third and shrinks the label column');
+  const narrowed = await waitForWeaknessState(session, (state) => !!state.node && state.node.w === 2 && state.node.h === initial.node.h && state.gridLeft < initial.gridLeft, 'west edge snaps to a third and shrinks the label column');
   assert(narrowed.chartWidth < initial.chartWidth, 'chart did not become narrower after west resize');
   assert(narrowed.gridLeft < initial.gridLeft, 'label column did not shrink with chart width');
   assert(narrowed.node.w === 2, 'west edge did not snap to 2 columns: ' + narrowed.node.w);
 
   await dragHandle('n', 0, 80);
-  const shorter = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 21 && state.node.w === narrowed.node.w && !!state.entry && state.entry.h === state.node.h && state.entry.w === state.node.w, 'north edge snaps to 21 rows');
+  const shorter = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 21 && state.node.w === narrowed.node.w, 'north edge snaps to 21 rows');
   assert(shorter.node.h === 21, 'north edge did not snap to 21 rows: ' + shorter.node.h);
 
   await dragHandle('e', 660, 0);
-  const widened = await waitForWeaknessState(session, (state) => !!state.node && state.node.w === 4 && state.node.h === shorter.node.h && !!state.entry && state.entry.w === state.node.w, 'east edge snaps five raw columns to four');
+  const widened = await waitForWeaknessState(session, (state) => !!state.node && state.node.w === 4 && state.node.h === shorter.node.h, 'east edge snaps five raw columns to four');
   assert(widened.chartWidth > shorter.chartWidth, 'chart did not widen after east resize');
   assert(widened.node.w === 4, 'east edge did not snap five raw columns to four: ' + widened.node.w);
 
   await dragHandle('s', 0, 260, 'start');
-  const taller = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 33 && state.node.w === widened.node.w && !!state.entry && state.entry.h === state.node.h, 'south edge snaps to 33 rows');
+  const taller = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 33 && state.node.w === widened.node.w, 'south edge snaps to 33 rows');
   assert(taller.node.h === 33, 'south edge did not snap to 33 rows: ' + taller.node.h);
 
   await dragHandle('n', 0, 80);
-  const settled = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 29 && state.node.w === taller.node.w && !!state.entry && state.entry.h === state.node.h && state.entry.x === state.node.x && state.entry.y === state.node.y, 'north edge snaps 33 rows minus four to 29');
+  const settled = await waitForWeaknessState(session, (state) => !!state.node && state.node.h === 29 && state.node.w === taller.node.w, 'north edge snaps 33 rows minus four to 29');
   assert(settled.node.h === 29, 'north edge did not snap 33 rows minus four to 29: ' + settled.node.h);
-  assert(settled.entry.h === 29, 'snapped height did not persist: ' + settled.entry.h);
+  const editedSaved = await readSettings(session);
+  assert(JSON.stringify(editedSaved.widgetLayout) === baselineLayoutJson, 'layout edits leaked to settings before Done');
 
   const hiddenId = await session.evaluate('document.querySelector(".cf-card-edit-bar").getAttribute("data-cf-edit-widget")');
   await session.evaluate('document.querySelector(".cf-card-edit-bar > .cf-chip-btn").click()');
   await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + (WIDGET_COUNT - 1), 'widget hidden');
-  const hidden = await readSettings(session);
-  assert(hidden.widgetLayout.length === WIDGET_COUNT - 1, 'hide did not persist: ' + hidden.widgetLayout.length);
-  assert(!hidden.widgetLayout.some((entry) => entry.id === hiddenId), 'hidden widget is still in the layout');
+  const hiddenPending = await readSettings(session);
+  assert(JSON.stringify(hiddenPending.widgetLayout) === baselineLayoutJson, 'hide leaked to settings before Done');
+  assert(hiddenPending.widgetLayout.some((entry) => entry.id === hiddenId), 'hidden widget vanished from saved layout before Done');
+
+  await session.evaluate(sel('#cf-layout-cancel') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after cancel');
+  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard returns to static after cancel');
+  await waitForExpression(session, 'JSON.stringify(' + orderExpression + ') === ' + JSON.stringify(JSON.stringify(baselineOrder)), 'cancel restores baseline widget order');
+  const cancelled = await readSettings(session);
+  assert(JSON.stringify(cancelled.widgetLayout) === baselineLayoutJson, 'cancel changed saved layout');
+  const baselineEntry = layoutBefore.widgetLayout.find((entry) => entry.id === 'weaknessChartBar');
+  await session.evaluate(scrollWeakness);
+  const restored = await waitForWeaknessState(session, (state) => !!state.node && state.node.x === baselineEntry.x && state.node.y === baselineEntry.y && state.node.w === baselineEntry.w && state.node.h === baselineEntry.h, 'cancel restores baseline geometry');
+  assert(restored.node.w === baselineEntry.w, 'cancel did not restore weakness width');
+
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + WIDGET_COUNT, 'edit mode resumed');
+  const hiddenIdDone = await session.evaluate('document.querySelector(".cf-card-edit-bar").getAttribute("data-cf-edit-widget")');
+  await session.evaluate('document.querySelector(".cf-card-edit-bar > .cf-chip-btn").click()');
+  await waitForExpression(session, 'document.querySelectorAll("[data-cf-widget-id]").length === ' + (WIDGET_COUNT - 1), 'widget hidden again');
+  const hiddenPendingAgain = await readSettings(session);
+  assert(JSON.stringify(hiddenPendingAgain.widgetLayout) === baselineLayoutJson, 'second hide leaked to settings before Done');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after Done');
+  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard returns to static after Done');
+  const hiddenSaved = await readSettings(session);
+  assert(hiddenSaved.widgetLayout.length === WIDGET_COUNT - 1, 'Done did not persist hidden widget: ' + hiddenSaved.widgetLayout.length);
+  assert(!hiddenSaved.widgetLayout.some((entry) => entry.id === hiddenIdDone), 'hidden widget is still in the layout after Done');
 
   const defaultLayout = chartCatalog.defaultWidgetLayout.map((entry) => ({ id: entry.id, width: entry.width }));
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === ' + (WIDGET_COUNT - 1), 'edit mode resumed for reset');
+  const beforeReset = await readSettings(session);
   await session.evaluate(sel('#cf-layout-reset') + '.click()');
   await waitForExpression(session, 'JSON.stringify(Array.from(document.querySelectorAll("[data-cf-widget-id]")).map((node) => node.getAttribute("data-cf-widget-id"))) === ' + JSON.stringify(JSON.stringify(defaultLayout.map((entry) => entry.id))), 'layout reset to defaults');
+  const resetPending = await readSettings(session);
+  assert(JSON.stringify(resetPending.widgetLayout) === JSON.stringify(beforeReset.widgetLayout), 'reset leaked to settings before Done');
+  await session.evaluate(sel('#cf-edit-btn') + '.click()');
+  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after saving reset');
+  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard returns to static after saving reset');
   const reset = await readSettings(session);
-  assert(reset.widgetLayout.length === defaultLayout.length, 'reset persisted ' + reset.widgetLayout.length + ' widgets');
+  assert(reset.widgetLayout.length === defaultLayout.length, 'Done did not persist reset layout: ' + reset.widgetLayout.length + ' widgets');
   defaultLayout.forEach((entry, index) => {
     const node = reset.widgetLayout[index];
     assert(node.id === entry.id && node.width === entry.width, 'reset order/width mismatch at ' + index + ': ' + JSON.stringify(node));
     assert(Number.isFinite(node.x) && Number.isFinite(node.y) && Number.isFinite(node.w) && Number.isFinite(node.h), 'reset did not persist GridStack geometry: ' + JSON.stringify(node));
   });
 
-  await session.evaluate(sel('#cf-edit-btn') + '.click()');
-  await waitForExpression(session, 'document.querySelectorAll(".cf-card-edit-bar").length === 0', 'edit bars removed after leaving edit mode');
-  await waitForExpression(session, 'document.querySelector("#cf-analytics-dashboard").classList.contains("grid-stack-static")', 'dashboard returns to static after editing');
   const visibleAfterExit = await session.evaluate('Array.from(document.querySelectorAll("#cf-analytics-dashboard .grid-stack-item > .ui-resizable-handle")).filter((node) => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.height > 0; }).length');
   assert(visibleAfterExit === 0, 'resize handles remain visible after leaving edit mode: ' + visibleAfterExit);
   await session.evaluate('window.CFGalleryTest.showAll()');

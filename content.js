@@ -128,8 +128,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const source = raw && typeof raw === 'object' ? Object.assign({}, raw) : {};
         source.language = normalizeLanguage(source.language);
         if (source.theme !== 'light' && source.theme !== 'dark') source.theme = 'auto';
-        if (typeof source.tagsChartShowAll !== 'boolean') source.tagsChartShowAll = false;
-        if (typeof source.weaknessChartShowAll !== 'boolean') source.weaknessChartShowAll = false;
         source.growthGranularity = GRANULARITY_OPTIONS.indexOf(source.growthGranularity) !== -1 ? source.growthGranularity : 'month';
         source.contestAbilityMode = CONTEST_MODE_OPTIONS.indexOf(source.contestAbilityMode) !== -1 ? source.contestAbilityMode : 'all';
         source.contestAbilityGranularity = GRANULARITY_OPTIONS.indexOf(source.contestAbilityGranularity) !== -1 ? source.contestAbilityGranularity : 'month';
@@ -158,6 +156,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     let userSettings = {};
     let widgetLayout = [];
     let layoutEditing = false;
+    let layoutEditSnapshot = null;
     let lastRenderedData = null;
     let currentAnalytics = null;
     let currentSubmissions = null;
@@ -170,8 +169,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     let contestAbilityGranularity = 'month';
     let contestAbilityMetric = 'ratings';
     let contestTrajectoryMode = 'all';
-    let tagsChartShowAll = false;
-    let weaknessChartShowAll = false;
     let timeFilter = null;
     let selectedPeriodKey = null;
     let selectedSessionId = null;
@@ -187,7 +184,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         userSettings = normalizeSettings(raw);
         currentLang = normalizeLanguage(userSettings.language);
         userSettings.language = currentLang;
-        widgetLayout = userSettings.widgetLayout.map(copyLayoutEntry);
+        // Layout edits stay in memory until the user confirms them.
+        if (!layoutEditing) widgetLayout = userSettings.widgetLayout.map(copyLayoutEntry);
         growthGranularity = userSettings.growthGranularity;
         growthRatingSeries = normalizeGrowthRatingSeries(userSettings.growthRatingSeries);
         userSettings.growthRatingSeries = growthRatingSeries;
@@ -195,8 +193,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         contestAbilityGranularity = userSettings.contestAbilityGranularity;
         contestAbilityMetric = userSettings.contestAbilityMetric;
         contestTrajectoryMode = userSettings.contestTrajectoryMode;
-        tagsChartShowAll = userSettings.tagsChartShowAll;
-        weaknessChartShowAll = userSettings.weaknessChartShowAll;
         settingsSnapshot = JSON.stringify(userSettings);
     }
 
@@ -293,7 +289,8 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         return -1;
     }
 
-    function persistWidgetLayout() {
+    function persistWidgetLayout(force) {
+        if (layoutEditing && !force) return;
         userSettings.widgetLayout = widgetLayout.map(copyLayoutEntry);
         saveUserSettings();
     }
@@ -303,10 +300,9 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             const spec = chartCatalog.byId[entry.id];
             if (!spec) return null;
             // 旧版本保存下来的行高可能不在预设档位上；统一吸附到最近预设，
-            // 让窗口初始高度与拖动吸附档位一致（Show All 的临时展开高度除外）。
-            const preserveHeight = (entry.id === 'tagsChartBar' && tagsChartShowAll) || (entry.id === 'weaknessChartBar' && weaknessChartShowAll);
+            // 让窗口初始高度与拖动吸附档位一致。
             let height = entry.h;
-            if (height !== undefined && height !== null && Number.isFinite(Number(height)) && !preserveHeight) {
+            if (height !== undefined && height !== null && Number.isFinite(Number(height))) {
                 const minimum = layoutGrid.minSizeFor(spec);
                 height = Math.max(minimum.h, layoutGrid.snapHeightRows(Number(height), minimum.h));
             }
@@ -372,46 +368,6 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             grid.on('resizestop', handleGridResizeStop);
         }
         return grid;
-    }
-
-    let pendingWidgetHeights = {};
-
-    function queueWidgetHeight(id, heightStr) {
-        if (id && heightStr) pendingWidgetHeights[id] = heightStr;
-    }
-
-    function setWidgetHeight(id, heightStr, options) {
-        const opts = options || {};
-        const index = layoutEntryIndex(id);
-        if (index === -1) return false;
-        const spec = chartCatalog.byId[id];
-        const minimum = layoutGrid.minSizeFor(spec);
-        const rows = Math.max(minimum.h, layoutGrid.rowsForHeight(heightStr));
-        const entry = widgetLayout[index];
-        if (!opts.exact && Number.isFinite(entry.h) && entry.h >= rows) return false;
-        const dashboard = getDashboardEl();
-        const grid = getDashboardGrid(dashboard);
-        const node = grid && grid.engine && Array.isArray(grid.engine.nodes)
-            ? grid.engine.nodes.find(function (item) { return String(item.id) === String(id); })
-            : null;
-        if (entry.h === rows && (!node || node.h === rows)) return false;
-        entry.h = rows;
-        if (node && node.h !== rows && typeof grid.update === 'function') {
-            grid.update(node.el, { h: rows });
-            persistLayoutFromGrid(grid);
-            return true;
-        }
-        persistWidgetLayout();
-        return true;
-    }
-
-    function applyPendingWidgetHeights(grid) {
-        const pending = pendingWidgetHeights;
-        pendingWidgetHeights = {};
-        Object.keys(pending).forEach(function (id) {
-            setWidgetHeight(id, pending[id]);
-        });
-        if (grid && typeof grid.compact === 'function') grid.compact();
     }
 
     let liveResizeFrame = null;
@@ -715,8 +671,26 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         }
     }
 
-    function setLayoutEditing(enabled) {
-        layoutEditing = !!enabled;
+    function setLayoutEditing(enabled, options) {
+        const opts = options || {};
+        if (enabled && layoutEditing) return;
+        if (enabled) layoutEditSnapshot = widgetLayout.map(copyLayoutEntry);
+        const wasEditing = layoutEditing;
+        if (!enabled && wasEditing) {
+            const dashboard = getDashboardEl();
+            const grid = getDashboardGrid(dashboard);
+            if (grid) persistLayoutFromGrid(grid);
+            const snapshot = layoutEditSnapshot;
+            layoutEditSnapshot = null;
+            layoutEditing = false;
+            if (opts.cancel) {
+                if (snapshot) widgetLayout = snapshot.map(copyLayoutEntry);
+            } else {
+                persistWidgetLayout(true);
+            }
+        } else {
+            layoutEditing = !!enabled;
+        }
         const wrapper = document.getElementById('cf-analytics-wrapper');
         if (wrapper) wrapper.classList.toggle('cf-layout-editing', layoutEditing);
         const btn = document.getElementById('cf-edit-btn');
@@ -724,18 +698,36 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         renderLayoutToolbar();
         const dashboard = getDashboardEl();
         const grid = getDashboardGrid(dashboard);
-        if (grid && currentAnalytics && currentSubmissions && !progressActive) {
-            if (layoutEditing) {
+        const hasDashboard = !!(currentAnalytics && currentSubmissions && !progressActive);
+        if (layoutEditing) {
+            if (grid && hasDashboard) {
                 syncCardEditBars();
                 grid.setStatic(false);
+                chartRegistry.resizeAll();
+                return;
+            }
+            if (hasDashboard) {
+                redrawCurrent().catch(function (err) { console.error(err); });
             } else {
-                grid.setStatic(true);
                 syncCardEditBars();
             }
+            return;
+        }
+        if (opts.cancel) {
+            if (hasDashboard) {
+                redrawCurrent().catch(function (err) { console.error(err); });
+            } else {
+                syncCardEditBars();
+            }
+            return;
+        }
+        if (grid && hasDashboard) {
+            grid.setStatic(true);
+            syncCardEditBars();
             chartRegistry.resizeAll();
             return;
         }
-        if (currentAnalytics && currentSubmissions && !progressActive) {
+        if (hasDashboard) {
             redrawCurrent().catch(function (err) { console.error(err); });
         } else {
             syncCardEditBars();
@@ -771,6 +763,13 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         resetBtn.textContent = t('layoutReset');
         resetBtn.addEventListener('click', resetLayout);
         toolbar.appendChild(resetBtn);
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.id = 'cf-layout-cancel';
+        cancelBtn.className = 'cf-chip-btn';
+        cancelBtn.textContent = t('layoutCancel');
+        cancelBtn.addEventListener('click', function () { setLayoutEditing(false, { cancel: true }); });
+        toolbar.appendChild(cancelBtn);
     }
 
     // --- 控件库弹窗（CFLibraryModal） ---
@@ -1171,9 +1170,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         else (oldItem || oldCard).remove();
         const analytics = getDisplayAnalytics();
         const nextSpec = getLayoutSpecs().find(function (item) { return item.id === safeId; }) || spec;
-        pendingWidgetHeights = {};
         drawSpec(nextSpec, analytics, {});
-        applyPendingWidgetHeights(grid);
         const newCard = dashboard.querySelector('[data-cf-widget-id="' + safeId + '"]');
         if (newCard) {
             if (layoutEditing) syncCardEditBars();
@@ -1567,20 +1564,40 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         });
     }
 
-    function expandedCardHeight(rows) {
-        return Math.max(480, 96 + rows * 26) + 'px';
-    }
-
-    function appendShowAllButton(row, showAll, onToggle) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cf-chip-btn' + (showAll ? ' cf-chip-active' : '');
-        btn.textContent = t(showAll ? 'collapse' : 'showAll');
-        btn.setAttribute('aria-pressed', showAll ? 'true' : 'false');
-        btn.addEventListener('click', function () {
-            if (typeof onToggle === 'function') onToggle();
-        });
-        row.appendChild(btn);
+    function buildBarRowDataZoom(rowLimit, tokens, options) {
+        const opts = options || {};
+        const narrow = !!opts.narrow;
+        return [
+            {
+                type: 'slider',
+                yAxisIndex: 0,
+                filterMode: 'filter',
+                right: narrow ? 2 : 6,
+                top: 60,
+                bottom: 12,
+                width: 12,
+                startValue: 0,
+                endValue: rowLimit - 1,
+                zoomLock: false,
+                brushSelect: false,
+                showDetail: false,
+                showDataShadow: false,
+                borderColor: tokens.border,
+                fillerColor: 'rgba(128,214,255,0.18)',
+                handleSize: '100%'
+            },
+            {
+                type: 'inside',
+                yAxisIndex: 0,
+                filterMode: 'filter',
+                startValue: 0,
+                endValue: rowLimit - 1,
+                zoomLock: false,
+                zoomOnMouseWheel: false,
+                moveOnMouseWheel: false,
+                moveOnMouseMove: true
+            }
+        ];
     }
 
     // --- 基础图表 ---
@@ -1831,8 +1848,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         if (!isSpeed) entries = entries.filter(function (entry) { return entry.value > 0; });
         if (!isSpeed && entries.length === 0) return showEmptyChart(spec.id, titleText, width, '400px');
         const axisName = isSpeed ? t('submissions') : t('count');
-        const height = view === 'hBar' ? Math.max(400, 96 + entries.length * 26) + 'px' : '400px';
-        const chartDom = createChartContainer(spec.id, width, height);
+        const chartDom = createChartContainer(spec.id, width, '400px');
         if (!chartDom) return;
         resetCard(chartDom);
         const host = createCardChartHost(chartDom);
@@ -1843,11 +1859,14 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
         const labelWidth = getLabelColumnWidth('categorical', compact, chartWidth);
         const tooltip = categoricalBarTooltip(tokens, entries, axisName);
         if (view === 'hBar') {
+            const rowLimit = visibleBarRows(host, entries.length, 54);
+            const dataZoom = entries.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: compact }) : [];
             myChart.setOption({
                 animation: false,
                 title: getTitleStyle(titleText, tokens),
                 tooltip: tooltip,
-                grid: { left: labelWidth + 12, right: 16, top: 54, bottom: 36, containLabel: false },
+                grid: { left: labelWidth + 12, right: compact ? 44 : 78, top: 54, bottom: 36, containLabel: false },
+                dataZoom: dataZoom,
                 xAxis: Object.assign({}, valueAxis(tokens, { minInterval: 1 }), { name: axisName, nameTextStyle: { color: tokens.muted }, min: 0 }),
                 yAxis: Object.assign({}, categoryAxis(tokens), {
                     inverse: true,
@@ -1864,6 +1883,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
                     })
                 }]
             });
+            if (dataZoom.length > 0) bindBarZoomWheel(myChart, entries.length);
             return;
         }
         myChart.setOption({
@@ -1985,71 +2005,25 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
     function drawTagBarChart(id, titleText, tagsData, width, view) {
         const tokens = getTheme();
         const allEntries = Object.entries(tagsData || {}).filter(function (entry) { return Number(entry[1]) > 0; }).sort(function (a, b) { return (b[1] - a[1]) || a[0].localeCompare(b[0]); });
-        const compact = getEffectiveViewportWidth() < 800;
-        const visibleCount = compact ? 8 : 15;
-        const showAllRow = buildControlsRow();
-        if (view !== 'pie' && allEntries.length > visibleCount) {
-            appendShowAllButton(showAllRow, tagsChartShowAll, function () {
-                tagsChartShowAll = !tagsChartShowAll;
-                userSettings.tagsChartShowAll = tagsChartShowAll;
-                saveUserSettings();
-                setWidgetHeight('tagsChartBar', tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px', { exact: true });
-                redrawChartCard('tagsChartBar');
-            });
-        }
-        const controls = showAllRow.childNodes.length > 0 ? [showAllRow] : [];
-        if (allEntries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
+        if (allEntries.length === 0) return showEmptyChart(id, titleText, width, '480px');
         if (view === 'pie') {
             const pieEntries = allEntries.map(function (entry) { return { label: entry[0], value: entry[1] }; });
-            drawPieCard(id, titleText, pieEntries, width, '480px', controls);
+            drawPieCard(id, titleText, pieEntries, width, '480px');
             return;
         }
-        const height = tagsChartShowAll ? expandedCardHeight(allEntries.length) : '480px';
-        if (tagsChartShowAll) queueWidgetHeight(id, height);
-        const chartDom = createChartContainer(id, width, height);
+        const chartDom = createChartContainer(id, width, '480px');
         if (!chartDom) return;
         resetCard(chartDom);
-        appendCardControls(chartDom, controls);
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
         const chartWidth = getChartHostWidth(host);
         const narrow = isNarrowChart(chartWidth);
         const labelWidth = getLabelColumnWidth('tagsBar', narrow, chartWidth);
-        const rowLimit = tagsChartShowAll ? allEntries.length : visibleBarRows(host, visibleCount, 54);
+        const rowLimit = visibleBarRows(host, allEntries.length, 54);
         const maxSolved = Math.max.apply(null, allEntries.map(function (entry) { return entry[1]; }).concat([1]));
         const subtext = t('tagsSubtitle', { total: allEntries.length });
-        const dataZoom = !tagsChartShowAll && allEntries.length > rowLimit ? [
-            {
-                type: 'slider',
-                yAxisIndex: 0,
-                filterMode: 'filter',
-                right: narrow ? 2 : 6,
-                top: 60,
-                bottom: 12,
-                width: 12,
-                startValue: 0,
-                endValue: rowLimit - 1,
-                zoomLock: false,
-                brushSelect: false,
-                showDetail: false,
-                showDataShadow: false,
-                borderColor: tokens.border,
-                fillerColor: 'rgba(128,214,255,0.18)',
-                handleSize: '100%'
-            },
-            {
-                type: 'inside',
-                yAxisIndex: 0,
-                filterMode: 'filter',
-                startValue: 0,
-                endValue: rowLimit - 1,
-                zoomLock: false,
-                zoomOnMouseWheel: false,
-                moveOnMouseWheel: false,
-                moveOnMouseMove: true
-            }
-        ] : [];
+        const dataZoom = allEntries.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: narrow }) : [];
         const valueXAxis = valueAxis(tokens, { minInterval: 1 });
         valueXAxis.axisLabel = Object.assign({}, valueXAxis.axisLabel, { hideOverlap: true });
         myChart.setOption({
@@ -2100,28 +2074,14 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             const avg = Number(raw) || 0;
             return { tag: tag, solved: 0, tries: 0, avg: avg };
         }).filter(function (entry) { return entry.avg > 0; });
-        const compact = getEffectiveViewportWidth() < 800;
-        const visibleCount = compact ? 10 : 15;
-        const showAllRow = buildControlsRow();
-        const controls = [];
-        if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
+        if (entries.length === 0) return showEmptyChart(id, titleText, width, '480px');
         const countAtLeast = function (min) { return entries.filter(function (entry) { return entry.solved >= min; }).length; };
         const minSolved = countAtLeast(3) >= 5 ? 3 : (countAtLeast(2) >= 5 ? 2 : 1);
         const eligible = entries.filter(function (entry) { return entry.solved >= minSolved; });
         eligible.sort(function (a, b) { return (b.avg - a.avg) || (b.solved - a.solved) || (b.tries - a.tries) || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0); });
-        if (eligible.length === 0) return showEmptyChart(id, titleText, width, '480px', controls);
+        if (eligible.length === 0) return showEmptyChart(id, titleText, width, '480px');
         const shown = eligible;
         const tokens = getTheme();
-        if (view !== 'pie' && shown.length > visibleCount) {
-            appendShowAllButton(showAllRow, weaknessChartShowAll, function () {
-                weaknessChartShowAll = !weaknessChartShowAll;
-                userSettings.weaknessChartShowAll = weaknessChartShowAll;
-                saveUserSettings();
-                setWidgetHeight('weaknessChartBar', weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px', { exact: true });
-                redrawChartCard('weaknessChartBar');
-            });
-        }
-        if (showAllRow.childNodes.length > 0) controls.push(showAllRow);
         const totalTries = eligible.reduce(function (sum, entry) { return sum + entry.tries; }, 0);
         const totalSolved = eligible.reduce(function (sum, entry) { return sum + entry.solved; }, 0);
         const overallAvg = totalSolved > 0 ? totalTries / totalSolved : 0;
@@ -2129,7 +2089,7 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             const pieEntries = shown.map(function (entry) {
                 return { label: entry.tag, value: Number(entry.avg.toFixed(2)), solved: entry.solved, tries: entry.tries };
             });
-            drawPieCard(id, titleText, pieEntries, width, '480px', controls, {
+            drawPieCard(id, titleText, pieEntries, width, '480px', null, {
                 legendFormatter: function (entry) { return entry.label + ' : ' + Number(entry.value).toFixed(2) + '×'; },
                 tooltipFormatter: function (params, entry) {
                     if (!entry) return '';
@@ -2146,56 +2106,23 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             });
             return;
         }
-        const height = weaknessChartShowAll ? expandedCardHeight(shown.length) : '480px';
-        if (weaknessChartShowAll) queueWidgetHeight(id, height);
-        const chartDom = createChartContainer(id, width, height);
+        const chartDom = createChartContainer(id, width, '480px');
         if (!chartDom) return;
         resetCard(chartDom);
-        appendCardControls(chartDom, controls);
         const host = createCardChartHost(chartDom);
         const myChart = initChartOn(host);
         if (!myChart) return;
         const chartWidth = getChartHostWidth(host);
         const narrow = isNarrowChart(chartWidth);
         const labelWidth = getLabelColumnWidth('weakness', narrow, chartWidth);
-        const rowLimit = weaknessChartShowAll ? shown.length : visibleBarRows(host, visibleCount, 52);
+        const rowLimit = visibleBarRows(host, shown.length, 52);
         const maxAvg = Math.max.apply(null, shown.map(function (entry) { return entry.avg; }).concat([overallAvg, 1]));
         const axisMax = Math.max(1.2, Math.ceil(maxAvg * 10) / 10);
         const yData = shown.map(function (entry) { return entry.tag; });
         const barData = shown.map(function (entry) { return { value: Number(entry.avg.toFixed(3)), solved: entry.solved, tries: entry.tries }; });
         const xAxisBase = valueAxis(tokens);
         xAxisBase.axisLabel = Object.assign({}, xAxisBase.axisLabel, { hideOverlap: true });
-        const dataZoom = !weaknessChartShowAll && shown.length > rowLimit ? [
-            {
-                type: 'slider',
-                yAxisIndex: 0,
-                filterMode: 'filter',
-                right: narrow ? 2 : 6,
-                top: 60,
-                bottom: 12,
-                width: 12,
-                startValue: 0,
-                endValue: rowLimit - 1,
-                zoomLock: false,
-                brushSelect: false,
-                showDetail: false,
-                showDataShadow: false,
-                borderColor: tokens.border,
-                fillerColor: 'rgba(128,214,255,0.18)',
-                handleSize: '100%'
-            },
-            {
-                type: 'inside',
-                yAxisIndex: 0,
-                filterMode: 'filter',
-                startValue: 0,
-                endValue: rowLimit - 1,
-                zoomLock: false,
-                zoomOnMouseWheel: false,
-                moveOnMouseWheel: false,
-                moveOnMouseMove: true
-            }
-        ] : [];
+        const dataZoom = shown.length > rowLimit ? buildBarRowDataZoom(rowLimit, tokens, { narrow: narrow }) : [];
         myChart.setOption({
             animation: false,
             title: Object.assign({}, getTitleStyle(titleText, tokens), {
@@ -3619,13 +3546,11 @@ const PROFILE_TTL_MS = 2 * 60 * 1000;
             growthBuckets = getActiveGrowthBuckets();
             const analytics = getDisplayAnalytics();
             const specs = getLayoutSpecs();
-            pendingWidgetHeights = {};
             for (let i = 0; i < specs.length; i += 1) {
                 drawSpec(specs[i], analytics, opts);
                 if (opts.progress) updateProgress(t('loadingDraw'), 1);
                 if (opts.progress || opts.exporting) await yieldToUI();
             }
-            applyPendingWidgetHeights(grid);
             if (opts.progress) {
                 cleanupPlaceholders(dashboard);
                 if (grid) grid.compact();

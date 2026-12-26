@@ -131,7 +131,7 @@ test('layoutFromNodes keeps only known ids and exact width keys', () => {
 
 test('minSizeFor protects axes and legends and clamps materialized sizes', () => {
   assert.deepEqual(grid.minSizeFor({ kind: 'growth' }), { w: 3, h: 14 });
-  assert.deepEqual(grid.minSizeFor({ kind: 'tagsBar', view: 'bar' }), { w: 2, h: 16 });
+  assert.deepEqual(grid.minSizeFor({ kind: 'tagsBar', view: 'bar' }), { w: 2, h: 12 });
   assert.deepEqual(grid.minSizeFor({ kind: 'tagsBar', view: 'pie' }), { w: 2, h: 12 });
   assert.deepEqual(grid.minSizeFor({ kind: 'categorical', view: 'vBar' }), { w: 3, h: 12 });
   assert.deepEqual(grid.minSizeFor({ kind: 'categorical', view: 'hBar' }), { w: 2, h: 12 });
@@ -141,7 +141,7 @@ test('minSizeFor protects axes and legends and clamps materialized sizes', () =>
     { id: 'v', width: 'third', h: 5, x: 0, y: 0, spec: { id: 'v', kind: 'categorical', view: 'vBar' } },
   ], { heightFor: () => 400 });
   assert.deepEqual(result.map(item => [item.id, item.w, item.h]), [
-    ['w', 2, 16],
+    ['w', 2, 12],
     ['v', 3, 12],
   ]);
 });

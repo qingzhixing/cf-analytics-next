@@ -1,7 +1,7 @@
 # GridStack 6 列自由网格布局
 
 - 日期：2026-12-25
-- 状态：已实现并进入候选 `v1.4.0-rc.1`（`manifest.json` 为 1.4.0；只发 GitHub prerelease，未提交商店）
+- 状态：已实现并进入候选 `v1.4.0-rc.2`（`manifest.json` 为 1.4.0；只发 GitHub prerelease，未提交商店）
 - 相关实现：`src/layout-grid.js`、`src/layout-editor.js`、`content.js`、`src/export-stage.js`
 
 ## 背景
@@ -15,7 +15,7 @@
 - 许可证：`lib/gridstack-LICENSE.txt`
 - 加载顺序：在 `lib/html2canvas.min.js` 之后、`src/layout-grid.js` 之前；`manifest.json`、`dev/widget-gallery.html`、`dev/store-demo.html` 保持一致。
 
-后续按用户反馈移除了编辑条里的宽度预设，改为任意边缘/四角缩放，并让图表标签列宽随卡片宽度收缩、为过小的控件设最小尺寸；随后短暂加入的 320/480/640px 高度预设按钮也改为拖动时隐藏吸附，与宽度预设一致，编辑条只保留把手与隐藏。后续又按反馈把高度档位细化为 160–640px 每 40px 一档共 13 档，让初始高度与档位对齐，并加入拖动中图表实时重排、未解决题列表固定高度内滚动、SVG 加载环与难度趋势末标签右留白。后续又修复了标签/弱点横向条形图的滚动与编辑条布局，见「横向条形图滚动与编辑条」。
+后续按用户反馈移除了编辑条里的宽度预设，改为任意边缘/四角缩放，并让图表标签列宽随卡片宽度收缩、为过小的控件设最小尺寸；随后短暂加入的 320/480/640px 高度预设按钮也改为拖动时隐藏吸附，与宽度预设一致，编辑条只保留把手与隐藏。后续又按反馈把高度档位细化为 160–640px 每 40px 一档共 13 档，让初始高度与档位对齐，并加入拖动中图表实时重排、未解决题列表固定高度内滚动、SVG 加载环与难度趋势末标签右留白。后续又修复了标签/弱点横向条形图的滚动与编辑条布局，见「横向条形图滚动与编辑条」。rc.2 又按反馈移除全部横向条形图的 Show All 撑高并改为固定卡片滚动，同时把布局编辑改为完成/取消事务，见「横向条形图滚动与编辑条」「布局编辑」。
 
 ## 布局模型
 
@@ -28,7 +28,7 @@
 - `width` 保留 `third / half / twoThirds / full`，映射到 6 列网格的 `2 / 3 / 4 / 6` 列；它仅用于兼容旧设置与默认布局，界面不再提供宽度预设。
 - `x / y` 为 0 起始的网格坐标，`w / h` 为列数和行数；只有数值字段会被持久化。
 - 旧布局没有 `x / y` 时，`materialize()` 按原顺序做货架排布：逐行填满 6 列，同行取最大高度；已有显式坐标的布局保留坐标，缺少坐标的条目交给 GridStack 自动放置。
-- `getLayoutSpecs()` 读取已有 `entry.h` 时先用 `snapHeightRows()` 吸附到最近预设（`tagsChartBar`/`weaknessChartBar` 处于 Show All 临时展开时保留原高度），保证窗口初始高度与拖动档位一致；`materialize()` 本身仍保留显式 `x/y/w/h`。
+- `getLayoutSpecs()` 读取已有 `entry.h` 时先用 `snapHeightRows()` 吸附到最近预设，保证窗口初始高度与拖动档位一致；`materialize()` 本身仍保留显式 `x/y/w/h`。
 - `materialize()` 与 `getLayoutNode()` 都用 `minSizeFor(spec)` 限制最小宽高，GridStack 节点也带 `minW / minH`，拖拽时不会缩到不可读。各控件最小尺寸：
 
 | 控件（`spec.kind` / 特例） | 最小列 × 行 |
@@ -38,8 +38,7 @@
 | `contestTrajectory` | 3 × 14 |
 | `cumulative` | 3 × 10 |
 | `unsolved` | 2 × 8 |
-| `tagsBar` / `weakness`（`view: pie`） | 2 × 12 |
-| `tagsBar` / `weakness`（条形视图） | 2 × 16 |
+| `tagsBar` / `weakness`（任意视图） | 2 × 12 |
 | `categorical`（`view: vBar`） | 3 × 12 |
 | `categorical`（其余视图） | 2 × 12 |
 | `scatter` / `timeOfDay` / `langStats` | 3 × 12 |
@@ -76,10 +75,10 @@
 - 抽屉与错误/加载提示移出仪表盘，分别进入 `#cf-dashboard-drawers` 与 `#cf-dashboard-notices`，不再混入网格子节点。
 - `clearDashboard()` 先销毁图表与网格再清空；导出舞台在清理阶段调用 `destroyGridInScope()` 销毁网格。
 - `resize` 触发 `handleGridResize()`：每次有效 resize 先用 `scheduleLiveChartResize(el)` 安排下一帧只重排当前卡片（`chartRegistry.resizeScope(el)`，详见下节）；随后按 `event.resizeDir` 只吸附被拖动的维度（e/w → 宽度 `[2, 3, 4, 6]`，n/s → 高度 `[9, 11, …, 33]`，即 160–640px 每 40px 一档），距离相同取较小档且不低于 `minSizeFor(spec)`；有变化时通过 `grid.update()` 实时更新，西/北侧用本次拖拽的 `_orig` 计算 `x = max(0, orig.x + orig.w − w)` / `y = max(0, orig.y + orig.h − h)` 以保持对侧边缘。
-- `dragstop` 触发 `handleGridCommit()`：回写布局、持久化并调用 `chartRegistry.resizeAll()`。
+- `dragstop` 触发 `handleGridCommit()`：回写布局（`persistWidgetLayout()` 在编辑态只更新内存、不写设置）并调用 `chartRegistry.resizeAll()`。
 - `resizestop` 触发 `handleGridResizeStop()`：先执行 `handleGridCommit()`，再通过 `setTimeout(0)` 延迟执行 `redrawChartCard(id)`。延迟一是等 GridStack 在回调返回后完成拖拽样式清理，避免重绘移除节点导致 `element.classList` 读取空引用；二是让 ECharts 按新宽高重算轴标签列宽与可见行数，仅 `resizeAll()` 无法改变写死的 `grid.left` 像素值；此外，回调开头会取消 `scheduleLiveChartResize()` 尚未执行的帧并清空目标，避免松手后的旧重排覆盖整卡重绘。
 - `redrawChartCard(id)` 先记录旧节点的 `x/y/w/h`，销毁图表并用 `removeWidget()` 移除旧卡，再按新布局重绘；新卡生成后如处于编辑态会刷新编辑条，随后 `compact()`、`persistLayoutFromGrid()` 与 `resizeAll()`。从左侧缩放时 `compact()` 可能把卡片吸到最左，因此必须在 `compact()` 后再回写持久化坐标。
-- 动态高度：仅标签/弱点“全部展开”通过 `setWidgetHeight(..., { exact: true })` 调整 `h`，由 `applyPendingWidgetHeights()` 应用并 `compact()`；按钮切换时 `exact: true` 确保收起也能缩回，且不会低于 `minSizeFor(spec).h`。未解决题目不再通过 `queueWidgetHeight()` 自动撑高，卡片高度完全由网格节点决定。
+- 卡片高度完全由网格节点决定：未解决题目、标签/弱点与分类横向条形图都不再自动撑高；“全部展开/收起”、`expandedCardHeight`、`setWidgetHeight`、`queueWidgetHeight`、`applyPendingWidgetHeights` 与 `tagsChartShowAll` / `weaknessChartShowAll` 设置均已移除。
 
 ## 响应式标签与可见行
 
@@ -93,9 +92,9 @@
 
 - `getLabelColumnWidth(kind, compact, chartWidth)` 在 `chartWidth > 0` 时返回 `round(clamp(chartWidth × ratio, min, max))`；拿不到宽度时退回旧逻辑（`compact` 取最大值的 60%，否则取最大值）。`getChartHostWidth(host)` 先读 `clientWidth`，再退回 `getBoundingClientRect().width`。
 - `isNarrowChart(chartWidth)`：有效视口 < 800px 或图表宽 < 520px。窄卡减少右侧留白、使用更紧凑标签，并按 `visibleBarRows(host, maxRows, topPx) = max(3, min(maxRows, floor((height − topPx − 36 − 8) / 24)))` 计算可见条形数；该值同时决定滚动窗口的初始行数（`startValue: 0, endValue: rowLimit - 1`）与滑块显示。
-- `tagsBar` / `weakness` 仍以视口决定候选上限（8/15、10/15），再由 `visibleBarRows()` 按卡片高度收紧；`grid.left = labelWidth + 12`，`yAxis.axisLabel.width = labelWidth`，窄卡时 `grid.right` 分别缩到 44 / 76，数值轴刻度加 `hideOverlap`。弱点条末的“均次 · 已解题数”在窄卡省略已解题数。
+- `tagsBar` / `weakness` 不再按视口截断候选条目，全部条目由 `visibleBarRows(host, 条目数, topPx)`（tags `topPx = 54`、weakness `topPx = 52`）按卡片高度决定初始可见行；`grid.left = labelWidth + 12`，`yAxis.axisLabel.width = labelWidth`，窄卡时 `grid.right` 分别缩到 44 / 76，数值轴刻度加 `hideOverlap`。弱点条末的“均次 · 已解题数”在窄卡省略已解题数。分类横向条形图同样按 `visibleBarRows(host, entries.length, 54)` 取窗口，`grid.right` 为窄卡 44 / 宽卡 78，以容纳右侧数值标签与滑条。
 - `categorical` 的 `hBar` 使用实测标签列宽设置 `grid.left` 与 `yAxis.axisLabel.width`；`vBar` 继续通过 `CFChartEntries.categoricalVBarLabel()` 在 `compact` 时旋转/缩小标签。
-- “全部展开”仍调用 `setWidgetHeight(..., { exact: true })` 调整卡片高度，收起时回到 480px 对应行数；展开后重绘同样会受到控件最小高度约束。
+- 横向条形图的 `dataZoom` 统一由 `buildBarRowDataZoom(rowLimit, tokens, { narrow })` 生成：纵向 `slider`（`right: narrow ? 2 : 6`、`top: 60`、`bottom: 12`、`width: 12`、`zoomLock: false`、`handleSize: '100%'`）与 `inside`（`zoomOnMouseWheel: false`、`moveOnMouseWheel: false`、`moveOnMouseMove: true`）共享 `startValue: 0` / `endValue: rowLimit - 1` 闭区间；滚轮由 `bindBarZoomWheel()` 平移整行，拖动滑块手柄由 ECharts 原生缩放改变可见行数。标签/弱点卡片固定 480px，分类横向条形图固定 400px，超出可见行时显示滑条。
 
 ## 加载、未解决与趋势图细节
 
@@ -106,7 +105,7 @@
 
 ## 横向条形图滚动与编辑条
 
-- 标签与弱点横向条形图：`dataZoom` 用 `startValue: 0, endValue: rowLimit - 1` 闭区间整数窗口代替百分比，slider 与 inside 均 `zoomLock: false`；inside 关闭 `zoomOnMouseWheel` / `moveOnMouseWheel`、保留 `moveOnMouseMove`，滚轮不再由 ECharts 平移，改由 `bindBarZoomWheel()`（`src/bar-zoom.js`）接管。
+- 标签、弱点与分类横向条形图：`dataZoom` 用 `startValue: 0, endValue: rowLimit - 1` 闭区间整数窗口代替百分比，slider 与 inside 均 `zoomLock: false`；inside 关闭 `zoomOnMouseWheel` / `moveOnMouseWheel`、保留 `moveOnMouseMove`，滚轮不再由 ECharts 平移，改由 `bindBarZoomWheel()`（`src/bar-zoom.js`）接管。
 - `src/bar-zoom.js`：`WHEEL_STEP_PX = 120`，`normalizeWheelDelta(deltaY, deltaMode)` 把行/页模式换算为像素（×40 / ×400），`takeWheelSteps(accumulated, deltaPx)` 按整行取步，`shiftWindow(start, end, steps, totalRows)` 保持窗口行数不变、限制在 `0..totalRows - count`；方向反转时清空累加器，`ctrlKey` 放行浏览器缩放。每次变更用 `setOption({ dataZoom: ... }, { lazyUpdate: false })` 同步 slider 与 inside，所以滚轮平移时可见条数不再在 x 与 x+1 间跳动，拖滑块手柄则由 ECharts 原生缩放改变可见行数。
 - 编辑条：`.cf-card-edit-bar` 去掉外框（无 border/background/padding），只保留左上拖拽把手与右上隐藏按钮，`justify-content: space-between`；隐藏按钮改为 `×`（`.cf-card-hide-btn`，24×24、透明底、hover 显示边框），`title` 与 `aria-label` 使用现有 `widgetHide` 文案；拖拽把手自带边框，不再与隐藏按钮共用一个容器。
 
@@ -116,19 +115,20 @@
 - 拖动由 GridStack 原生拖拽完成；除按钮外的卡片主体都可拖动（GridStack 默认取消 input/textarea/button/select/option 的拖拽）。
 - 缩放由 GridStack 的八向手柄完成（`.ui-resizable-handle` 的 n/e/s/w/ne/nw/se/sw）。样式去掉 GridStack 默认 SVG 箭头，改用 `--cf-accent` 细线与直角角标；非编辑态（`.grid-stack-static`）所有手柄隐藏。
 - 尺寸预设隐藏在两处：`WIDTH_PRESETS = [2, 3, 4, 6]`（对应旧 1/3·1/2·2/3·整宽）与 `HEIGHT_PRESETS`（由 160–640px 每 40px 一档共 13 个像素档生成，行数沿用 `rowsForHeight(px)`，为 9/11/…/33；默认占位高度 200–560px 均落在档位内）。`snapToNearest()` 取最近档，平局取较小，候选均低于 `minSizeFor(spec)` 时取 `max(minimum, raw)`；`snapWidthColumns()` / `snapHeightRows()` 只在拖动缩放或 `getLayoutSpecs()` 读取初始 `entry.h` 时调用。卡片高度以网格节点 `h` 为准，编辑条不显示当前档位或预设文字。
-- 进入/退出编辑原地调用 `grid.setStatic()`，不整页重绘；退出时先切静态再重建编辑条，并刷新图表尺寸。
+- 布局编辑是事务式的：`setLayoutEditing(true)` 先把 `widgetLayout` 复制到 `layoutEditSnapshot`；拖动、缩放、隐藏、重置、从控件库添加或移除控件只改内存布局，`persistWidgetLayout()` 在 `layoutEditing` 为真且未传 `force` 时直接返回，`applySettings()` 在编辑期间不覆盖内存布局。
+- 点击页头 `完成编辑` 调用 `setLayoutEditing(false)`：先 `persistLayoutFromGrid(grid)` 同步内存布局、切回非编辑态，再 `persistWidgetLayout(true)` 一次性写入设置；点击工具栏新增的 `#cf-layout-cancel`（`layoutCancel`：取消编辑 / Cancel editing）调用 `setLayoutEditing(false, { cancel: true })`，恢复快照后 `redrawCurrent()` 重绘并回到非编辑态。未确认或取消前保持编辑态；正常退出不整页重绘，取消会重绘恢复原布局。
 - 原 `src/row-heights.js`、`tests/row-heights.test.mjs`、`moveWidget`、`reorderWidgetsByDrop`、`initDashboardDragAndDrop` 已删除。
 
 ## 验证
 
 - `tests/layout-grid.test.mjs`：宽度映射、高度换算、隐藏宽度/高度预设与拖动吸附、最小尺寸、旧布局货架迁移、显式坐标保留、节点回写、八向手柄与 top 重力选项。
 - `tests/layout-editor.test.mjs`：编辑条只保留把手与右上角 `×` 隐藏（无外框），不出现宽度/高度预设或 `cf-controls-group`；`syncCardEditBars()` 不修改卡片高度。
-- `tests/theme.test.mjs`：响应式标签列宽与窄卡判定、按高度计算可见条形、`resize` 吸附接线（`handleGridResize`、`snapWidthColumns`、`snapHeightRows`、`_orig`）、实时预览接线（`scheduleLiveChartResize(el)`、`chartRegistry.resizeScope(scope)`、`cancelAnimationFrame(liveResizeFrame)`）、`resizestop` 延迟重绘、`compact()` 后回写、八向手柄与 i18n 文案、SVG 加载环、未解决滚动容器、趋势右留白与初始高度吸附；新增 `bar-zoom` 的滚轮步进/整数窗口接线与编辑条 `×`/无外框样式断言。
-- 单元套件 225/225；Chrome e2e 10/10、Firefox e2e 8/8；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。新增 `tests/bar-zoom.test.mjs` 覆盖滚轮步进与整数窗口；e2e 断言编辑条只有 `×`、无外框、`space-between`。
-- e2e 用 CDP / WebDriver BiDi 真实鼠标拖动 `weaknessChartBar` 的 w/n/e/s 手柄，校验节点与持久化 `x/y/w/h` 一致、宽度手柄吸附到 1/3 且使 `grid.left` 与图表宽度下降、n 下拖吸附 17 行、e 右拖吸附 4 列、s 下拖吸附 33 行、n 再下拖吸附 25 行；每步校验结果与最小宽高，断言编辑条只有隐藏按钮、无高度/宽度预设文案与节点，八向手柄可见；再验证隐藏/重置/退出编辑与恢复全部控件。
-- 真实 Chrome 探针验证：store-demo 中弱点图从 `w=4` 拖 w 手柄右移 220 吸附到 `w=3`（`grid.left` 212→173、图表宽 841→620），再拖到 `w=2` 时 `grid.left` 115、图表宽 398，x 轴刻度无重叠；n 下拖 80 吸附 `h=17`、e 右拖 440 吸附 `w=4`、s 下拖 260 吸附 `h=33`、n 再下拖 80 吸附 `h=25`；每步节点与存储条目 `x/y/w/h` 同步，八向手柄可见，编辑条仅「⋮⋮ 隐藏」，无运行时报错。后续探针验证：默认 9 卡高度 21/25/27/27/21/21/25/25/19 全在 13 档内且 entry 同步；SVG 环 9 个、border-radius 0；未解决卡默认 h25 无溢出，编辑态缩到 h9 时滚动容器 clientH 12 / scrollH 100 可滚动到 maxScroll 88；拖弱点卡 W 手柄过程中卡内图表宽 841→717（canvas 728，松手后 620）；growthRatingChart 注入 187 个月数据后，旧 `right: 16` 在 620px 宽有刻度右缘 623 被裁，新 `right: 32` 在 460/620/914px 宽全部未裁切。后续条形图探针：离线控件页注入 39 个标签，tags 初始 11 条、上下滚轮 14 步始终 11 条、拖手柄 11→18 后滚轮保持 18；weakness 初始 12 条、滚轮始终 12 条、拖手柄 12→19 后滚轮保持 19；编辑条只有 `×` 与拖拽把手。
+- `tests/theme.test.mjs`：响应式标签列宽与窄卡判定、按高度计算可见条形、`resize` 吸附接线（`handleGridResize`、`snapWidthColumns`、`snapHeightRows`、`_orig`）、实时预览接线（`scheduleLiveChartResize(el)`、`chartRegistry.resizeScope(scope)`、`cancelAnimationFrame(liveResizeFrame)`）、`resizestop` 延迟重绘、`compact()` 后回写、八向手柄与 i18n 文案、SVG 加载环、未解决滚动容器、趋势右留白与初始高度吸附；新增 `bar-zoom` 的滚轮步进/整数窗口接线与编辑条 `×`/无外框样式断言；并覆盖横向条形图固定卡片、共享 `buildBarRowDataZoom()` / 三处 `bindBarZoomWheel` 接线、无 Show All 残留与编辑快照/取消按钮/完成才落盘。
+- 单元套件 225/225；Chrome e2e 10/10、Firefox e2e 8/8（布局编辑确认前不写设置、取消恢复基线、完成才持久化）；`web-ext lint` 0 errors / 0 notices / 19 warnings；`git diff --check` 通过。新增 `tests/bar-zoom.test.mjs` 覆盖滚轮步进与整数窗口；e2e 断言编辑条只有 `×`、无外框、`space-between`。
+- e2e 用 CDP / WebDriver BiDi 真实鼠标拖动 `weaknessChartBar` 的 w/n/e/s 手柄，校验节点几何在编辑期间只更新内存布局、宽度手柄吸附到 1/3 且使 `grid.left` 与图表宽度下降、n 下拖吸附 17 行、e 右拖吸附 4 列、s 下拖吸附 33 行、n 再下拖吸附 25 行；每步校验结果与最小宽高，断言编辑条只有隐藏按钮、无高度/宽度预设文案与节点，八向手柄可见；再验证确认前隐藏/重置不落盘、取消恢复基线、完成编辑后隐藏/重置才持久化，最后恢复全部控件。
+- 真实 Chrome 探针验证：store-demo 中弱点图从 `w=4` 拖 w 手柄右移 220 吸附到 `w=3`（`grid.left` 212→173、图表宽 841→620），再拖到 `w=2` 时 `grid.left` 115、图表宽 398，x 轴刻度无重叠；n 下拖 80 吸附 `h=17`、e 右拖 440 吸附 `w=4`、s 下拖 260 吸附 `h=33`、n 再下拖 80 吸附 `h=25`；每步节点与存储条目 `x/y/w/h` 同步，八向手柄可见，编辑条仅「⋮⋮ 隐藏」，无运行时报错。后续探针验证：默认 9 卡高度 21/25/27/27/21/21/25/25/19 全在 13 档内且 entry 同步；SVG 环 9 个、border-radius 0；未解决卡默认 h25 无溢出，编辑态缩到 h9 时滚动容器 clientH 12 / scrollH 100 可滚动到 maxScroll 88；拖弱点卡 W 手柄过程中卡内图表宽 841→717（canvas 728，松手后 620）；growthRatingChart 注入 187 个月数据后，旧 `right: 16` 在 620px 宽有刻度右缘 623 被裁，新 `right: 32` 在 460/620/914px 宽全部未裁切。后续条形图探针：离线控件页注入 39 个标签，tags 初始 11 条、上下滚轮 14 步始终 11 条、拖手柄 11→18 后滚轮保持 18；weakness 初始 12 条、滚轮始终 12 条、拖手柄 12→19 后滚轮保持 19；编辑条只有 `×` 与拖拽把手。rc.2 视觉探针：tags/weakness 固定 480px 各可见 13 行并带右侧滑条，verdict hBar 固定 400px 可见 10 行并带右侧滑条，编辑态工具栏出现 Cancel editing。
 
 ## 后续
 
 - `store/` 截图素材仍是旧布局界面，尚未按 6 列网格重拍；发布前需要重新生成并人工核对。
-- 存储键 schema 版本未变，不发起新的网络请求；`manifest.json` 的 1.4.0 与发布由 `v1.4.0-rc.1` 发布提交处理。
+- 存储键 schema 版本未变，不发起新的网络请求；`manifest.json` 的 1.4.0 与发布由 `v1.4.0-rc.2` 发布提交处理。

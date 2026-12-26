@@ -78,7 +78,7 @@
         if (kind === 'cumulative') return { w: 3, h: 10 };
         if (kind === 'unsolved') return { w: MIN_WIDTH, h: 8 };
         if (kind === 'tagsBar' || kind === 'weakness') {
-            return { w: MIN_WIDTH, h: item.view === 'pie' ? 12 : 16 };
+            return { w: MIN_WIDTH, h: 12 };
         }
         if (kind === 'categorical') {
             return { w: item.view === 'vBar' ? 3 : MIN_WIDTH, h: 12 };
